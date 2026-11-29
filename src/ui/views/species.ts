@@ -22,6 +22,7 @@ import { el, fmtDateTime, pct } from '../dom';
 import { hrefFor, speciesHref } from '../router';
 import { createMiniMap } from './map';
 import { aboutBird } from '../components/about-bird';
+import { notUsualCard } from '../components/not-usual-card';
 import { askBox } from '../components/ask-box';
 import { locationBlock } from '../components/location-block';
 import { speciesIdCard } from '../components/species-id-card';
@@ -222,7 +223,7 @@ export function speciesListView(ctx: ViewContext): View {
   };
 }
 
-export function speciesDetailView(ctx: ViewContext, scientific: string): View {
+export function speciesDetailView(ctx: ViewContext, scientific: string, opts: { notUsual?: boolean } = {}): View {
   const { controller } = ctx;
   const root = el('div', null);
   const disposers: Array<() => void> = [];
@@ -245,7 +246,9 @@ export function speciesDetailView(ctx: ViewContext, scientific: string): View {
     const spottedBy = ctx.friends.available ? spottedByBlock(ctx, sp, () => idCard.el.querySelector<HTMLElement>('[data-testid="species-id-card"]')) : null;
     if (spottedBy) disposers.push(spottedBy.dispose);
     root.replaceChildren(
-      el('section', { class: 'card' }, el('div', { class: 'row' }, el('span', { class: 'swatch', style: `background:${color.css};width:22px;height:22px`, 'aria-hidden': 'true' }), el('div', null, el('h2', { style: 'margin:0' }, sp.common), el('div', { class: 'muted', style: 'font-style:italic' }, sp.scientific))), el('p', { class: 'small muted' }, 'Its colour throughout the app.')),
+      el('section', { class: 'card' }, el('div', { class: 'row' }, el('span', { class: 'swatch', style: `background:${color.css};width:22px;height:22px`, 'aria-hidden': 'true' }), el('div', null, el('h2', { style: 'margin:0' }, sp.common), el('div', { class: 'muted', style: 'font-style:italic' }, sp.scientific)))),
+      // Opened from Listen's "Not usual here" (DECISIONS.md #140): say so, and where it usually lives.
+      ...(opts.notUsual ? [notUsualCard(sp)] : []),
       ...(spottedBy ? [spottedBy.el] : []),
       idCard.el,
       about.el,

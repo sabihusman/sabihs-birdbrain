@@ -2235,6 +2235,8 @@ test('a bird matched by sound but not usual here is counted, can be kept, is mar
   await expect(row).toContainText('Not usual here (location filter)');
   await expect(row).toContainText(/\d+%/);
   const kept = (await row.getAttribute('data-species'))!;
+  // Its link tells the species page it came from here (DECISIONS.md #140).
+  expect(await row.locator('a.chip').getAttribute('href')).toBe(`#/species/${encodeURIComponent(kept)}?from=not-usual`);
   await row.getByTestId('keep-sighting').click();
   await expect(page.getByText(/kept\. Verified by sound only, not location: this bird isn’t usually here\./)).toBeVisible();
   // Now a sighting like any other, with the note.
@@ -2250,6 +2252,23 @@ test('a bird matched by sound but not usual here is counted, can be kept, is mar
   // And its 3 s window is in Recordings, like any auto-saved detection (DECISIONS.md #102).
   await page.goto('./#/recordings');
   await expect(page.locator(`[data-testid="recording-group"][data-species="${kept}"]`)).toBeVisible();
+  // Its species page, opened from "Not usual here", says so and where it lives in Wikipedia's words (DECISIONS.md #140).
+  await context.route(/wikipedia\.org\/w\/api\.php.*prop=extracts/, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ query: { pages: [{ title: 'Lesser redpoll', extract: 'The lesser redpoll is a finch.\n\n== Distribution and habitat ==\nIt breeds in Britain and central Europe, and winters further south.\n\nA second paragraph.' }] } }) }),
+  );
+  await page.goto(`./#/species/${encodeURIComponent(kept)}?from=not-usual`);
+  const notUsual = page.getByTestId('not-usual-card');
+  await expect(notUsual).toContainText('Not usual where you are');
+  await expect(notUsual).toContainText('which is why Listen said “Not usual here”');
+  await expect(page.getByTestId('not-usual-where')).toContainText('It breeds in Britain and central Europe, and winters further south.');
+  await expect(page.getByTestId('not-usual-where')).not.toContainText('A second paragraph.');
+  await expect(page.getByTestId('not-usual-where')).toContainText('From Wikipedia, “Distribution and habitat”. Read more');
+  // The same page opened any other way has no such card, and the decluttered lines are gone.
+  await page.goto(`./#/species/${encodeURIComponent(kept)}`);
+  await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible();
+  await expect(page.getByTestId('not-usual-card')).toHaveCount(0);
+  await expect(page.getByText('Its colour throughout the app.')).toHaveCount(0);
+  await expect(page.getByText('Tap for history and map. On this phone only.')).toHaveCount(0);
   await browser.close();
 });
 

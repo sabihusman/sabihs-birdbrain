@@ -3,7 +3,8 @@ export type Route =
   | { name: 'recordings' }
   | { name: 'recording'; id: string }
   | { name: 'species' }
-  | { name: 'species-detail'; scientific: string }
+  /** `from: 'not-usual'`: opened from Listen's "Not usual here" list (DECISIONS.md #140). */
+  | { name: 'species-detail'; scientific: string; from?: 'not-usual' }
   | { name: 'species-history'; scientific: string }
   | { name: 'map' }
   /** `section: 'account'` (#/settings/account) scrolls to and focuses the Account card. */
@@ -42,7 +43,7 @@ export function parseHash(hash: string): Route {
     case 'species': {
       if (!tail) return { name: 'species' };
       if (rest.length >= 2 && rest[rest.length - 1] === 'history') return { name: 'species-history', scientific: rest.slice(0, -1).map(decodeURIComponent).join('/') };
-      return { name: 'species-detail', scientific: tail };
+      return query.get('from') === 'not-usual' ? { name: 'species-detail', scientific: tail, from: 'not-usual' } : { name: 'species-detail', scientific: tail };
     }
     case 'map':
       return { name: 'map' };
@@ -116,7 +117,7 @@ export function hrefFor(route: Route): string {
     case 'species':
       return '#/species';
     case 'species-detail':
-      return `#/species/${encodeURIComponent(route.scientific)}`;
+      return `#/species/${encodeURIComponent(route.scientific)}${route.from === 'not-usual' ? '?from=not-usual' : ''}`;
     case 'species-history':
       return `#/species/${encodeURIComponent(route.scientific)}/history`;
     case 'map':

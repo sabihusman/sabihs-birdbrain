@@ -64,6 +64,8 @@ Key modules:
 - Removing birds (DECISIONS.md #138): `removeSpecies` / `removeListenBirds` / `removeDetections` in `src/storage/db.ts`
   (a sighting with windows left is rebuilt, never orphaned), the species page's "Remove from my birds", and the
   recording Delete sheet (`src/ui/components/choice-sheet.ts`, words in `src/ui/remove-birds-text.ts`).
+- Species page from Listen's "Not usual here" (DECISIONS.md #140): `#/species/<name>?from=not-usual` (`speciesChip`
+  `notUsual`) adds `not-usual-card.ts`: why, and the first paragraph of Wikipedia's range section as written.
 - Account bird list (DECISIONS.md #139): every member's devices each send their own set (bird + last day); the account's
   list is the union (`server/src/bird-list.ts`, `/v1/me/birds*`, `/v1/me/sharing`). App: `SpeciesSharer` in
   `src/species/sharing.ts`, `src/species/device.ts`, My account › Your devices (`devices-list.ts`). Sharing is the

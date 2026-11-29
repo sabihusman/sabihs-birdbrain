@@ -1029,3 +1029,8 @@ html.wn-open, html.wn-open body { overflow: hidden; }
 .wn-model-bar { height: 12px; border-radius: 6px; background: var(--surface-2); overflow: hidden; }
 .wn-model-bar i { display: block; height: 100%; border-radius: 6px; background: var(--muted); }
 .wn-model-row.on .wn-model-bar i { background: var(--accent); }
+/* The species page opened from Listen's "Not usual here" (DECISIONS.md #140). */
+.not-usual-card { border-color: var(--warn); }
+.not-usual-card h2 { margin: 0 0 var(--space-1); color: var(--warn); }
+.not-usual-card h3 { margin: var(--space-2) 0 var(--space-1); font-size: var(--text-sm); color: var(--muted); }
+.not-usual-card p { margin: 0; }
