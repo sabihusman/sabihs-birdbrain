@@ -1,7 +1,7 @@
 import type { Species } from '../../model/labels';
 import { speciesColor } from '../../species/colors';
 import { el, pct } from '../dom';
-import { speciesHref } from '../router';
+import { hrefFor, speciesHref } from '../router';
 import { birdThumb } from './bird-thumb';
 
 export interface ChipOptions {
@@ -11,6 +11,8 @@ export interface ChipOptions {
   link?: boolean;
   /** Small bird photo at the start of the row (default on). */
   thumb?: boolean;
+  /** Not usual here: the species page then says so and where it lives (DECISIONS.md #140). */
+  notUsual?: boolean;
 }
 
 /** Species name next to its fixed colour; optionally with a confidence bar. Always shows the name. */
@@ -39,5 +41,6 @@ export function speciesChip(species: Species, opts: ChipOptions = {}): HTMLEleme
   ];
   const cls = `chip${opts.outOfRange ? ' out-of-range' : ''}`;
   if (opts.link === false) return el('div', { class: cls }, ...inner);
-  return el('a', { class: cls, href: speciesHref(species.scientific) }, ...inner);
+  const href = opts.notUsual ? hrefFor({ name: 'species-detail', scientific: species.scientific, from: 'not-usual' }) : speciesHref(species.scientific);
+  return el('a', { class: cls, href }, ...inner);
 }

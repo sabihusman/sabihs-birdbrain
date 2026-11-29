@@ -233,7 +233,7 @@ export function mountApp(root: HTMLElement, controller: AppController, api: ApiC
         current = speciesListView(ctx);
         break;
       case 'species-detail':
-        current = speciesDetailView(ctx, route.scientific);
+        current = speciesDetailView(ctx, route.scientific, { notUsual: route.from === 'not-usual' });
         break;
       case 'species-history':
         current = speciesHistoryView(ctx, route.scientific);

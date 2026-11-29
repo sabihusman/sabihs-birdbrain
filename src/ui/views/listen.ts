@@ -494,7 +494,7 @@ export function listenView(ctx: ViewContext): View {
         for (const x of lastResult.scores) {
           if (x.prob >= s.threshold || x.prob < LOW_FLOOR || shown.has(x.index)) continue;
           const sp = controller.species[x.index];
-          if (sp && (sp.isBird || s.includeNonBird)) listNodes.push(speciesChip(sp, { confidence: x.prob, outOfRange: !x.inRange, subtitle: x.inRange ? 'below your minimum' : 'not expected here (location filter)' }));
+          if (sp && (sp.isBird || s.includeNonBird)) listNodes.push(speciesChip(sp, { confidence: x.prob, outOfRange: !x.inRange, notUsual: !x.inRange, subtitle: x.inRange ? 'below your minimum' : 'not expected here (location filter)' }));
         }
       }
       resultCards.sweep();
@@ -536,7 +536,7 @@ export function listenView(ctx: ViewContext): View {
           renderResults();
           renderLastBird();
         });
-        return [el('div', { class: 'not-usual-row', 'data-testid': 'not-usual-row', 'data-species': sp.scientific }, speciesChip(sp, { confidence: b.prob, subtitle: NOT_USUAL_SUBTITLE }), keep)];
+        return [el('div', { class: 'not-usual-row', 'data-testid': 'not-usual-row', 'data-species': sp.scientific }, speciesChip(sp, { confidence: b.prob, subtitle: NOT_USUAL_SUBTITLE, notUsual: true }), keep)];
       }),
     );
   };

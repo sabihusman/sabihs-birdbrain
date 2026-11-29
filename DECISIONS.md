@@ -3672,3 +3672,24 @@ opt-in switch or members who share.
   on one phone each get their own list (the device id is shared, the sets are per account).
 - **Tests:** `server/test/bird-list.test.ts`, `tests/sharing.test.ts`, `tests/what-we-store.test.ts`, e2e "one bird
   list across a member's devices: …" and the sharing switch tests.
+
+## 140. The species page carries "Not usual here" on, and loses three explaining lines
+
+Nov 29, 2026. Sabih tapped a Brown-eared Bulbul in Listen's "Not usual here" list: the species page did not say so,
+and had lines he did not need. Mockup approved with two choices: the range as Wikipedia writes it (option A, over
+splitting it into bullets in code or an AI summary), and the note only when the page is opened from Listen (option 1,
+over any time the bird is not expected near you, or not expected and heard).
+
+- **Not usual where you are** (`src/ui/components/not-usual-card.ts`): on a species page opened from Listen's "Not
+  usual here" list or its "not expected here" rows (`speciesChip` with `notUsual`, the route `#/species/<name>?from=
+  not-usual`). It says BirdNET doesn't expect the bird near you at this time of year and that a video or recording
+  nearby is a common cause, then "Where it usually lives": the first paragraph of the article's range or habitat
+  section (the existing `habitat` section kind: "Distribution and habitat", "Habitat", "Distribution", "Range"), as
+  written, with "From Wikipedia, “<heading>”. Read more". No such section: "Wikipedia’s article doesn’t say where it
+  lives." with the article's link; offline: a plain line. Opened any other way, the page has no such card.
+- **Decluttered:** "Its colour throughout the app." under the name; "The last day each person spotted it. Friends
+  share only that." under Spotted by; in the Species ID card, "One 10 s clip is kept per species, …" ("No clip yet."
+  stays when the bird has sightings) and "Tap for history and map. On this phone only." (the "Sighting history ›"
+  link says it).
+- **Tests:** `tests/not-usual-card.test.ts` (route, the paragraph, no section, offline), e2e "a bird matched by sound
+  but not usual here …" (the row's link, the card with a stubbed article, no card otherwise, the lines gone).

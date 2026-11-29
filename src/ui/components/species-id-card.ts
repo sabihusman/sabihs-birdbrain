@@ -73,10 +73,10 @@ export function speciesIdCard(ctx: ViewContext, species: Species): { el: HTMLEle
           const block = clipCard(ctx, species, clip);
           disposers.push(block.dispose);
           parts.push(block.el);
-        } else {
-          parts.push(el('p', { class: 'small muted' }, 'No clip yet. One 10 s clip is kept per species, replaced only by a more confident one.'));
+        } else if (dets.length) {
+          // Decluttered (DECISIONS.md #140): the how-clips-work and "tap for history" lines went; the link says it.
+          parts.push(el('p', { class: 'small muted' }, 'No clip yet.'));
         }
-        parts.push(el('div', { class: 'small muted' }, 'Tap for history and map. On this phone only.'));
         body.replaceChildren(...parts);
       };
       void render();
