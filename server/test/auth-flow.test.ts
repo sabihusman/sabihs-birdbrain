@@ -85,7 +85,10 @@ describe('auth flow (integration, fake mailer, in-memory SQLite)', () => {
     // refresh and logout
     const refresh = await post(t.app, '/v1/auth/refresh', {}, { authorization: `Bearer ${token}` });
     expect(refresh.status).toBe(200);
-    expect(((await refresh.json()) as { expiresAt: string }).expiresAt).toMatch(/^\d{4}-/);
+    const expiresAt = ((await refresh.json()) as { expiresAt: string }).expiresAt;
+    expect(expiresAt).toMatch(/^\d{4}-/);
+    // Signed in for 30 days from now (DECISIONS.md #141).
+    expect(Date.parse(expiresAt) - Date.now()).toBeGreaterThan(29 * 86_400_000);
     expect((await post(t.app, '/v1/auth/logout', {}, { authorization: `Bearer ${token}` })).status).toBe(200);
     expect((await get(t.app, '/v1/me', { authorization: `Bearer ${token}` })).status).toBe(401);
 

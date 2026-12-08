@@ -44,7 +44,8 @@ const envSchema = z.object({
   ASK_DAILY_PER_USER: z.coerce.number().int().min(0).default(20),
   ASK_DAILY_GLOBAL: z.coerce.number().int().min(0).default(200),
   ASK_MAX_QUESTION_CHARS: z.coerce.number().int().min(1).max(500).default(500),
-  SESSION_TTL_SECONDS: z.coerce.number().int().min(300).default(24 * 60 * 60),
+  // 30 days from the last use, renewed on use (Sabih, Dec 8, DECISIONS.md #141; it was 24 h).
+  SESSION_TTL_SECONDS: z.coerce.number().int().min(300).default(30 * 24 * 60 * 60),
   SESSION_UPDATE_AGE_SECONDS: z.coerce.number().int().min(60).default(60 * 60),
   LOGIN_CODE_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(10 * 60),
   BACKUP_DIR: z.string().default('/backups'),
