@@ -65,7 +65,7 @@ text from the OWASP/ASVS repository, fetched 2026-10-19). Findings marked
 
 | Requirement | Status | Notes |
 | --- | --- | --- |
-| 7.1.1 Documented timeouts | Met | Session lifetime `SESSION_TTL_SECONDS` (default 24 h) with sliding renewal every `SESSION_UPDATE_AGE_SECONDS` (default 1 h) on use; login-code challenge `LOGIN_CODE_TTL_SECONDS` (default 10 min). **Gap:** Better Auth's sliding renewal means there is no absolute maximum beyond "24 h since last use"; see 7.3.2. |
+| 7.1.1 Documented timeouts | Met | Session lifetime `SESSION_TTL_SECONDS` (default 30 days since Dec 8, 2026, DECISIONS.md #141; was 24 h) with sliding renewal every `SESSION_UPDATE_AGE_SECONDS` (default 1 h) on use; login-code challenge `LOGIN_CODE_TTL_SECONDS` (default 10 min). **Gap:** Better Auth's sliding renewal means there is no absolute maximum beyond "30 days since last use"; see 7.3.2. |
 | 7.1.2 Concurrent sessions | Met | Unlimited parallel sessions per account are allowed; disabling or rejecting a user revokes all of them. |
 | 7.2.1 Backend verification | Met | Every request calls `auth.api.getSession` against SQLite. |
 | 7.2.2 / 7.2.3 Dynamic, random reference tokens | Met | Better Auth session tokens are generated with a CSPRNG per login. |

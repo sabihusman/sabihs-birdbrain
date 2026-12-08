@@ -51,6 +51,11 @@ describe('config', () => {
     expect(c.adminEmail).toBe('admin@example.com');
     expect(c.PORT).toBe(8010);
   });
+  it('keeps people signed in for 30 days from their last use unless the server says otherwise (DECISIONS.md #141)', () => {
+    expect(loadConfig(base).SESSION_TTL_SECONDS).toBe(30 * 86_400);
+    expect(loadConfig(base).SESSION_UPDATE_AGE_SECONDS).toBe(3600);
+    expect(loadConfig({ ...base, SESSION_TTL_SECONDS: '86400' }).SESSION_TTL_SECONDS).toBe(86_400);
+  });
   it('fails on a short secret, a bad origin, or smtp without credentials', () => {
     expect(() => loadConfig({ ...base, BETTER_AUTH_SECRET: 'short' })).toThrow(/BETTER_AUTH_SECRET/);
     expect(() => loadConfig({ ...base, ALLOWED_ORIGINS: 'vercel.app' })).toThrow(/origin/);

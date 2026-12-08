@@ -3693,3 +3693,18 @@ over any time the bird is not expected near you, or not expected and heard).
   link says it).
 - **Tests:** `tests/not-usual-card.test.ts` (route, the paragraph, no section, offline), e2e "a bird matched by sound
   but not usual here …" (the row's link, the card with a stubbed article, no card otherwise, the lines gone).
+
+## 141. Signed in for 30 days from the last use
+
+Dec 8, 2026. Sabih asked how long the app keeps people signed in (24 hours from the last time the app was opened
+online, renewed at most once an hour), then: "make it 30 days".
+
+- `SESSION_TTL_SECONDS` now defaults to 30 days (`server/src/config.ts`, `.env.example`); `SESSION_UPDATE_AGE_SECONDS`
+  stays 1 hour, so opening the app online at least once a month keeps a person signed in. A value in the live
+  `/opt/birdbrain/.env` still wins over the default.
+- Existing sessions keep the expiry they have until their next renewal, which then gives 30 days.
+- The phone keeps the server's expiry (#27's consequence), so members also stay unlocked offline for up to 30 days.
+- Trade-off accepted: a lost or shared phone stays signed in longer. Signing out, a password reset by link, an admin
+  disable and deleting the account still end sessions at once. `docs/SECURITY.md` 7.1.1 / 7.3.2 updated.
+- **Tests:** `server/test/validation.test.ts` (the default and an override), `server/test/auth-flow.test.ts` (a new
+  session's expiry is about 30 days away).
