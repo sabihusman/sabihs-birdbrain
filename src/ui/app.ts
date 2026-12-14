@@ -12,6 +12,7 @@ import { whatsNewView } from './views/whats-new';
 import { usageView } from './views/admin-usage';
 import { effectiveLayout } from '../app/access';
 import { setFlipped } from './flip';
+import { watchUpright } from './upright';
 import { accountButton } from './components/account-button';
 import { UsageCounts, usageConfig } from '../app/usage-counts';
 import { audienceFor, pageOf, wireUsageCounts } from '../app/usage-wiring';
@@ -150,8 +151,16 @@ export function mountApp(root: HTMLElement, controller: AppController, api: ApiC
     if (wide.matches) setFlipped(false);
   });
   // ⇅ Flip lasts while listening (a BirdAmp pause included) and turns back when listening stops.
+  // While listening, a phone that iOS turned sideways turns itself back upright (or upside down when flipped; #142).
+  let listeningNow = false;
+  const upright = watchUpright(() => listeningNow);
   controller.on('stats', (st) => {
     if (!st.listening && !st.paused) setFlipped(false);
+    const now = st.listening || st.paused;
+    if (now !== listeningNow) {
+      listeningNow = now;
+      upright.update();
+    }
   });
   // A bird is found (DECISIONS.md #134): a flash in its colour on every phone, a short buzz on Android. Once per bird
   // per listening session, and again after 30 s without it. A new session (not a carry-on after BirdAmp's pause) starts

@@ -3708,3 +3708,26 @@ online, renewed at most once an hour), then: "make it 30 days".
   disable and deleting the account still end sessions at once. `docs/SECURITY.md` 7.1.1 / 7.3.2 updated.
 - **Tests:** `server/test/validation.test.ts` (the default and an override), `server/test/auth-flow.test.ts` (a new
   session's expiry is about 30 days away).
+
+## 142. Staying upright while listening when iOS turns the screen sideways
+
+Dec 14, 2026. Sabih: with ⇅ Flip, the screen sometimes stays in landscape, depending on how the phone was turned. A
+web page cannot lock the orientation on an iPhone (the Screen Orientation API's `lock()` needs fullscreen, which
+iPhone browsers do not give pages; the manifest's `orientation: portrait` only holds for an installed app on Android),
+and Face ID iPhones never turn the screen upside down, so tipping the phone over passes it through sideways. Of three
+mockups (the iPhone's own rotation lock, a banner explaining it, the app turning itself back) he chose option 3.
+
+- **`src/ui/upright.ts`:** while listening (or paused in BirdAmp) on a phone (the shorter side of the window under
+  600 px), when the screen is sideways (`screen.orientation.angle`, else `window.orientation`, at 90 or 270), the app
+  turns its own picture back: `uprightTurn` = the screen's turn undone, plus 180° when ⇅ Flip is on, so it reads upright
+  for a phone held upright and upside down for one held flipped. It assumes the phone is held up and down while
+  listening, never sideways on purpose. It follows `orientation` `change`, `orientationchange`, `resize` and Flip, and
+  ends when listening stops. An unknown angle leaves the screen as it is.
+- **CSS:** `html[data-upright="90"|"270"]` makes `.app` a fixed box with the screen's height as its width and the
+  reverse, turned about its middle; it comes after Flip's rules and replaces their 180°. The safe-area insets follow
+  the turn. As with Flip, elements appended to `<body>` (dialogs, the bird flash, the Flip bubble) do not turn.
+- **Not verified on a phone:** the direction of the turn comes from the Screen Orientation spec's angle (the screen's
+  clockwise turn from portrait) and is tested only in Chromium with a stand-in angle; if the app turns the wrong way
+  on an iPhone, swapping the two values in `uprightTurn` fixes it. Scrolling inside the turned box is likewise
+  unchecked on iOS.
+- **Tests:** `tests/upright.test.ts`, e2e "a phone that iOS turned sideways while listening …".
