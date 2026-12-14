@@ -15,7 +15,9 @@ import { isFlipped, onFlip } from './flip';
 export function screenAngle(win: Pick<Window, 'screen'> & { orientation?: unknown } = window): number | null {
   const fromApi = (win.screen as Screen & { orientation?: { angle?: unknown } }).orientation?.angle;
   // Older iPhone browsers have only `window.orientation` (90 or -90 for landscape).
-  const raw = typeof fromApi === 'number' ? fromApi : typeof win.orientation === 'number' ? win.orientation : null;
+  let raw: number | null = null;
+  if (typeof fromApi === 'number') raw = fromApi;
+  else if (typeof win.orientation === 'number') raw = win.orientation;
   if (raw === null || !Number.isFinite(raw)) return null;
   return ((Math.round(raw / 90) * 90) % 360 + 360) % 360;
 }
