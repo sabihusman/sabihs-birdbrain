@@ -926,6 +926,16 @@ html.wn-open, html.wn-open body { overflow: hidden; }
 @media (min-width: 1024px) {
   .flip-btn, .flip-hint { display: none !important; }
 }
+/*
+ * Staying upright while listening (DECISIONS.md #142): when iOS has turned a phone's screen sideways, the app turns
+ * itself 90° back (src/ui/upright.ts). The box takes the screen's height as its width and the reverse, then turns
+ * about its middle. It comes after Flip's rules and replaces their 180°; the safe-area insets follow the turn.
+ */
+html[data-upright] .app { position: fixed; top: 50%; left: 50%; width: 100dvh; height: 100dvw; }
+html[data-upright="90"] { --sat: env(safe-area-inset-right, 0px); --sab: env(safe-area-inset-left, 0px); --sal: env(safe-area-inset-top, 0px); --sar: env(safe-area-inset-bottom, 0px); }
+html[data-upright="270"] { --sat: env(safe-area-inset-left, 0px); --sab: env(safe-area-inset-right, 0px); --sal: env(safe-area-inset-bottom, 0px); --sar: env(safe-area-inset-top, 0px); }
+html[data-upright="90"] .app, html[data-flipped="true"][data-upright="90"] .app { transform: translate(-50%, -50%) rotate(90deg); }
+html[data-upright="270"] .app, html[data-flipped="true"][data-upright="270"] .app { transform: translate(-50%, -50%) rotate(270deg); }
 .flip-btn.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .flip-hint { position: fixed; z-index: 40; max-width: 250px; padding: 10px 14px; border-radius: 14px; background: var(--text); color: var(--page); font-size: 15px; line-height: 1.35; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35); pointer-events: none; animation: flip-hint-in 200ms ease-out; transition: opacity 300ms ease-in; }
 .flip-hint.leaving { opacity: 0; }

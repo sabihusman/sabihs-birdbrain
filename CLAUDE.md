@@ -99,6 +99,8 @@ Key modules:
 - ⇅ Flip (`src/ui/flip.ts`, DECISIONS.md #126): while listening on a phone, turns the whole app 180°
   (`html[data-flipped]` rotates `.app`, safe areas swap) for pointing the phone's bottom at a bird; a 3 s bubble after
   Start points at it; back when listening stops. Elements appended to `<body>` (dialogs) do not turn.
+  If iOS turns the screen sideways while listening, `src/ui/upright.ts` turns the app 90° back (`html[data-upright]`,
+  DECISIONS.md #142; direction unverified on an iPhone).
 - `src/species/colors.ts` — deterministic OKLCH species colours;
   `src/species/wiki.ts` — Wikipedia REST summary with IndexedDB cache;
   `src/species/wiki-sections.ts` — Description / Song / Habitat / Diet

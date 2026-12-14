@@ -3929,3 +3929,65 @@ test('one bird list across a member’s devices: ticks from another device, and 
   await expect(page.getByTestId('spotted-elsewhere')).toHaveText('You haven’t spotted it yet.');
   await context.close();
 });
+
+test('a phone that iOS turned sideways while listening turns the app back upright, or upside down with ⇅ Flip (DECISIONS.md #142)', async ({ browser }) => {
+  const context = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block', permissions: ['microphone'] });
+  const page = await context.newPage();
+  await page.addInitScript(returningVisitor);
+  // The screen's angle as iOS would report it, set by the test (Chromium's emulation does not turn the screen).
+  await page.addInitScript(() => {
+    const w = window as unknown as { __angle: number };
+    w.__angle = 0;
+    const fake = new EventTarget() as EventTarget & { angle: number; type: string };
+    Object.defineProperty(fake, 'angle', { get: () => w.__angle });
+    Object.defineProperty(fake, 'type', { get: () => (w.__angle % 180 ? 'landscape-primary' : 'portrait-primary') });
+    Object.defineProperty(screen, 'orientation', { configurable: true, get: () => fake });
+  });
+  await page.route(/wikipedia\.org|wikimedia\.org|nominatim/, (route) => route.abort());
+  await page.goto('./#/listen');
+  await expect(page.getByTestId('model-status')).toContainText('Model ready', { timeout: 200_000 });
+  const html = page.locator('html');
+  const turnTo = async (angle: number, width: number, height: number) => {
+    await page.setViewportSize({ width, height });
+    // A real phone says so with a "change" event, even when the window keeps its size (90° to 270°).
+    await page.evaluate((a) => {
+      (window as unknown as { __angle: number }).__angle = a;
+      screen.orientation.dispatchEvent(new Event('change'));
+    }, angle);
+  };
+
+  // Not listening: sideways stays sideways.
+  await turnTo(90, 844, 390);
+  await expect(html).not.toHaveAttribute('data-upright', /.*/);
+  await turnTo(0, 390, 844);
+  await page.getByTestId('start-stop').click();
+  await expect(page.getByTestId('stop')).toBeVisible();
+  await expect(html).not.toHaveAttribute('data-upright', /.*/);
+
+  // Listening, and iOS turns the screen sideways: the app turns 90° back and fills the screen.
+  await turnTo(90, 844, 390);
+  await expect(html).toHaveAttribute('data-upright', '270');
+  const box = (await page.locator('.app').boundingBox())!;
+  expect(Math.round(box.width)).toBe(844);
+  expect(Math.round(box.height)).toBe(390);
+  // Its top (the header) is now at the left of the glass, the tabs at the right: upright for a phone held upright.
+  const header = (await page.locator('.app-header').boundingBox())!;
+  const tabs = (await page.locator('nav.tabs').boundingBox())!;
+  expect(header.x).toBeLessThan(tabs.x);
+  // ⇅ Flip turns it the other way; the other sideways turns it back again.
+  await page.getByTestId('flip').click();
+  await expect(html).toHaveAttribute('data-upright', '90');
+  await page.getByTestId('flip').click();
+  await expect(html).toHaveAttribute('data-upright', '270');
+  await turnTo(270, 844, 390);
+  await expect(html).toHaveAttribute('data-upright', '90');
+  // Upright again: nothing to undo.
+  await turnTo(0, 390, 844);
+  await expect(html).not.toHaveAttribute('data-upright', /.*/);
+  // Stop, tapped through the turned screen, ends it.
+  await turnTo(90, 844, 390);
+  await expect(html).toHaveAttribute('data-upright', '270');
+  await page.getByTestId('stop').click();
+  await expect(html).not.toHaveAttribute('data-upright', /.*/);
+  await context.close();
+});
