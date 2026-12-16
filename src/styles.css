@@ -88,8 +88,6 @@ p { margin: 0.4em 0; }
 .app { display: flex; flex-direction: column; height: 100dvh; }
 .app-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; -webkit-overflow-scrolling: touch; }
 .app-header { position: relative; flex: none; z-index: 20; display: flex; align-items: center; gap: var(--space-2); padding: calc(var(--space-2) + var(--sat)) calc(var(--space-3) + var(--sar)) var(--space-2) calc(var(--space-3) + var(--sal)); background: var(--surface); border-bottom: 1px solid var(--border); }
-.theme-toggle { flex: none; width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: var(--radius-pill); border: 1px solid var(--border); background: var(--surface-2); color: var(--text); padding: 0; }
-.theme-toggle svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .app-header img { width: 28px; height: 28px; border-radius: 7px; }
 /* Never narrower than its longest word, so the status pill gives way (and ends in "…") instead of covering "Birdbrain". */
 .app-header h1 { font-size: var(--text-lg); margin: 0; flex: 1; min-width: min-content; }
@@ -688,7 +686,6 @@ button.row-item, a.row-item, label.row-item { cursor: pointer; }
 :root[data-skin="birdamp"] .app-header .model-pill[data-amp="paused"] { color: var(--ba-amber); }
 :root[data-skin="birdamp"] .app-header .model-pill[data-amp="paused"]::before { background: var(--ba-amber); }
 :root[data-skin="birdamp"] .app-header .model-pill[data-amp="ready"]::before { background: var(--ba-green-dim); }
-:root[data-skin="birdamp"] .theme-toggle { border-radius: 6px; background: linear-gradient(#3a3f49, #262a31); border: 1px solid var(--ba-edge); color: var(--ba-text); box-shadow: inset 1px 1px 0 #555c69, inset -1px -1px 0 #121418; }
 :root[data-skin="birdamp"] .tabs { background: linear-gradient(#2a2e36, #1d2026); border-top: 1px solid var(--ba-edge-dark); gap: 4px; padding-left: 4px; padding-right: 4px; }
 :root[data-skin="birdamp"] .tabs a { margin: 6px 0; border-radius: 6px; background: linear-gradient(#3a3f49, #262a31); border: 1px solid var(--ba-edge-dark); box-shadow: inset 1px 1px 0 #555c69, inset -1px -1px 0 #121418; color: var(--ba-text); font-family: var(--ba-mono); text-transform: uppercase; font-size: 0.6rem; letter-spacing: 0.04em; }
 :root[data-skin="birdamp"] .tabs a.active { background: var(--ba-lcd); color: var(--ba-green); border-color: var(--ba-green-dim); box-shadow: 0 0 0 1px var(--ba-green-dim); }
@@ -1044,3 +1041,65 @@ html[data-upright="270"] .app, html[data-flipped="true"][data-upright="270"] .ap
 .not-usual-card h2 { margin: 0 0 var(--space-1); color: var(--warn); }
 .not-usual-card h3 { margin: var(--space-2) 0 var(--space-1); font-size: var(--text-sm); color: var(--muted); }
 .not-usual-card p { margin: 0; }
+
+/*
+ * The eclipse switch for light and dark (src/ui/components/eclipse-toggle.ts, DECISIONS.md #143). Its own palette, the
+ * same in both themes: champagne glass when light, charcoal bronze when dark. Every measurement comes from --ew, the
+ * track's width; the script sets --p (0 light, 1 dark) and what follows from it on the button.
+ */
+.eclipse {
+  --ew: 64px; --eh: calc(var(--ew) * 0.46); --epad: calc(var(--ew) * 0.035); --etw: calc(var(--ew) * 0.5); --eth: calc(var(--eh) - 2 * var(--epad)); --etravel: calc(var(--ew) - 2 * var(--epad) - var(--etw));
+  --p: 0; --d: 0; --lo: 1; --t: 0; --tc: 0; --rays: 1; --occ: 0; --mg: 0; --gm: 1; --gs: 0; --icon-body: #3a2a17; --icon-ray: #3a2a17;
+  position: relative; z-index: 2; flex: none; display: grid; place-items: center; width: var(--ew); height: 44px; margin: 0; padding: 0; border: 0; border-radius: var(--radius-pill); background: none; cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; -webkit-appearance: none; appearance: none;
+}
+.eclipse.dragging { cursor: grabbing; }
+.eclipse:focus { outline: none; }
+.eclipse:focus-visible .eclipse-pill { outline: 3px solid var(--focus); outline-offset: 3px; }
+.eclipse-pill { position: relative; display: block; width: var(--ew); height: var(--eh); border-radius: var(--radius-pill); isolation: isolate; pointer-events: none; }
+/* The warm glow that blooms behind the switch at totality. */
+.eclipse-pill::before { content: ""; position: absolute; z-index: -1; left: 50%; top: 50%; width: calc(var(--ew) * 2.3); height: calc(var(--ew) * 2.3); border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 166, 64, 0.5), rgba(255, 132, 40, 0.2) 42%, rgba(255, 120, 30, 0) 72%); transform: translate(-50%, -50%) scale(calc(0.62 + 0.38 * var(--t))); opacity: var(--t); }
+.eclipse-track, .eclipse-skin { position: absolute; inset: 0; border-radius: inherit; }
+.eclipse-l { opacity: var(--lo); }
+.eclipse-d { opacity: var(--d); }
+.eclipse-track > .eclipse-l {
+  background: linear-gradient(105deg, rgba(255, 255, 255, 0) 20%, rgba(255, 255, 255, 0.55) 38%, rgba(255, 255, 255, 0) 52%, rgba(255, 255, 255, 0) 70%, rgba(255, 255, 255, 0.25) 82%, rgba(255, 255, 255, 0) 92%), linear-gradient(180deg, #c7a164 0%, #dbbe87 24%, #ecd9ae 58%, #f6e9cb 100%);
+  box-shadow: inset 0 calc(var(--eh) * 0.07) calc(var(--eh) * 0.14) rgba(92, 60, 16, 0.4), inset 0 calc(var(--eh) * -0.03) calc(var(--eh) * 0.06) rgba(255, 250, 235, 0.7), inset 0 0 0 1px rgba(150, 108, 48, 0.36), 0 1px 0 rgba(255, 255, 255, 0.85), 0 calc(var(--eh) * 0.2) calc(var(--eh) * 0.42) calc(var(--eh) * -0.12) rgba(120, 84, 30, 0.38);
+}
+.eclipse-track > .eclipse-d {
+  background: linear-gradient(105deg, rgba(255, 214, 160, 0) 22%, rgba(255, 214, 160, 0.11) 38%, rgba(255, 214, 160, 0) 52%, rgba(255, 214, 160, 0) 72%, rgba(255, 214, 160, 0.05) 82%, rgba(255, 214, 160, 0) 92%), linear-gradient(180deg, #110c08 0%, #1e1610 30%, #2d231a 70%, #3a2e22 100%);
+  box-shadow: inset 0 calc(var(--eh) * 0.07) calc(var(--eh) * 0.16) rgba(0, 0, 0, 0.66), inset 0 -1px 0 rgba(255, 214, 160, 0.14), inset 0 0 0 1px rgba(196, 148, 84, 0.3), 0 1px 0 rgba(255, 220, 170, 0.07), 0 calc(var(--eh) * 0.2) calc(var(--eh) * 0.45) calc(var(--eh) * -0.12) rgba(0, 0, 0, 0.6);
+}
+.eclipse-ghost { position: absolute; top: 50%; width: calc(var(--eh) * 0.4); height: calc(var(--eh) * 0.4); transform: translate(-50%, -50%); }
+.eclipse-ghost-moon { left: calc(var(--ew) - var(--epad) - var(--etw) / 2); color: #6e4c1b; opacity: calc(var(--gm) * 0.36); }
+.eclipse-ghost-sun { left: calc(var(--epad) + var(--etw) / 2); color: #ffe2b4; opacity: calc(var(--gs) * 0.26); }
+.eclipse-thumb { position: absolute; top: var(--epad); left: var(--epad); width: var(--etw); height: var(--eth); border-radius: var(--radius-pill); transform: translateX(calc(var(--p) * var(--etravel))); will-change: transform; }
+.eclipse-thumb > .eclipse-l {
+  background: radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0) 55%), linear-gradient(180deg, #fffaf0 0%, #f6e9cf 48%, #e5cd9d 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 calc(var(--eth) * -0.08) calc(var(--eth) * 0.16) rgba(150, 104, 40, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.5), 0 calc(var(--eth) * 0.05) calc(var(--eth) * 0.1) rgba(84, 54, 14, 0.36), 0 calc(var(--eth) * 0.14) calc(var(--eth) * 0.3) rgba(84, 54, 14, 0.22);
+}
+.eclipse-thumb > .eclipse-d {
+  background: radial-gradient(120% 90% at 50% 0%, rgba(255, 226, 180, 0.24) 0%, rgba(255, 226, 180, 0) 55%), linear-gradient(180deg, #6b5745 0%, #46382b 45%, #291f18 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 228, 190, 0.36), inset 0 calc(var(--eth) * -0.08) calc(var(--eth) * 0.16) rgba(0, 0, 0, 0.46), inset 0 0 0 1px rgba(214, 164, 96, 0.24), 0 calc(var(--eth) * 0.05) calc(var(--eth) * 0.1) rgba(0, 0, 0, 0.55), 0 calc(var(--eth) * 0.14) calc(var(--eth) * 0.3) rgba(0, 0, 0, 0.45);
+}
+.eclipse-thumb > .eclipse-skin::after { content: ""; position: absolute; left: 13%; right: 13%; top: 6%; height: 36%; border-radius: var(--radius-pill); background: linear-gradient(180deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0)); }
+.eclipse-thumb > .eclipse-d::after { background: linear-gradient(180deg, rgba(255, 236, 205, 0.2), rgba(255, 236, 205, 0)); }
+/* What sits inside the glass is clipped to the glass, so the disc slides in from behind its rim. */
+.eclipse-lens { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
+.eclipse-halo { position: absolute; left: 50%; top: 50%; width: calc(var(--eth) * 1.5); height: calc(var(--eth) * 1.5); transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 176, 70, 0.6), rgba(255, 150, 40, 0.2) 42%, rgba(255, 140, 30, 0) 70%); opacity: var(--tc); }
+.eclipse-icon { position: absolute; left: 50%; top: 50%; width: calc(var(--eth) * 1.06); height: calc(var(--eth) * 1.06); transform: translate(-50%, -50%); overflow: visible; filter: drop-shadow(0 0 calc(var(--ew) * 0.022) rgba(255, 214, 150, calc(var(--mg) * 0.8))); }
+.eclipse-rays { stroke: var(--icon-ray); opacity: var(--rays); }
+.eclipse-body { fill: var(--icon-body); }
+.eclipse-occ { fill: #090504; opacity: var(--occ); }
+.eclipse-corona { opacity: var(--tc); }
+/* The veils: the page dims to black by totality, where the theme is swapped unseen, then lifts. Taps pass through. */
+.eclipse-veil { background: #070403; pointer-events: none; }
+.eclipse-veil-page { position: fixed; inset: 0; z-index: 21; }
+.eclipse-veil-header { position: absolute; inset: 0; z-index: 1; }
+html[data-eclipse] .app-header { z-index: 22; }
+/* On a phone the switch is a little narrower, and a long account name gives up the rest, so the title keeps its room (#128). */
+@media (max-width: 400px) {
+  .eclipse { --ew: 60px; }
+  /* The name gives way, with an ellipsis, when the font in use is wide: the header never overflows whatever the phone's font. */
+  .account-btn:not([data-kind="signed-out"]) { padding-right: 9px; flex: 0 1 auto; min-width: 46px; }
+  .account-text { max-width: 6.3em; min-width: 0; }
+}

@@ -27,6 +27,14 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(returningVisitor);
 });
 
+/** Tap the light / dark switch and wait for its eclipse to finish (about 1.8 s; DECISIONS.md #143). */
+async function switchTheme(page: Page): Promise<void> {
+  const before = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
+  await page.getByTestId('theme-toggle').click();
+  await expect(page.locator('html')).not.toHaveAttribute('data-theme', before ?? '');
+  await expect(page.locator('html')).not.toHaveAttribute('data-eclipse', /.*/);
+}
+
 /**
  * A phone that has used Birdbrain before: stored settings and the "model wanted" flag. Without
  * them a fresh context is a first visit and Listen shows the welcome layer instead of the model
@@ -509,7 +517,7 @@ test('Map tab: no filter card; Birds and Places (1 km areas) cards under the map
   await np.goto('./#/settings');
   await seedSightings(np);
   for (const theme of ['dark', 'light']) {
-    if (theme === 'light') await np.getByTestId('theme-toggle').click();
+    if (theme === 'light') await switchTheme(np);
     expect(await np.evaluate(() => document.documentElement.getAttribute('data-theme'))).toBe(theme);
     await np.goto('./#/map');
     for (const v of ['Birds', 'Places']) {
@@ -673,7 +681,7 @@ test('Map tab photo pins: a bird card shows round photo pins and no popup; a pin
   await np.goto('./#/settings');
   await seedSightings(np, true);
   for (const theme of ['dark', 'light']) {
-    if (theme === 'light') await np.getByTestId('theme-toggle').click();
+    if (theme === 'light') await switchTheme(np);
     expect(await np.evaluate(() => document.documentElement.getAttribute('data-theme'))).toBe(theme);
     await np.goto('./#/map');
     await np.getByTestId('map-bird-card').filter({ hasText: 'Black-capped Chickadee' }).click();
@@ -1031,13 +1039,16 @@ test('theme: dark by default whatever the device prefers, toggle persists, no wr
   expect(await page.evaluate(() => document.documentElement.getAttribute('data-theme'))).toBe('dark');
   expect(await page.evaluate(() => (window as unknown as { __themeAtStart?: string | null }).__themeAtStart)).toBe('dark');
   const toggle = page.getByTestId('theme-toggle');
-  await expect(toggle).toHaveAttribute('aria-label', 'Switch to light mode');
+  // A switch named "Dark mode", on when dark (the eclipse switch, DECISIONS.md #143).
+  await expect(toggle).toHaveAttribute('role', 'switch');
+  await expect(toggle).toHaveAttribute('aria-label', 'Dark mode');
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
   const box = await toggle.boundingBox();
   expect(box!.width).toBeGreaterThanOrEqual(44);
   expect(box!.height).toBeGreaterThanOrEqual(44);
-  await toggle.click();
+  await switchTheme(page);
   expect(await page.evaluate(() => document.documentElement.getAttribute('data-theme'))).toBe('light');
-  await expect(toggle).toHaveAttribute('aria-label', 'Switch to dark mode');
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
   await page.reload();
   expect(await page.evaluate(() => (window as unknown as { __themeAtStart?: string | null }).__themeAtStart)).toBe('light');
   expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(244, 236, 218)');
@@ -1480,7 +1491,7 @@ test('User management: admin-only button in Settings, confirmations, plain resul
   await rows.nth(1).getByTestId('delete-email').fill(users[1].email);
   await expect(go).toBeEnabled();
   await noScroll('delete confirmation at 320px, dark');
-  await page.getByTestId('theme-toggle').click();
+  await switchTheme(page);
   expect(await page.evaluate(() => document.documentElement.getAttribute('data-theme'))).toBe('light');
   await noScroll('delete confirmation at 320px, light');
   await go.dispatchEvent('click');
@@ -1743,7 +1754,7 @@ test('Sign in and Create account are separate pages; Create account ends on "Wai
   await page.setViewportSize({ width: 320, height: 640 });
   for (const theme of ['dark', 'light']) {
     await page.goto('./#/settings');
-    if ((await page.evaluate(() => document.documentElement.getAttribute('data-theme'))) !== theme) await page.getByTestId('theme-toggle').click();
+    if ((await page.evaluate(() => document.documentElement.getAttribute('data-theme'))) !== theme) await switchTheme(page);
     expect(await page.evaluate(() => document.documentElement.getAttribute('data-theme'))).toBe(theme);
     for (const hash of ['#/signup', '#/signin']) {
       await page.goto(`./${hash}`);
@@ -1816,7 +1827,7 @@ test('Forgot password and the reset page: an emailed link, the new password type
   await page.setViewportSize({ width: 320, height: 640 });
   for (const theme of ['dark', 'light']) {
     await page.goto('./#/settings');
-    if ((await page.evaluate(() => document.documentElement.getAttribute('data-theme'))) !== theme) await page.getByTestId('theme-toggle').click();
+    if ((await page.evaluate(() => document.documentElement.getAttribute('data-theme'))) !== theme) await switchTheme(page);
     for (const hash of ['#/forgot-password', '#/reset-password?token=tok_live_0123456789abcdef']) {
       await page.goto(`./${hash}`);
       await expect(page.locator('form').first()).toBeVisible();
@@ -1879,7 +1890,7 @@ test('My account: friends open with a "Share with" switch each and Remove; Setti
   await page.setViewportSize({ width: 320, height: 700 });
   for (const theme of ['dark', 'light']) {
     await page.goto('./#/settings');
-    if ((await page.evaluate(() => document.documentElement.getAttribute('data-theme'))) !== theme) await page.getByTestId('theme-toggle').click();
+    if ((await page.evaluate(() => document.documentElement.getAttribute('data-theme'))) !== theme) await switchTheme(page);
     await page.goto('./#/account');
     await expect(page.getByTestId('friend')).toHaveCount(2);
     expect(await page.evaluate(() => document.querySelector('main.view')!.scrollWidth), `${theme} My account at 320 px`).toBeLessThanOrEqual(320);
@@ -2121,7 +2132,7 @@ test('Focus: the big Start page once per session and day; Stop/Record and Start 
   await page.getByTestId('start-stop').click();
   await expect(page.getByTestId('model-status')).toContainText('Listening', { timeout: 30_000 });
   for (const theme of ['dark', 'light']) {
-    if ((await page.evaluate(() => document.documentElement.getAttribute('data-theme'))) !== theme) await page.getByTestId('theme-toggle').click();
+    if ((await page.evaluate(() => document.documentElement.getAttribute('data-theme'))) !== theme) await switchTheme(page);
     expect(await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.querySelector('.app-scroll')?.scrollWidth ?? 0)), `${theme} at 320 px`).toBeLessThanOrEqual(320);
     if (shots) await page.screenshot({ path: `${shots}/focus-320-${theme}.png` });
   }
@@ -2458,7 +2469,7 @@ test('Listen layout button: labelled, bottom right, opens a sheet with ✕ and D
   await page.goto('./#/listen');
   await expect(page.getByTestId('model-status')).toContainText('Model ready', { timeout: 200_000 });
   for (const theme of ['dark', 'light']) {
-    if (theme === 'light') await page.getByTestId('theme-toggle').click();
+    if (theme === 'light') await switchTheme(page);
     const bubble = page.getByTestId('layout-bubble');
     await expect(bubble).toBeVisible();
     await expect(bubble).toHaveAttribute('aria-label', /^Listen layout: (Consolidated|Focus)\. Change$/);
@@ -3258,7 +3269,7 @@ test('Admin › Usage: reached from User management, numbers from the server, To
     expect(m.sw, label).toBeLessThanOrEqual(m.iw);
   };
   await noScroll('320 px');
-  await page.getByTestId('theme-toggle').click();
+  await switchTheme(page);
   await noScroll('320 px, other theme');
 
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -3544,7 +3555,7 @@ test('UX-audit tidy-up: page headings, the status said once, Settings jump butto
   const title = page.locator('main').getByTestId('page-title');
   await page.goto('./#/listen');
   for (const theme of ['dark', 'light']) {
-    if (theme === 'light') await page.getByTestId('theme-toggle').click();
+    if (theme === 'light') await switchTheme(page);
     // Listen: its state title is the heading, and the status is said once (no "Not loaded" pill under it).
     await page.goto('./#/listen');
     await expect(page.locator('.state-title')).toHaveText('Model not loaded');
@@ -3989,5 +4000,90 @@ test('a phone that iOS turned sideways while listening turns the app back uprigh
   await expect(html).toHaveAttribute('data-upright', '270');
   await page.getByTestId('stop').click();
   await expect(html).not.toHaveAttribute('data-upright', /.*/);
+  await context.close();
+});
+
+test('the eclipse switch: a tap glides for about 1.8 s and swaps the theme under a veil, a drag scrubs it, keys work, reduced motion is instant (DECISIONS.md #143)', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 375, height: 740 }, serviceWorkers: 'block' });
+  const page = await context.newPage();
+  await page.addInitScript(returningVisitor);
+  await page.route(/\/v1\//, (route) => route.abort());
+  await page.goto('./#/settings');
+  const html = page.locator('html');
+  const sw = page.getByTestId('theme-toggle');
+  const veil = page.getByTestId('eclipse-veil');
+  const pos = () => sw.evaluate((e) => Number((e as HTMLElement).style.getPropertyValue('--p')));
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  expect(await pos()).toBe(1);
+  await expect(veil).toBeHidden();
+
+  // A tap: the choice is announced and saved at once; the theme itself changes half-way, when the page is veiled.
+  const t0 = Date.now();
+  await sw.click();
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  expect(await page.evaluate(() => localStorage.getItem('birdbrain.theme.v1'))).toBe('light');
+  await expect(html).toHaveAttribute('data-eclipse', '');
+  await expect(html).toHaveAttribute('data-theme', 'dark'); // not yet
+  await expect(veil).toBeVisible();
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  expect(Date.now() - t0).toBeGreaterThan(600);
+  await expect(html).not.toHaveAttribute('data-eclipse', /.*/);
+  const took = Date.now() - t0;
+  expect(took).toBeGreaterThan(1500);
+  expect(took).toBeLessThan(3500);
+  expect(await pos()).toBe(0);
+  await expect(veil).toBeHidden();
+
+  // A drag follows the pointer: half-way holds totality with the page veiled; back a little uncovers the sun again.
+  const box = (await sw.boundingBox())!;
+  const y = box.y + box.height / 2;
+  const x0 = box.x + box.width * 0.28;
+  const travel = box.width * 0.43;
+  await page.mouse.move(x0, y);
+  await page.mouse.down();
+  await page.mouse.move(x0 + 5, y);
+  await page.mouse.move(x0 + 5 + travel / 2, y, { steps: 5 });
+  expect(await pos()).toBeGreaterThan(0.45);
+  expect(await pos()).toBeLessThan(0.55);
+  expect(Number(await veil.evaluate((e) => getComputedStyle(e).opacity))).toBeGreaterThan(0.9);
+  // Held: thirty frames later it has not moved on its own.
+  const held = await pos();
+  await page.evaluate(() => new Promise<void>((done) => {
+    let n = 0;
+    const tick = () => (++n >= 30 ? done() : requestAnimationFrame(tick));
+    requestAnimationFrame(tick);
+  }));
+  expect(await pos(), 'held, not moving on its own').toBe(held);
+  await page.mouse.move(x0 + 5 + travel * 0.2, y, { steps: 3 });
+  expect(await pos()).toBeLessThan(0.3);
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  // Let go past half-way: it settles on dark.
+  await page.mouse.move(x0 + 5 + travel * 0.7, y, { steps: 3 });
+  await page.mouse.up();
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  await expect(html).not.toHaveAttribute('data-eclipse', /.*/);
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  expect(await pos()).toBe(1);
+
+  // Keys: arrows choose a side (and do nothing when already there), Space and Enter flip.
+  await sw.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(html).not.toHaveAttribute('data-eclipse', /.*/);
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await page.keyboard.press('ArrowLeft');
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
+  await expect(html).toHaveAttribute('data-theme', 'light');
+  await expect(html).not.toHaveAttribute('data-eclipse', /.*/);
+  await page.keyboard.press('Space');
+  await expect(sw).toHaveAttribute('aria-checked', 'true');
+  await expect(html).toHaveAttribute('data-theme', 'dark');
+  await expect(html).not.toHaveAttribute('data-eclipse', /.*/);
+
+  // Reduced motion: at once, with no eclipse.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.keyboard.press('Enter');
+  expect(await page.evaluate(() => document.documentElement.getAttribute('data-theme'))).toBe('light');
+  expect(await pos()).toBe(0);
+  await expect(veil).toBeHidden();
   await context.close();
 });

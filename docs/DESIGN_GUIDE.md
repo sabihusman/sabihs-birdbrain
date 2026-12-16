@@ -25,8 +25,8 @@ Birdbrain is a **live microphone bird identifier**, not a library of recorded so
 There are two themes. **Dark is the default**, whatever the phone's own light/dark setting.
 
 ### 3.1 Theme toggle
-- A small sun/moon icon button at the very top of every screen, right side of the header.
-- Tap target at least 44×44 px, an `aria-label` ("Switch to light mode" / "Switch to dark mode"), and a visible focus ring.
+- The eclipse switch at the very top of every screen, right side of the header (since Dec 16, 2026, DECISIONS.md #143; it was a sun/moon icon button): a glass pill whose sun is eclipsed into a crescent moon. Tap, drag, Space, Enter or the arrow keys.
+- Tap target at least 44×44 px, `role="switch"` named "Dark mode" with `aria-checked`, and a visible focus ring. Reduced motion: an instant switch.
 - The choice is remembered on the device (wrap the storage call in try/catch, and fall back to dark).
 - The theme is applied **before first paint** (a tiny inline script in `<head>`), so the wrong theme never flashes.
 

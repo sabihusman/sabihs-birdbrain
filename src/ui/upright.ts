@@ -38,6 +38,14 @@ export function isPhoneSized(width: number, height: number): boolean {
   return Math.min(width, height) < 600;
 }
 
+/** How far the app is turned on the glass right now, in degrees: staying upright's 90 or 270, else Flip's 180, else 0. */
+export function appTurn(): number {
+  const html = document.documentElement;
+  if (html.dataset.upright === '90') return 90;
+  if (html.dataset.upright === '270') return 270;
+  return html.dataset.flipped === 'true' ? 180 : 0;
+}
+
 export function setUpright(turn: 90 | 270 | null): void {
   const html = document.documentElement;
   if (turn === null) delete html.dataset.upright;
