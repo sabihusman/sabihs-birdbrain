@@ -1099,6 +1099,7 @@ html[data-eclipse] .app-header { z-index: 22; }
 /* On a phone the switch is a little narrower, and a long account name gives up the rest, so the title keeps its room (#128). */
 @media (max-width: 400px) {
   .eclipse { --ew: 60px; }
-  .account-btn:not([data-kind="signed-out"]) { padding-right: 9px; }
-  .account-text { max-width: 6.3em; }
+  /* The name gives way, with an ellipsis, when the font in use is wide: the header never overflows whatever the phone's font. */
+  .account-btn:not([data-kind="signed-out"]) { padding-right: 9px; flex: 0 1 auto; min-width: 46px; }
+  .account-text { max-width: 6.3em; min-width: 0; }
 }

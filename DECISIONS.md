@@ -3755,6 +3755,9 @@ pause in the middle.
   flash) are not veiled.
 - **Size:** `--ew` (the track's width): 64 px, 60 px up to 400 px wide, in a 44 px tall button. To keep the title's
   room at 375 px (#128), the account name's cap went from 7em to 6.3em and its right padding to 9 px there.
+  The account button may also shrink there (its name ends in an ellipsis): CI has no Inter font, its fallback is
+  wider, and the header was 10 px too wide at 375 px until the name could give way. So the fit no longer depends on
+  the font in use.
 - **Unchanged:** the app still opens dark unless a choice is stored (the mockup followed the system setting; changing
   the app's default was not asked for). The inline first-paint script and its CSP hash are untouched.
 - **Not checked on an iPhone:** drawn and tested in Chromium only (SVG mask and blur, `drop-shadow`, pointer capture).
