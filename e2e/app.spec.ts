@@ -4046,8 +4046,14 @@ test('the eclipse switch: a tap glides for about 1.8 s and swaps the theme under
   expect(await pos()).toBeGreaterThan(0.45);
   expect(await pos()).toBeLessThan(0.55);
   expect(Number(await veil.evaluate((e) => getComputedStyle(e).opacity))).toBeGreaterThan(0.9);
-  await page.waitForTimeout(400);
-  expect(await pos(), 'held, not moving on its own').toBeLessThan(0.55);
+  // Held: thirty frames later it has not moved on its own.
+  const held = await pos();
+  await page.evaluate(() => new Promise<void>((done) => {
+    let n = 0;
+    const tick = () => (++n >= 30 ? done() : requestAnimationFrame(tick));
+    requestAnimationFrame(tick);
+  }));
+  expect(await pos(), 'held, not moving on its own').toBe(held);
   await page.mouse.move(x0 + 5 + travel * 0.2, y, { steps: 3 });
   expect(await pos()).toBeLessThan(0.3);
   await expect(html).toHaveAttribute('data-theme', 'light');

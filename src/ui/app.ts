@@ -104,7 +104,14 @@ export function mountApp(root: HTMLElement, controller: AppController, api: ApiC
   account.render(api.user);
   api.on('change', (u) => account.render(u));
   // Light / dark: the eclipse switch (DECISIONS.md #143). The theme itself changes half-way, under its veils.
-  const themeSwitch = eclipseToggle({ theme: currentTheme(), onTheme: (t) => applyTheme(t), onChoose: (t) => void storeTheme(t), turn: appTurn });
+  const themeSwitch = eclipseToggle({
+    theme: currentTheme(),
+    onTheme: (t) => applyTheme(t),
+    onChoose: (t) => {
+      storeTheme(t);
+    },
+    turn: appTurn,
+  });
   const header = el('header', { class: 'app-header' }, el('img', { class: 'app-logo', src: `${controller.baseUrl}icons/icon-192.png`, alt: '' }), el('h1', null, 'Sabih’s Birdbrain'), modelPill, account.el, themeSwitch.el);
   header.prepend(themeSwitch.headerVeil);
   const notices = el('div', { class: 'notices', 'aria-live': 'polite' });

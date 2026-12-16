@@ -255,7 +255,7 @@ export function eclipseToggle(opts: EclipseToggleOptions): EclipseToggle {
     }
   };
   const onMove = (ev: PointerEvent) => {
-    if (!drag || ev.pointerId !== drag.id) return;
+    if (drag?.id !== ev.pointerId) return;
     let along = alongTrack(ev.clientX - drag.x, ev.clientY - drag.y, opts.turn?.() ?? 0);
     if (!drag.moved) {
       if (Math.abs(along) < 4) return;
@@ -272,7 +272,7 @@ export function eclipseToggle(opts: EclipseToggleOptions): EclipseToggle {
     if (!reduced?.matches && drag.travel > 0) render(drag.p0 + along / drag.travel);
   };
   const onEnd = (ev: PointerEvent) => {
-    if (!drag || ev.pointerId !== drag.id) return;
+    if (drag?.id !== ev.pointerId) return;
     const was = drag;
     drag = null;
     button.classList.remove('dragging');
@@ -309,7 +309,7 @@ export function eclipseToggle(opts: EclipseToggleOptions): EclipseToggle {
     headerVeil,
     dispose: () => {
       cancelAnimationFrame(raf);
-      document.documentElement.removeAttribute('data-eclipse');
+      delete document.documentElement.dataset.eclipse;
     },
   };
 }
