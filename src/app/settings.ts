@@ -54,8 +54,8 @@ export interface Settings {
   birdAlert: boolean;
 }
 
-/** Version of the stored settings shape. 2: default threshold moved from 25 % to 60 %. 5: back to 60 % from 70 %. 6: auto-save too. 7: V3.0 the default model. */
-export const SETTINGS_VERSION = 7;
+/** Version of the stored settings shape. 2: default threshold moved from 25 % to 60 %. 5: back to 60 % from 70 %. 6: auto-save too. 7: V3.0 the default model. 8: the location card goes, season and range threshold back to defaults. */
+export const SETTINGS_VERSION = 8;
 /** Default confidence threshold before version 2; a saved 25 % is migrated once to the default of the time. */
 export const LEGACY_DEFAULT_THRESHOLD = 0.25;
 /**
@@ -173,6 +173,12 @@ export function migrate(parsed: Partial<Settings>): Settings {
   // Version 7: V3.0 becomes the default (DECISIONS.md #136). Until now only the admin could choose a model, and the
   // admin had chosen V3.0, so a stored V2.4 is the old default on every phone: it moves once. Choosing V2.4 later stays.
   if (from < 7 && parsed.birdnetModel === 'v2.4') stored.birdnetModel = 'v3.0';
+  // Settings › Location & season filter is gone (Sabih, Dec 16, DECISIONS.md #144): a phone that changed the season
+  // switch or the range threshold there goes back to the defaults, which nothing can change any more.
+  if (from < 8) {
+    stored.useWeek = DEFAULT_SETTINGS.useWeek;
+    stored.geoThreshold = DEFAULT_SETTINGS.geoThreshold;
+  }
   stored.version = SETTINGS_VERSION;
   return stored;
 }

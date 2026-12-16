@@ -47,7 +47,7 @@ describe('UX-audit tidy-up (DECISIONS.md #131)', () => {
   });
 
   it('has a jump button for every Settings card, with short labels', () => {
-    expect(SETTINGS_JUMPS.map(([label]) => label)).toEqual(['Account', 'Layout', 'Detection', 'Microphone', 'Location', 'Recording', 'Analysis', 'Storage', 'Export', 'Data', 'Privacy', 'About']);
+    expect(SETTINGS_JUMPS.map(([label]) => label)).toEqual(['Account', 'Layout', 'Detection', 'Microphone', 'Recording', 'Analysis', 'Storage', 'Export', 'Data', 'Privacy', 'About']);
     for (const [label] of SETTINGS_JUMPS) expect(label.length).toBeLessThanOrEqual(10);
   });
 });

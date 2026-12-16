@@ -301,7 +301,9 @@ test('loads the model and identifies the bundled BirdNET sample clip played as t
 
 test('tabs, settings and map render', async ({ page }) => {
   await page.goto('./#/settings');
-  await expect(page.getByText('Location & season filter')).toBeVisible();
+  // The location card is gone (DECISIONS.md #144).
+  await expect(page.getByText('Location & season filter')).toHaveCount(0);
+  await expect(page.getByText('Species range threshold')).toHaveCount(0);
   await expect(page.getByTestId('voice-processing')).toContainText('Voice processing: unknown');
   await expect(page.getByLabel('Low-cut filter (150 Hz)')).toBeChecked();
   await expect(page.getByTestId('threshold-help')).toContainText('Lower catches faint or distant birds but adds false IDs.');
@@ -2784,6 +2786,10 @@ test('Listen: one plain status line with the town, in every layout (DECISIONS.md
     await expect(line).toContainText('No location · All year · Only matches 60% or more');
     await expect(page.getByTestId('listen-status-link')).toHaveText('Turn on location to filter for your area ›');
     await expect(page.getByTestId('demo')).toHaveCount(0); // no sample clip (DECISIONS.md #117)
+    // It turns location on right here: Settings has no location card any more (DECISIONS.md #144).
+    await page.getByTestId('listen-status-link').click();
+    await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('birdbrain.settings.v1') ?? '{}').locationMode)).toBe('auto');
+    await expect(page).toHaveURL(/#\/listen$/);
     // With a position: the nearest town, asked once with a position rounded to ~1 km.
     await context.grantPermissions(['geolocation']);
     await context.setGeolocation({ latitude: 41.67349, longitude: -93.69812 });
@@ -3589,7 +3595,7 @@ test('UX-audit tidy-up: page headings, the status said once, Settings jump butto
   // Settings: a jump button per card; a tap brings that card to the top and moves focus to its heading.
   await page.goto('./#/settings');
   const jumps = page.getByTestId('jump-row').getByRole('button');
-  await expect(jumps).toHaveText(['Account', 'Layout', 'Detection', 'Microphone', 'Location', 'Recording', 'Analysis', 'Storage', 'Export', 'Data', 'Privacy', 'About']);
+  await expect(jumps).toHaveText(['Account', 'Layout', 'Detection', 'Microphone', 'Recording', 'Analysis', 'Storage', 'Export', 'Data', 'Privacy', 'About']);
   const missing = await page.evaluate(() => {
     const headings = [...document.querySelectorAll('main h2')].map((h) => h.textContent?.trim() ?? '');
     return [...document.querySelectorAll<HTMLElement>('[data-jump]')].map((b) => b.dataset.jump ?? '').filter((j) => !headings.includes(j));

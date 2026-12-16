@@ -3763,3 +3763,21 @@ pause in the middle.
 - **Not checked on an iPhone:** drawn and tested in Chromium only (SVG mask and blur, `drop-shadow`, pointer capture).
 - **Tests:** `tests/eclipse-toggle.test.ts` (the look at both ends and at totality, the glide's steady middle, drag
   projection), e2e "the eclipse switch: …"; other e2e tests tap it through `switchTheme(page)`.
+
+## 144. Settings loses the location card
+
+Dec 16, 2026. Sabih: "remove this setting. It's not useful for most users, the default settings are fine and I can
+adjust the GPS settings in the code if need be."
+
+- **Gone from Settings:** the "Location & season filter" card (location source, latitude and longitude, "Use the
+  current week of the year", "Species range threshold", the GPS status line) and its "Location" jump button.
+- **Still there:** the filter itself, on the defaults (device GPS, this week of the year, `GEO_FILTER_THRESHOLD`);
+  the Species tab's location box ("Use my position" or "Pick a place", `location-recovery.ts`), which can still set a
+  named place. The code keeps every field (`locationMode`, `manualLat/Lon`, `useWeek`, `geoThreshold`) for that box,
+  for tests and for changing a default in code.
+- **Phones that had changed them:** settings version 8 puts `useWeek` and `geoThreshold` back to the defaults once,
+  since nothing in the app can change them now. A chosen location mode (GPS, a typed or picked place, or off) is kept.
+- **Listen's links to the card:** "Turn on location to filter for your area ›" is now a button that turns location on
+  where it is (GPS on, or asked again); the location banner's text is no longer a link.
+- **Tests:** `tests/settings.test.ts` (version 8), `tests/ux-tidy.test.ts` (jump buttons), e2e "tabs, settings and
+  map render" (no card), the Listen status line test (the button turns location on).
