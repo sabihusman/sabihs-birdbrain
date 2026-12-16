@@ -87,6 +87,16 @@ describe('SettingsStore', () => {
 });
 
 
+describe('the location card is gone (DECISIONS.md #144)', () => {
+  it('puts a changed season switch and range threshold back to the defaults, once, and keeps the location itself', () => {
+    const m = migrate({ ...DEFAULT_SETTINGS, version: 7, useWeek: false, geoThreshold: 0.12, locationMode: 'manual', manualLat: 41.6, manualLon: -93.7, threshold: 0.8 });
+    expect(m).toMatchObject({ useWeek: true, geoThreshold: DEFAULT_SETTINGS.geoThreshold, locationMode: 'manual', manualLat: 41.6, manualLon: -93.7, threshold: 0.8, version: SETTINGS_VERSION });
+    expect(SETTINGS_VERSION).toBe(8);
+    // Saved under version 8 (set by the app's own code, not by a person): left as it is.
+    expect(migrate({ ...DEFAULT_SETTINGS, version: 8, useWeek: false }).useWeek).toBe(false);
+  });
+});
+
 describe('auto-save detection windows (settings version 3)', () => {
   it('is on by default for new devices', () => {
     expect(new SettingsStore(null).get().autoSaveClips).toBe(true);

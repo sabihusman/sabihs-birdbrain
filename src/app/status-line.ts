@@ -9,7 +9,7 @@ import type { PlaceLabel } from '../geo/geocode';
  */
 export interface StatusLine {
   text: string;
-  /** Shown as a link to Settings › Location when there is no location; null otherwise. */
+  /** Shown as a button that asks for the phone's position when there is no location; null otherwise. */
   link: string | null;
 }
 

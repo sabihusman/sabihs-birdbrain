@@ -115,7 +115,12 @@ export function listenView(ctx: ViewContext): View {
 
   // One plain status line before listening, in every layout, instead of the three pills (DECISIONS.md #108).
   const statusText = el('span', null, '');
-  const statusLink = el('a', { href: '#/settings', 'data-testid': 'listen-status-link' }, '');
+  // "Turn on location ›" asks for the position here: Settings has no location card any more (DECISIONS.md #144).
+  const statusLink = el('button', { class: 'listen-status-action', type: 'button', 'data-testid': 'listen-status-link' }, '');
+  statusLink.addEventListener('click', () => {
+    if (settings.get().locationMode !== 'auto') settings.update({ locationMode: 'auto' });
+    else void controller.location.refresh();
+  });
   const statusLineEl = el('p', { class: 'small muted listen-status-line', 'data-testid': 'listen-status-line' }, statusText, ' ', statusLink);
   /** "Near …": the town for the current position (rounded, looked up once and cached) or the place picked by name. */
   let nearPlace: string | null = null;
@@ -173,7 +178,7 @@ export function listenView(ctx: ViewContext): View {
   bannerIcon.innerHTML = PIN;
   const bannerText = el('span', null, '');
   const bannerCount = el('button', { class: 'loc-banner-count', type: 'button', 'data-testid': 'location-banner-count' }, '');
-  const banner = el('div', { class: 'loc-banner', 'data-testid': 'location-banner', role: 'status' }, el('a', { class: 'loc-banner-text', href: '#/settings' }, bannerIcon, bannerText), bannerCount);
+  const banner = el('div', { class: 'loc-banner', 'data-testid': 'location-banner', role: 'status' }, el('span', { class: 'loc-banner-text' }, bannerIcon, bannerText), bannerCount);
   const renderBanner = () => {
     const l = controller.location.get();
     const held = controller.getNotUsual().filter((b) => !b.kept).length;

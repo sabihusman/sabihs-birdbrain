@@ -26,7 +26,6 @@ export const SETTINGS_JUMPS: readonly Jump[] = [
   ['Layout', 'Listen layout'],
   ['Detection', 'Detection'],
   ['Microphone', 'Microphone'],
-  ['Location', 'Location & season filter'],
   ['Recording', 'Recording'],
   ['Analysis', 'Analysis'],
   ['Storage', 'Storage'],
@@ -46,7 +45,7 @@ export function settingsView(ctx: ViewContext): View {
 
   // Sliders re-read the store after every change, so a value the store clamped (auto-save never below the detection threshold) shows its real value.
   const syncs: Array<() => void> = [];
-  const slider = (label: string, key: 'threshold' | 'overlapSeconds' | 'geoThreshold' | 'autoSaveMinConfidence', min: number, max: number, step: number, fmt: (v: number) => string, hint?: string) => {
+  const slider = (label: string, key: 'threshold' | 'overlapSeconds' | 'autoSaveMinConfidence', min: number, max: number, step: number, fmt: (v: number) => string, hint?: string) => {
     const value = el('span', null, fmt(s[key]));
     const input = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(s[key]), 'aria-label': label });
     const sync = () => {
@@ -86,29 +85,19 @@ export function settingsView(ctx: ViewContext): View {
   const flashPreview = el('div', { class: 'row' }, showMe);
 
   // A tick box keeps one short line; the rest opens under it, outside the label, so tapping it never flips the box (DECISIONS.md #100).
-  const toggle = (label: string, key: 'autoSaveClips' | 'includeNonBird' | 'useWeek' | 'lowCut' | 'birdAlert', line: string, more: string) => {
+  const toggle = (label: string, key: 'autoSaveClips' | 'includeNonBird' | 'lowCut' | 'birdAlert', line: string, more: string) => {
     const input = el('input', { type: 'checkbox', checked: s[key] });
     input.addEventListener('change', () => settings.update({ [key]: input.checked }));
     return el('div', { class: 'switch-folded' }, el('label', { class: 'switch' }, el('span', null, label), input), foldHint(line, [el('p', null, more)]));
   };
 
-  const select = <T extends string>(label: string, key: 'locationMode' | 'backend' | 'occlusionResolution', options: Array<[T, string]>, hint?: string | Node) => {
+  const select = <T extends string>(label: string, key: 'backend' | 'occlusionResolution', options: Array<[T, string]>, hint?: string | Node) => {
     const sel = el('select', { 'aria-label': label });
     for (const [v, text] of options) sel.appendChild(el('option', { value: v, selected: s[key] === v }, text));
     sel.addEventListener('change', () => settings.update({ [key]: sel.value as LocationMode & BackendPreference & OcclusionResolution }));
     return el('div', { class: 'field' }, el('label', null, label), sel, typeof hint === 'string' ? el('div', { class: 'small muted' }, hint) : (hint ?? null));
   };
 
-  // Manual location
-  const latInput = el('input', { type: 'number', step: 'any', min: '-90', max: '90', placeholder: 'Latitude', value: s.manualLat ?? '' });
-  const lonInput = el('input', { type: 'number', step: 'any', min: '-180', max: '180', placeholder: 'Longitude', value: s.manualLon ?? '' });
-  const applyManual = () => settings.update({ manualLat: latInput.value === '' ? null : Number(latInput.value), manualLon: lonInput.value === '' ? null : Number(lonInput.value), manualPlace: null });
-  latInput.addEventListener('change', applyManual);
-  lonInput.addEventListener('change', applyManual);
-  const locationStatus = el('div', { class: 'small muted' }, controller.location.get().message);
-  const unsubLoc = controller.location.on('change', (l) => {
-    locationStatus.textContent = l.message;
-  });
 
   // Storage
   const storageText = el('div', { class: 'small' }, 'Checking storage…');
@@ -222,20 +211,6 @@ export function settingsView(ctx: ViewContext): View {
     el(
       'section',
       { class: 'card' },
-      el('h2', null, 'Location & season filter'),
-      select('Location source', 'locationMode', [
-        ['auto', 'Use device location (GPS)'],
-        ['manual', 'Enter coordinates manually'],
-        ['off', 'No location filter'],
-      ]),
-      el('div', { class: 'row' }, el('div', { class: 'field', style: 'flex:1' }, el('label', null, 'Latitude'), latInput), el('div', { class: 'field', style: 'flex:1' }, el('label', null, 'Longitude'), lonInput)),
-      toggle('Use the current week of the year', 'useWeek', 'Off = all year', 'Off = year-round species list for the location.'),
-      slider('Species range threshold', 'geoThreshold', 0.01, 0.2, 0.01, (v) => v.toFixed(2)),
-      locationStatus,
-    ),
-    el(
-      'section',
-      { class: 'card' },
       el('h2', null, 'Recording'),
       toggle('Auto-save detections (3 s each)', 'autoSaveClips', 'From your confidence threshold, 3 s each', 'Saves a detection\u2019s 3 s to Recordings when it is at or above your confidence threshold (Detection); a bird gets a new clip only when more confident than its last one this session. Separate from members\u2019 10 s ID clips.'),
     ),
@@ -280,7 +255,6 @@ export function settingsView(ctx: ViewContext): View {
       unsubMember();
       models.dispose();
       unsubSettings();
-      unsubLoc();
       unsubMic();
       account.dispose();
     },
