@@ -23,7 +23,7 @@ import { accountView } from './views/account';
 import type { ApiClient } from '../api/client';
 import { FriendsCache } from '../species/friends';
 import { SpeciesSharer } from '../species/sharing';
-import { applyTheme, currentTheme, storeTheme } from '../theme/theme';
+import { applyTheme, currentTheme, storedChoice, storeTheme, systemTheme } from '../theme/theme';
 import { eclipseToggle } from './components/eclipse-toggle';
 import { listenStatus } from './status';
 import { onShellSkin, shellSkin } from './skin';
@@ -114,6 +114,11 @@ export function mountApp(root: HTMLElement, controller: AppController, api: ApiC
   });
   const header = el('header', { class: 'app-header' }, el('img', { class: 'app-logo', src: `${controller.baseUrl}icons/icon-192.png`, alt: '' }), el('h1', null, 'Sabih’s Birdbrain'), modelPill, account.el, themeSwitch.el);
   header.prepend(themeSwitch.headerVeil);
+  // Until the person chooses, the app follows the phone's light/dark setting, also when it changes (DECISIONS.md #145).
+  const systemLight = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: light)') : null;
+  systemLight?.addEventListener?.('change', () => {
+    if (storedChoice() === null) themeSwitch.follow(systemTheme());
+  });
   const notices = el('div', { class: 'notices', 'aria-live': 'polite' });
   const main = el('main', { class: 'view' });
   const tabs = el('nav', { class: 'tabs', 'aria-label': 'Main' });

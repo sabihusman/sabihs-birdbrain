@@ -1027,34 +1027,53 @@ test('approved member (cached session, API unreachable) gets the ID card, a clip
   await expect(page.locator('dl.kv dd').first()).toHaveText('1 (1 analysed window)'); // kept: the box was unchecked
 });
 
-test('theme: dark by default whatever the device prefers, toggle persists, no wrong-theme flash', async ({ browser }) => {
-  const context = await browser.newContext({ ...devices['iPhone 13'], colorScheme: 'light' });
-  const page = await context.newPage();
-  // Capture the attribute as early as possible: the inline head script must have run before any paint.
-  await page.addInitScript(() => {
-    (window as unknown as { __themeAtStart?: string | null }).__themeAtStart = null;
-    document.addEventListener('DOMContentLoaded', () => {
-      (window as unknown as { __themeAtStart?: string | null }).__themeAtStart = document.documentElement.getAttribute('data-theme');
+test('theme: follows the phone until a choice is made, the choice persists and wins, no wrong-theme flash (DECISIONS.md #145)', async ({ browser }) => {
+  const atStart = () => (window as unknown as { __themeAtStart?: string | null }).__themeAtStart;
+  for (const phone of ['light', 'dark'] as const) {
+    const context = await browser.newContext({ ...devices['iPhone 13'], colorScheme: phone });
+    const page = await context.newPage();
+    // Capture the attribute as early as possible: the inline head script must have run before any paint.
+    await page.addInitScript(() => {
+      (window as unknown as { __themeAtStart?: string | null }).__themeAtStart = null;
+      document.addEventListener('DOMContentLoaded', () => {
+        (window as unknown as { __themeAtStart?: string | null }).__themeAtStart = document.documentElement.getAttribute('data-theme');
+      });
     });
-  });
-  await page.goto('./#/settings');
-  expect(await page.evaluate(() => document.documentElement.getAttribute('data-theme'))).toBe('dark');
-  expect(await page.evaluate(() => (window as unknown as { __themeAtStart?: string | null }).__themeAtStart)).toBe('dark');
-  const toggle = page.getByTestId('theme-toggle');
-  // A switch named "Dark mode", on when dark (the eclipse switch, DECISIONS.md #143).
-  await expect(toggle).toHaveAttribute('role', 'switch');
-  await expect(toggle).toHaveAttribute('aria-label', 'Dark mode');
-  await expect(toggle).toHaveAttribute('aria-checked', 'true');
-  const box = await toggle.boundingBox();
-  expect(box!.width).toBeGreaterThanOrEqual(44);
-  expect(box!.height).toBeGreaterThanOrEqual(44);
-  await switchTheme(page);
-  expect(await page.evaluate(() => document.documentElement.getAttribute('data-theme'))).toBe('light');
-  await expect(toggle).toHaveAttribute('aria-checked', 'false');
-  await page.reload();
-  expect(await page.evaluate(() => (window as unknown as { __themeAtStart?: string | null }).__themeAtStart)).toBe('light');
-  expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(244, 236, 218)');
-  await context.close();
+    await page.goto('./#/settings');
+    expect(await page.evaluate(() => document.documentElement.getAttribute('data-theme')), phone).toBe(phone);
+    expect(await page.evaluate(atStart), phone).toBe(phone);
+    const toggle = page.getByTestId('theme-toggle');
+    // A switch named "Dark mode", on when dark (the eclipse switch, DECISIONS.md #143).
+    await expect(toggle).toHaveAttribute('role', 'switch');
+    await expect(toggle).toHaveAttribute('aria-label', 'Dark mode');
+    await expect(toggle).toHaveAttribute('aria-checked', String(phone === 'dark'));
+    const box = await toggle.boundingBox();
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    if (phone === 'dark') {
+      // No choice yet: the phone turning light turns the app light too, with the eclipse, and stores nothing.
+      await page.emulateMedia({ colorScheme: 'light' });
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+      await expect(toggle).toHaveAttribute('aria-checked', 'false');
+      await expect(page.locator('html')).not.toHaveAttribute('data-eclipse', /.*/);
+      expect(await page.evaluate(() => localStorage.getItem('birdbrain.theme.v1'))).toBeNull();
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+      await expect(page.locator('html')).not.toHaveAttribute('data-eclipse', /.*/);
+    }
+    // A choice: it is stored, it wins over the phone from then on, and it shows from the first paint.
+    const chosen = phone === 'light' ? 'dark' : 'light';
+    await switchTheme(page);
+    expect(await page.evaluate(() => document.documentElement.getAttribute('data-theme'))).toBe(chosen);
+    expect(await page.evaluate(() => localStorage.getItem('birdbrain.theme.v1'))).toBe(chosen);
+    await page.emulateMedia({ colorScheme: phone });
+    await page.reload();
+    expect(await page.evaluate(atStart)).toBe(chosen);
+    if (chosen === 'light') expect(await page.evaluate(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(244, 236, 218)');
+    await page.emulateMedia({ colorScheme: chosen === 'light' ? 'dark' : 'light' });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', chosen);
+    await context.close();
+  }
 });
 
 test('no horizontal scrolling and the primary control visible at 320, 375, 390 and 430 px', async ({ browser }) => {

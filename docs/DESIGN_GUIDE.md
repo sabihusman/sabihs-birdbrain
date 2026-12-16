@@ -27,7 +27,7 @@ There are two themes. **Dark is the default**, whatever the phone's own light/da
 ### 3.1 Theme toggle
 - The eclipse switch at the very top of every screen, right side of the header (since Dec 16, 2026, DECISIONS.md #143; it was a sun/moon icon button): a glass pill whose sun is eclipsed into a crescent moon. Tap, drag, Space, Enter or the arrow keys.
 - Tap target at least 44×44 px, `role="switch"` named "Dark mode" with `aria-checked`, and a visible focus ring. Reduced motion: an instant switch.
-- The choice is remembered on the device (wrap the storage call in try/catch, and fall back to dark).
+- The choice is remembered on the device (wrap the storage call in try/catch). Until someone chooses, the app follows the phone's light/dark setting, also when it changes; dark when the phone says nothing (DECISIONS.md #145).
 - The theme is applied **before first paint** (a tiny inline script in `<head>`), so the wrong theme never flashes.
 
 ### 3.2 Dark theme: "Forest Night" (default)

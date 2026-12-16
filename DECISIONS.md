@@ -3781,3 +3781,20 @@ adjust the GPS settings in the code if need be."
   where it is (GPS on, or asked again); the location banner's text is no longer a link.
 - **Tests:** `tests/settings.test.ts` (version 8), `tests/ux-tidy.test.ts` (jump buttons), e2e "tabs, settings and
   map render" (no card), the Listen status line test (the button turns location on).
+
+## 145. A first visit follows the phone's light/dark setting
+
+Dec 16, 2026. Sabih chose "Follow phone setting" over keeping dark as the default (it had been dark whatever the
+phone said since the theme was added).
+
+- **First paint:** the inline script in `index.html` uses the stored choice, else light when the phone reports
+  `prefers-color-scheme: light`, else dark. Its CSP hash in `vercel.json` changed with it (`tests/headers.test.ts`).
+- **`src/theme/theme.ts`:** `systemTheme()` (the phone's setting, dark when unknown), `storedChoice()` (null when
+  never chosen); `readStoredTheme()` = the choice, else the phone.
+- **While no choice is stored**, the app also follows the phone when its setting changes (for example at sunset with
+  an automatic appearance): the eclipse switch runs its full eclipse (`follow()` in `eclipse-toggle.ts`) and nothing
+  is stored. Once the person taps, drags or uses the keys, that choice wins from then on.
+- **Who changes:** only people who never touched the switch and whose phone is set to light; they now open light.
+- **Tests:** `tests/theme.test.ts`; e2e "theme: follows the phone until a choice is made, …" (light phone, dark
+  phone, a live change, a choice that then wins). `playwright.config.ts` sets `colorScheme: 'dark'`, so every other
+  test keeps the dark theme it was written against.
