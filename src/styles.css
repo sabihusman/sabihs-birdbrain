@@ -1,5 +1,5 @@
-/* Theme tokens: docs/DESIGN_GUIDE.md §3. Dark ("Forest Night") is the default whatever the
-   device prefers; light ("Field Guide, cream") applies with html[data-theme="light"], set
+/* Theme tokens: docs/DESIGN_GUIDE.md §3. Dark ("Forest Night") is the base; the phone's own
+   setting or the person's choice picks the theme (DECISIONS.md #145); light ("Field Guide, cream") applies with html[data-theme="light"], set
    before first paint by the inline script in index.html. Values mirror src/theme/tokens.ts. */
 :root {
   color-scheme: dark;
