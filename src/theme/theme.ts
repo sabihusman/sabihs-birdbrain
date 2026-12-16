@@ -1,20 +1,35 @@
 import { THEME_TOKENS, type Theme } from './tokens';
 
 export const THEME_KEY = 'birdbrain.theme.v1';
+/** Used only when neither a stored choice nor the phone's setting is known. */
 export const DEFAULT_THEME: Theme = 'dark';
+
+/** The phone's own light/dark setting (DECISIONS.md #145): light only when it says light, else dark. */
+export function systemTheme(mm: ((q: string) => Pick<MediaQueryList, 'matches'>) | null = typeof matchMedia === 'function' ? matchMedia : null): Theme {
+  try {
+    return mm?.('(prefers-color-scheme: light)').matches ? 'light' : DEFAULT_THEME;
+  } catch {
+    return DEFAULT_THEME;
+  }
+}
+
+/** The stored choice, or null when the person has never chosen. */
+export function storedChoice(storage: Pick<Storage, 'getItem'> | null = safeStorage()): Theme | null {
+  try {
+    const v = storage?.getItem(THEME_KEY);
+    return isTheme(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
 
 export function isTheme(v: unknown): v is Theme {
   return v === 'dark' || v === 'light';
 }
 
-/** The stored choice, or dark. Storage access is wrapped: a private window or blocked storage falls back to dark. */
-export function readStoredTheme(storage: Pick<Storage, 'getItem'> | null = safeStorage()): Theme {
-  try {
-    const v = storage?.getItem(THEME_KEY);
-    return isTheme(v) ? v : DEFAULT_THEME;
-  } catch {
-    return DEFAULT_THEME;
-  }
+/** The stored choice, else the phone's setting (`system`), else dark. Storage errors count as no choice. */
+export function readStoredTheme(storage: Pick<Storage, 'getItem'> | null = safeStorage(), system: () => Theme = () => systemTheme()): Theme {
+  return storedChoice(storage) ?? system();
 }
 
 export function storeTheme(theme: Theme, storage: Pick<Storage, 'setItem'> | null = safeStorage()): boolean {

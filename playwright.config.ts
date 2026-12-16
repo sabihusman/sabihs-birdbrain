@@ -16,6 +16,9 @@ export default defineConfig({
     // iPhone portrait viewport; Chromium engine because only its binaries are installed here.
     ...devices['iPhone 13'],
     browserName: 'chromium',
+    // A phone set to dark: the app follows the phone's light/dark setting until a choice is made (DECISIONS.md #145),
+    // and most tests were written against the dark theme. The theme test sets light itself.
+    colorScheme: 'dark',
     permissions: ['microphone'],
     defaultBrowserType: 'chromium',
     launchOptions: {

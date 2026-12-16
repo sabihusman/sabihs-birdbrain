@@ -156,6 +156,8 @@ export interface EclipseToggleOptions {
 
 export interface EclipseToggle {
   el: HTMLButtonElement;
+  /** Show a theme without it being the person's choice (the phone's setting changed; DECISIONS.md #145). */
+  follow: (theme: Theme) => void;
   /** Covers everything under the header; goes last inside `.app`. */
   pageVeil: HTMLElement;
   /** Covers the header itself, under the switch; goes first inside the header. */
@@ -305,6 +307,13 @@ export function eclipseToggle(opts: EclipseToggleOptions): EclipseToggle {
 
   return {
     el: button,
+    follow: (theme: Theme) => {
+      const dark = theme === 'dark';
+      if ((dark ? 1 : 0) === target) return;
+      target = dark ? 1 : 0;
+      button.setAttribute('aria-checked', String(dark));
+      animateTo(target);
+    },
     pageVeil,
     headerVeil,
     dispose: () => {
