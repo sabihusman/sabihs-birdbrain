@@ -92,6 +92,10 @@ Key modules:
   `src/ui/views/admin-usage.ts`, `src/ui/usage-labels.ts`, DECISIONS.md #121) reads them back through the server.
 - `src/app/settings.ts` — localStorage settings; `src/app/location.ts` — GPS /
   manual / off and BirdNET week (`src/model/geo.ts`).
+- Light / dark is the eclipse switch in the header (`src/ui/components/eclipse-toggle.ts`, DECISIONS.md #143): one
+  position `p` (0 light, 1 dark) draws everything; a tap glides it over 1.8 s, a drag sets it. The theme attribute is
+  swapped at `p = 0.5` under two veils (`.eclipse-veil-*`); `html[data-eclipse]` is set while it is between its ends.
+  In e2e, tap it with `switchTheme(page)`, which waits for the eclipse to finish.
 - `src/ui/app.ts` — shell, hash router (`src/ui/router.ts`), bottom tabs; the header has the account button
   (`src/ui/components/account-button.ts`) where the model pill was; the model status reads in Listen's Start card
   (`card-model-status`), the header pill is screen-reader only except in BirdAmp (DECISIONS.md #128); from 1024 px (`WIDE_SCREEN`) the same

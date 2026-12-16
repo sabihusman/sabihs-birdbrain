@@ -3731,3 +3731,32 @@ mockups (the iPhone's own rotation lock, a banner explaining it, the app turning
   on an iPhone, swapping the two values in `uprightTurn` fixes it. Scrolling inside the turned box is likewise
   unchecked on iOS.
 - **Tests:** `tests/upright.test.ts`, e2e "a phone that iOS turned sideways while listening …".
+
+## 143. The eclipse switch for light and dark
+
+Dec 16, 2026. Sabih wanted a striking light / dark toggle and wrote its brief (champagne glass pill, a sun that is
+eclipsed into a crescent moon, tap, drag, keys); a stand-alone mockup was approved, with one change: a tap must not
+pause in the middle.
+
+- **`src/ui/components/eclipse-toggle.ts`** replaces the header's sun/moon button (same `data-testid`). One number,
+  `p` (0 light, 0.5 totality, 1 dark), draws everything (`eclipseLook`): the thumb's place, the two glass skins, the
+  dark disc's path over the sun, the corona and glow at totality, the crescent, the ghost icon on the empty side.
+  - **Tap:** `p` glides for 1.8 s (`ECLIPSE_MS`), easing in over the first fifth, at constant speed through the
+    eclipse, easing out over the last fifth (`eclipseEase`); no pause, no overshoot.
+  - **Drag:** `p` follows the pointer (projected on the track's axis when ⇅ Flip or staying upright has turned the
+    app, `alongTrack`); letting go settles on the nearer side.
+  - **Keys:** Space and Enter flip (a button's click), Right/Up choose dark, Left/Down light. `role="switch"`,
+    named "Dark mode", `aria-checked` set at once on a choice; the choice is stored at once too.
+  - **Reduced motion:** an instant switch, no eclipse, no scrubbing.
+- **The page does not cross-fade as the mockup's did:** the app's colours are fixed sets per theme (and canvases read
+  them), so two veils (one over the header under the switch, one over the rest inside `.app`) dim the page to black by
+  totality, `data-theme` is swapped at `p = 0.5` where nothing shows, and the veils lift by `p = 0.9`. While `p` is
+  between its ends `html[data-eclipse]` raises the header above the page's veil. Body-level layers (dialogs, the bird
+  flash) are not veiled.
+- **Size:** `--ew` (the track's width): 64 px, 60 px up to 400 px wide, in a 44 px tall button. To keep the title's
+  room at 375 px (#128), the account name's cap went from 7em to 6.3em and its right padding to 9 px there.
+- **Unchanged:** the app still opens dark unless a choice is stored (the mockup followed the system setting; changing
+  the app's default was not asked for). The inline first-paint script and its CSP hash are untouched.
+- **Not checked on an iPhone:** drawn and tested in Chromium only (SVG mask and blur, `drop-shadow`, pointer capture).
+- **Tests:** `tests/eclipse-toggle.test.ts` (the look at both ends and at totality, the glide's steady middle, drag
+  projection), e2e "the eclipse switch: …"; other e2e tests tap it through `switchTheme(page)`.

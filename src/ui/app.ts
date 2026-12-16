@@ -12,7 +12,7 @@ import { whatsNewView } from './views/whats-new';
 import { usageView } from './views/admin-usage';
 import { effectiveLayout } from '../app/access';
 import { setFlipped } from './flip';
-import { watchUpright } from './upright';
+import { appTurn, watchUpright } from './upright';
 import { accountButton } from './components/account-button';
 import { UsageCounts, usageConfig } from '../app/usage-counts';
 import { audienceFor, pageOf, wireUsageCounts } from '../app/usage-wiring';
@@ -23,7 +23,8 @@ import { accountView } from './views/account';
 import type { ApiClient } from '../api/client';
 import { FriendsCache } from '../species/friends';
 import { SpeciesSharer } from '../species/sharing';
-import { applyTheme, currentTheme, otherTheme, storeTheme } from '../theme/theme';
+import { applyTheme, currentTheme, storeTheme } from '../theme/theme';
+import { eclipseToggle } from './components/eclipse-toggle';
 import { listenStatus } from './status';
 import { onShellSkin, shellSkin } from './skin';
 import { buzz, NewBirdTracker } from '../app/bird-alert';
@@ -102,23 +103,10 @@ export function mountApp(root: HTMLElement, controller: AppController, api: ApiC
   const account = accountButton();
   account.render(api.user);
   api.on('change', (u) => account.render(u));
-  const themeToggle = el('button', { class: 'theme-toggle', type: 'button', 'data-testid': 'theme-toggle' });
-  const SUN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
-  const MOON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
-  const renderToggle = () => {
-    const t = currentTheme();
-    themeToggle.innerHTML = t === 'dark' ? SUN : MOON;
-    themeToggle.setAttribute('aria-label', t === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
-    themeToggle.title = themeToggle.getAttribute('aria-label') ?? '';
-  };
-  themeToggle.addEventListener('click', () => {
-    const next = otherTheme(currentTheme());
-    applyTheme(next);
-    storeTheme(next);
-    renderToggle();
-  });
-  renderToggle();
-  const header = el('header', { class: 'app-header' }, el('img', { class: 'app-logo', src: `${controller.baseUrl}icons/icon-192.png`, alt: '' }), el('h1', null, 'Sabih’s Birdbrain'), modelPill, account.el, themeToggle);
+  // Light / dark: the eclipse switch (DECISIONS.md #143). The theme itself changes half-way, under its veils.
+  const themeSwitch = eclipseToggle({ theme: currentTheme(), onTheme: (t) => applyTheme(t), onChoose: (t) => void storeTheme(t), turn: appTurn });
+  const header = el('header', { class: 'app-header' }, el('img', { class: 'app-logo', src: `${controller.baseUrl}icons/icon-192.png`, alt: '' }), el('h1', null, 'Sabih’s Birdbrain'), modelPill, account.el, themeSwitch.el);
+  header.prepend(themeSwitch.headerVeil);
   const notices = el('div', { class: 'notices', 'aria-live': 'polite' });
   const main = el('main', { class: 'view' });
   const tabs = el('nav', { class: 'tabs', 'aria-label': 'Main' });
@@ -133,7 +121,7 @@ export function mountApp(root: HTMLElement, controller: AppController, api: ApiC
   // The page itself never scrolls: this area between the header and the tab bar does (DECISIONS.md #118). Chrome on
   // iPhone otherwise scrolled past the end of the page into blank space and drew the "fixed" tab bar mid-screen.
   const scroller = el('div', { class: 'app-scroll', 'data-testid': 'app-scroll' }, notices, main);
-  const shell = el('div', { class: 'app' }, header, scroller, tabs);
+  const shell = el('div', { class: 'app' }, header, scroller, tabs, themeSwitch.pageVeil);
   root.replaceChildren(shell);
   // On a wide screen the tabs sit in the header, between the title and the status pill (Sabih's 1-B, DECISIONS.md
   // #122); on a phone they are the bar at the bottom. The same links move, so their listeners and state stay.
