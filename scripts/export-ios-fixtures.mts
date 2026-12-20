@@ -8,7 +8,8 @@
  * and birdnet-weeks.tsv (every day of 2024, a leap year, and 2026). Run it again whenever colors.ts or geo.ts change.
  * Also wiki-extract-redpoll.json (the web app's own Wikipedia test fixture) and wiki-sections-redpoll.json: what
  * wiki-sections.ts makes of it (DECISIONS.md #154). And map-areas.json: 300 seeded sightings and the 1 km areas
- * groupIntoAreas (src/geo/areas.ts) makes of them, with formatNear's titles (DECISIONS.md #155).
+ * groupIntoAreas (src/geo/areas.ts) makes of them, with formatNear's titles (DECISIONS.md #155). And eclipse.json:
+ * the eclipse switch's eclipseLook and eclipseEase over their range (src/ui/components/eclipse-toggle.ts, #156).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -18,6 +19,7 @@ import { weekOfYear48 } from '../src/model/geo';
 import { parseSections, pickSections, truncateAtSentence } from '../src/species/wiki-sections';
 import { groupIntoAreas, haversine } from '../src/geo/areas';
 import { formatNear } from '../src/geo/geocode';
+import { eclipseEase, eclipseLook } from '../src/ui/components/eclipse-toggle';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'ios/Birdbrain/BirdbrainTests/Fixtures');
@@ -92,5 +94,8 @@ writeFileSync(
   }) + '\n',
 );
 console.log(`map-areas.json: ${points.length} sightings in ${areas.length} areas`);
+
+const steps = Array.from({ length: 101 }, (_, i) => i / 100);
+writeFileSync(join(out, 'eclipse.json'), JSON.stringify({ looks: steps.map((p) => eclipseLook(p)), ease: steps.map((u) => [u, eclipseEase(u)]) }) + '\n');
 
 console.log(`species-colors.tsv: ${colorRows.length} names; birdnet-weeks.tsv: ${weekRows.length} days`);

@@ -16,19 +16,26 @@ struct MapTabView: View {
     @State private var camera: MapCameraPosition = .automatic
     @State private var names = PlaceNames()
     @State private var path: [String] = []
+    @Environment(\.palette) private var palette
 
     var body: some View {
         NavigationStack(path: $path) {
             Group {
                 if located.isEmpty {
-                    ContentUnavailableView("No sightings on the map yet", systemImage: "map",
-                                           description: Text("Sightings saved with a location show here."))
+                    VStack(alignment: .leading) {
+                        PageTitle("Map")
+                        ContentUnavailableView("No sightings on the map yet", systemImage: "map",
+                                               description: Text("Sightings saved with a location show here."))
+                    }
+                    .padding(Metrics.s3)
                 } else {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 14) {
-                            map.frame(height: 340).clipShape(RoundedRectangle(cornerRadius: 12))
+                            PageTitle("Map")
+                            map.frame(height: 340).clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius))
+                                .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).stroke(palette.line))
                             Text("Dots are sightings in each bird’s colour. Tap a dot for its sighting.")
-                                .font(.footnote).foregroundStyle(.secondary)
+                                .font(.footnote).foregroundStyle(palette.muted)
                             Picker("Cards under the map", selection: $cards) {
                                 ForEach(Cards.allCases, id: \.self) { Text($0.rawValue) }
                             }
@@ -39,7 +46,8 @@ struct MapTabView: View {
                     }
                 }
             }
-            .navigationTitle("Map")
+            .background(palette.page)
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: String.self) { id in
                 if let s = sightings.first(where: { $0.id == id }) { SightingDetailView(sighting: s) }
             }
@@ -69,7 +77,7 @@ struct MapTabView: View {
             if let area = areas.first(where: { $0.id == chosenPlace }) {
                 MapCircle(center: CLLocationCoordinate2D(latitude: area.latitude, longitude: area.longitude), radius: Areas.radius)
                     .foregroundStyle(.clear)
-                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
+                    .stroke(palette.accent, style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
             }
         }
         .mapStyle(.standard(pointsOfInterest: .excludingAll))
@@ -190,8 +198,9 @@ struct MapTabView: View {
             HStack(spacing: 12) { content(); Spacer(minLength: 0) }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 12).fill(selected ? Color.accentColor.opacity(0.15) : Color.secondary.opacity(0.08)))
-                .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? Color.accentColor : .clear, lineWidth: 1.5))
+                .foregroundStyle(palette.text)
+                .background(RoundedRectangle(cornerRadius: Metrics.controlRadius).fill(selected ? palette.surface2 : palette.card))
+                .overlay(RoundedRectangle(cornerRadius: Metrics.controlRadius).stroke(selected ? palette.accent : palette.line, lineWidth: selected ? 2 : 1))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])

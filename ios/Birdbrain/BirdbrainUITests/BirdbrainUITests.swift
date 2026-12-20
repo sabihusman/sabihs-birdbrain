@@ -1,30 +1,36 @@
-//
-//  BirdbrainUITests.swift
-//  BirdbrainUITests
-//
-//  Created by Sabih Usman on 12/19/26.
-//
-
+import Foundation
 import Testing
+import XCTest
 import XCUIAutomation
 
+/// Screenshots of the main screens in both themes (DECISIONS.md #156), to compare with the web app's
+/// docs/screenshots. Run with TEST_RUNNER_SCREENSHOT_DIR=/some/folder to also get the PNG files.
 @MainActor
 struct BirdbrainUITests {
-    let app = XCUIApplication()
+    private func shoot(_ name: String) {
+        let shot = XCUIScreen.main.screenshot()
+        if let dir = ProcessInfo.processInfo.environment["SCREENSHOT_DIR"] {
+            try? shot.pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
+        }
+    }
 
-    init() {
-        // UI tests must launch the application that they test.
+    @Test(arguments: ["light", "dark"])
+    func mainScreens(theme: String) {
+        let app = XCUIApplication()
+        app.launchArguments = ["-birdbrain.theme", theme]
         app.launch()
+        #expect(app.staticTexts["Sabih’s Birdbrain"].waitForExistence(timeout: 10))
+        #expect(app.buttons["Start listening"].exists)
+        shoot("listen-\(theme)")
+        for tab in ["Sightings", "Map", "Settings"] {
+            app.tabBars.buttons[tab].tap()
+            shoot("\(tab.lowercased())-\(theme)")
+        }
+        app.tabBars.buttons["Listen"].tap()
+        // Half-way through the eclipse: the veil and the corona.
+        app.buttons["Dark mode"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 0.85)
+        shoot("eclipse-\(theme)")
+        app.terminate()
     }
-
-    @Test func example() {
-        // Use APIs like `#expect(...)` to check expected conditions.
-
-        // XCUIAutomation Documentation
-        // https://developer.apple.com/documentation/xcuiautomation
-
-        // Swift Testing Documentation
-        // https://developer.apple.com/documentation/testing
-    }
-
 }

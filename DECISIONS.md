@@ -4072,3 +4072,42 @@ Dec 19, 2026. Sabih: "Start the map tab".
   range, so "1st Avenue" stays), uses the town when the name is only a postcode, and puts "town, state" on the second
   line without repeating the title (the region field alone is the country).
 - **Tests:** 54 pass. **Not yet seen on the phone** (installed, not opened).
+
+## 156. The web app's look on the iPhone: its two themes, header, eclipse switch and Listen layout
+
+Dec 19, 2026. Sabih: "Start the look".
+
+- **Tokens** (`ios/Birdbrain/Birdbrain/Theme/Theme.swift`): "Forest Night" and "Field Guide, cream" from
+  `src/styles.css` (the guide's table differs for light `--muted` and `--warn`; the stylesheet is what the web app
+  shows), the 8 pt spacing, 20 pt card and 14 pt control radii, cards on the card colour with a 1 pt line. All app
+  colours come from the palette in the environment. Type: the system font (San Francisco), which is what the web
+  app's `Inter, -apple-system, …` stack shows on an iPhone, at the guide's sizes and weights.
+- **Theme choice:** the web app's rule (#145): the stored choice (`birdbrain.theme`, "light" / "dark"), else the
+  phone's setting, dark when it says nothing. Differs: the phone's setting is read when the app starts and each time
+  it comes back to the front, not live while open. Settings shows the theme and "Follow the phone's setting again".
+- **Eclipse switch** (`EclipseSwitch.swift`): `EclipseLook` is a port of `eclipseLook` and `eclipseEase` (equal to the
+  TypeScript at every 1% of `p`, `eclipse.json` from `export-ios-fixtures.mts`); the same 1.8 s glide, settle after a
+  drag, 4 pt tap/drag threshold, reduced motion = instant, VoiceOver "Dark mode" with on/off and adjustable. Drawn in
+  SwiftUI at the web app's phone size (60 pt in a 44 pt target): the glass skins as gradients, the icon in a Canvas
+  (rays, the body with the disc's bite cut out, a blurred corona, the disc), ghost sun/moon as SF Symbols. The page
+  under the header dims to black by totality where the colour scheme flips, then lifts; the header dims too, the
+  switch stays lit. A first drawing had a round thumb overflowing the track (the glow sized the thumb); fixed after
+  the screenshots showed it.
+- **Header** (`AppHeader`): the web app's icon, "Sabih's Birdbrain", a status pill ("Ready", "Starting…",
+  "Listening", "Paused", "Mic blocked") and the switch, on every screen; the Listen model moved to the app's root so
+  the pill knows. Main pages open with a page title as `pageTitle()` (not Listen); the navigation bar shows only on
+  pages pushed on top (sighting, species).
+- **Listen** (Focus layout): the Ready card ("✓ Ready", "Point the bottom of your phone toward the sound.") with
+  the one filled button, a 220 pt accent circle with a soft ring, mic and "Start listening"; while listening, the
+  darker panel (forest in light) with "Listening · 0:03", the live meter, "Keeps listening with the screen off" and
+  "Stop listening"; result cards with the bird's Wikipedia picture (cached; a sage tile with a bird outline until
+  then), a colour square and name, the scientific name, "best 95% · Heard once · just now"; the location line as a
+  chip; the details folded under "How BirdNET decides"; the BirdNET credit line.
+- **Icon:** `scripts/make-ios-icon.mts` draws the web app's `public/icons/icon.svg` edge to edge at 1024 px (iOS
+  rounds it) with Playwright, using the Mac's Google Chrome when Playwright's own Chromium is not installed. The header
+  uses `icon-192.png`.
+- **Not like the web app:** the tab bar is iOS 26's floating one in the accent colour, not the web app's flat bar;
+  Recordings and Species tabs do not exist yet; BirdAmp, the waveform and spectrogram are not ported.
+- **Checked:** `ThemeTests` (eclipse values, ease, the theme rule, a tap's glide swapping at half-way, reduced
+  motion); `BirdbrainUITests` takes screenshots of Listen, Sightings, Map, Settings and the eclipse at totality in both
+  themes (seen on the simulator; 58 unit tests pass). Not yet seen on the phone (installed, not opened).

@@ -6,15 +6,22 @@ import SwiftUI
 /// Saved sightings, newest first, by day (DECISIONS.md #152).
 struct SightingsView: View {
     @Query(sort: \SightingRecord.lastTime, order: .reverse) private var sightings: [SightingRecord]
+    @Environment(\.palette) private var palette
 
     var body: some View {
         NavigationStack {
             Group {
                 if sightings.isEmpty {
-                    ContentUnavailableView("No sightings yet", systemImage: "binoculars",
-                                           description: Text("Birds heard on Listen are saved here."))
+                    VStack(alignment: .leading) {
+                        PageTitle("Sightings")
+                        ContentUnavailableView("No sightings yet", systemImage: "binoculars",
+                                               description: Text("Birds heard on Listen are saved here, on this phone only."))
+                    }
+                    .padding(Metrics.s3)
+                    .background(palette.page)
                 } else {
                     List {
+                        PageTitle("Sightings").listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 0, trailing: 4))
                         ForEach(days, id: \.day) { group in
                             Section(group.day.formatted(.dateTime.weekday(.wide).day().month(.wide))) {
                                 ForEach(group.items) { s in
@@ -22,10 +29,13 @@ struct SightingsView: View {
                                 }
                             }
                         }
+                        .cardRows()
+                        Text("Kept on this phone only.").font(.caption).foregroundStyle(palette.muted).listRowBackground(Color.clear)
                     }
+                    .themedList()
                 }
             }
-            .navigationTitle("Sightings")
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: String.self) { id in
                 if let s = sightings.first(where: { $0.id == id }) { SightingDetailView(sighting: s) }
             }
@@ -41,13 +51,14 @@ struct SightingsView: View {
 
 private struct SightingRow: View {
     let sighting: SightingRecord
+    @Environment(\.palette) private var palette
 
     var body: some View {
         HStack(spacing: 12) {
             Circle().fill(SpeciesColor(scientificName: sighting.scientific).color).frame(width: 14, height: 14)
             VStack(alignment: .leading, spacing: 2) {
-                Text(sighting.common)
-                Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                Text(sighting.common).foregroundStyle(palette.text)
+                Text(subtitle).font(.caption).foregroundStyle(palette.muted)
             }
             Spacer()
             Text("\(Int((sighting.peakConfidence * 100).rounded()))%").monospacedDigit()
@@ -73,6 +84,7 @@ struct SightingDetailView: View {
 
     var body: some View {
         List {
+            Group {
             Section {
                 HStack(spacing: 12) {
                     Circle().fill(SpeciesColor(scientificName: sighting.scientific).color).frame(width: 18, height: 18)
@@ -123,7 +135,10 @@ struct SightingDetailView: View {
             Section {
                 Button("Delete this sighting", role: .destructive) { confirmDelete = true }
             }
+            }
+            .cardRows()
         }
+        .themedList()
         .navigationTitle(sighting.common)
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("Delete this sighting?", isPresented: $confirmDelete, titleVisibility: .visible) {

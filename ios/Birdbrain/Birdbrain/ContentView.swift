@@ -1,22 +1,61 @@
-//
-//  ContentView.swift
-//  Birdbrain
-//
-//  Created by Sabih Usman on 12/19/26.
-//
-
 import SwiftData
 import SwiftUI
+import UIKit
 
+/// The app's shell (DECISIONS.md #156): the web app's header on every screen, the tabs, the theme, and the eclipse's
+/// veil over everything under the header.
 struct ContentView: View {
+    @AppStorage(ThemeChoice.key) private var storedTheme = ""
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var listen = ListenModel()
+    @State private var eclipse = Eclipse(dark: ThemeChoice.resolve(stored: UserDefaults.standard.string(forKey: ThemeChoice.key) ?? "",
+                                                                   system: ContentView.systemScheme) == .dark)
+
     var body: some View {
-        TabView {
-            Tab("Listen", systemImage: "waveform") { ListenView() }
-            Tab("Sightings", systemImage: "binoculars") { SightingsView() }
-            Tab("Map", systemImage: "map") { MapTabView() }
-            Tab("Settings", systemImage: "gear") { SettingsView() }
+        let palette = eclipse.showsDark ? Palette.dark : Palette.light
+        VStack(spacing: 0) {
+            AppHeader(listen: listen, eclipse: eclipse)
+            TabView {
+                Tab("Listen", systemImage: "mic") { ListenView(model: listen) }
+                Tab("Sightings", systemImage: "binoculars") { SightingsView() }
+                Tab("Map", systemImage: "map") { MapTabView() }
+                Tab("Settings", systemImage: "gearshape") { SettingsView() }
+            }
+            .overlay(Color(hex: 0x070403).opacity(eclipse.look.veil).ignoresSafeArea().allowsHitTesting(false))
         }
+        .background(palette.page.ignoresSafeArea())
+        .environment(\.palette, palette)
+        .tint(palette.accent)
+        .preferredColorScheme(eclipse.showsDark ? .dark : .light)
         .modelContainer(SightingStore.container)
+        .onAppear { eclipse.onChoose = { storedTheme = $0 ? "dark" : "light" } }
+        // Until a choice is stored, the app follows the phone's setting (#145); checked whenever the app comes back.
+        .onChange(of: scenePhase) {
+            if scenePhase == .active && storedTheme.isEmpty { eclipse.follow(dark: Self.systemScheme == .dark) }
+        }
+    }
+
+    /// The phone's own light/dark setting (the screen's, which the app's own choice does not change).
+    static var systemScheme: ColorScheme {
+        let style = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.screen.traitCollection.userInterfaceStyle
+            ?? UITraitCollection.current.userInterfaceStyle
+        return style == .light ? .light : .dark // dark when the phone says nothing, as the web app
+    }
+}
+
+/// A main page's title, as the web app's `pageTitle()` (not on Listen).
+struct PageTitle: View {
+    let text: String
+    @Environment(\.palette) private var palette
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 24, weight: .bold))
+            .foregroundStyle(palette.text)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 

@@ -20,6 +20,7 @@ struct SpeciesPage: View {
 
     var body: some View {
         List {
+            Group {
             Section {
                 HStack(spacing: 12) {
                     Circle().fill(species.color.color).frame(width: 18, height: 18)
@@ -37,7 +38,10 @@ struct SpeciesPage: View {
             }
             Section("About this bird") { summaryView }
             sectionsView
+            }
+            .cardRows()
         }
+        .themedList()
         .navigationTitle(species.common)
         .navigationBarTitleDisplayMode(.inline)
         .task {

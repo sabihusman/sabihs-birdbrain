@@ -243,6 +243,9 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               html-text.ts; cached in Caches/wiki; DECISIONS.md #154).
                               Map tab: Map/ (Apple Maps, Birds | Places; Areas.swift ports areas.ts, place names from
                               Apple's reverse geocoder on the rounded centre; DECISIONS.md #155).
+                              Look: Theme/ (the two palettes as tokens, cards, EclipseSwitch ports eclipse-toggle.ts),
+                              AppHeader on every screen; icon from `npx tsx scripts/make-ios-icon.mts`; screenshots:
+                              BirdbrainUITests with TEST_RUNNER_SCREENSHOT_DIR (DECISIONS.md #156).
 ```
 
 ## Run, test, deploy
