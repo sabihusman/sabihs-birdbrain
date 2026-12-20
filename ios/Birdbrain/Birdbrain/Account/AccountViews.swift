@@ -240,7 +240,9 @@ struct AskBox: View {
     }
 
     /// The web app's line saying exactly what goes to the server.
-    private var sentNote: String {
+    private var sentNote: String { Self.sentNote(question: question, position: position) }
+
+    static func sentNote(question: String, position: (Double, Double)?) -> String {
         let region = position.map { AskRegion.region(latitude: $0.0, longitude: $0.1) } ?? "none"
         let nearby = position != nil && AskRegion.isNearbyQuestion(question)
         return "Sends: species, question, region \(AskRegion.describe(region))\(position == nil ? " (location off)" : "")"

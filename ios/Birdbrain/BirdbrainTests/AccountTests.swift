@@ -79,4 +79,14 @@ struct AccountTests {
         SessionKeychain.save(nil)
         #expect(SessionKeychain.load() == nil)
     }
+
+    /// "Ask" on a bird's picture (#175): questions to tap, each one a real question the server's checks accept, and a
+    /// sample answer that says it is a sample.
+    @MainActor @Test func askSheetSuggestionsAndSample() {
+        #expect(AskSheet.suggestions.count == 4)
+        #expect(AskSheet.suggestions.allSatisfy { $0.hasSuffix("?") && $0.count >= 3 && $0.count <= 500 })
+        let sample = AskSheet.sample(for: Species(index: 0, scientific: "Acanthis flammea", common: "Redpoll"), question: "Hi?")
+        #expect(sample.answer.hasPrefix("Sample answer for the mock-up"))
+        #expect(sample.sources?.map(\.name) == ["Wikipedia", "eBird", "NatureServe"])
+    }
 }

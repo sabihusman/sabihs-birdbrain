@@ -15,6 +15,8 @@ struct ListenView: View {
     @State private var howOpen = false
     /// Focus: the other birds open under the latest one with a tap (#83).
     @State private var earlierOpen = false
+    /// The bird whose "Ask" sheet is open (#175).
+    @State private var asking: Species?
     /// While the visuals are open and on screen, a new bird card above them must not move them (#169): the page is
     /// scrolled by exactly the height that was added. (#166's `scrollPosition(id:)` pulled the page back every window.)
     @State private var scroll = ScrollPosition()
@@ -48,6 +50,11 @@ struct ListenView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Species.self) { SpeciesPage(species: $0) }
+            .sheet(item: $asking) { bird in
+                AskSheet(species: bird)
+                    .presentationDetents([.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
         }
     }
 
@@ -144,7 +151,8 @@ struct ListenView: View {
         if let bird = model.heard.first {
             NavigationLink(value: bird.species) {
                 ResultCard(species: bird.species, confidence: bird.best, windows: bird.windows, lastHeard: bird.lastHeard,
-                           live: model.isActive && model.current.contains { $0.species == bird.species }, large: true)
+                           live: model.isActive && model.current.contains { $0.species == bird.species }, large: true,
+                           onAsk: { asking = bird.species })
             }
             .buttonStyle(.plain)
         } else {
@@ -339,7 +347,8 @@ struct ListenView: View {
             ForEach(birds) { bird in
                 NavigationLink(value: bird.species) {
                     ResultCard(species: bird.species, confidence: bird.best, windows: bird.windows, lastHeard: bird.lastHeard,
-                               live: model.isActive && model.current.contains { $0.species == bird.species })
+                               live: model.isActive && model.current.contains { $0.species == bird.species },
+                               onAsk: { asking = bird.species })
                 }
                 .buttonStyle(.plain)
             }
@@ -461,6 +470,8 @@ private struct ResultCard: View {
     let live: Bool
     /// Focus's card for the latest bird: a taller picture.
     var large = false
+    /// The translucent "Ask" on the picture (#175).
+    var onAsk: (() -> Void)?
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -468,6 +479,9 @@ private struct ResultCard: View {
             // The picture fills a box of the card's width; it never widens the card.
             Color.clear.frame(maxWidth: .infinity).frame(height: large ? 260 : 190)
                 .overlay { BirdPicture(species: species) }
+                .overlay(alignment: .bottomTrailing) {
+                    if let onAsk { AskPill(action: onAsk).padding(10) }
+                }
                 .clipShape(RoundedRectangle(cornerRadius: Metrics.controlRadius))
             HStack(spacing: 10) {
                 RoundedRectangle(cornerRadius: 4).fill(species.color.color).frame(width: 18, height: 18)
@@ -483,7 +497,7 @@ private struct ResultCard: View {
             }
         }
         .card()
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
     }
 
     /// "just now", "0:40 ago", as the web app's cards say it.

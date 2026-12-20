@@ -4523,3 +4523,23 @@ Dec 20, 2026. Sabih: "Start the Flip button".
   the bubble in Focus and BirdAmp, Focus turned with the header by the home bar's end and the tabs clear of the Dynamic
   Island, Stop through the turned screen turning it back, BirdAmp turned and kept through Pause. Not yet on the phone,
   where how it feels held upside down is the real test.
+
+## 175. "Ask" on the bird's picture (iPhone)
+
+Dec 20, 2026. Sabih: a translucent "Ask" button on the identified bird's image that opens a dialog for asking about
+the bird through the integrated AI chat, mocked up in the simulator first. Seen there, he approved it: "having a few
+sample and relevant questions is a good touch because it orients the user on how to use the feature".
+
+- **Now** (`Account/AskSheet.swift`): Listen's result cards (Focus's large one and the list) carry a translucent
+  "Ask" pill at the bottom right of the photo; the rest of the card still opens the species page. It opens a sheet
+  (half height, drag to full): the bird's picture and names, a line on where answers come from, four questions to tap
+  (song, how common near me now, telling it apart, food), then a chat thread (the question in an accent bubble, the
+  answer in a card with its source links), a text field with a send arrow, and the species page's "Sends: …" note.
+- **Same Ask as the species page:** members only, `POST /v1/ask` through `Account.ask` with `AskRegion.shape`
+  (nothing new on the server). Signed out or waiting for approval, the sheet says why instead of the field.
+- **Not a conversation:** the server answers each question on its own; the thread is only on the screen and the small
+  print says so. A follow-up that relies on the last answer needs the server to take earlier turns (not done).
+- **Debug only:** `-birdbrain.debugAskDemo YES` answers with a fixed sample that says it is one, sending nothing, so
+  the sheet can be seen in the simulator without an account.
+- **Checked:** `AccountTests.askSheetSuggestionsAndSample`; 104 unit tests and the screen tests pass. In the simulator:
+  the pill on Focus's card, the sheet, a tapped question and its (sample) answer. On the phone it asks the real server.
