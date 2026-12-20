@@ -13,6 +13,9 @@ final class ListenModel {
         case listening
         /// A call, Siri or an alarm has the microphone.
         case interrupted
+        /// BirdAmp's ❚❚ (the web app's `pauseListening`, #110): the microphone is off, the session and its birds are
+        /// kept, the clock holds; Start carries on and Stop ends it.
+        case paused
         /// Microphone permission was refused; only Settings can change that.
         case denied
         case failed(String)
@@ -39,7 +42,15 @@ final class ListenModel {
     /// Windows that arrived while the model was still busy with the one before (the web app skips them too, #6).
     private(set) var skipped = 0
     private(set) var inputRate: Double?
+    /// When this stretch of listening began (a pause ends a stretch; Start after a pause begins a new one).
     private(set) var startedAt: Date?
+    /// Seconds listened in earlier stretches of this session, before a pause.
+    private(set) var elapsedBefore: TimeInterval = 0
+    /// Where the visuals' clock stood when this stretch began, so a pause does not send the marks back to 0.
+    private var segmentBase = 0.0
+    /// The day of the first Start in this run of the app: Focus shows its big Start page until then (the web app's
+    /// introduction, once per browsing session and day, #83).
+    private(set) var firstStartDay: Date?
     /// Birds at or above the threshold in the newest window.
     private(set) var current: [Detection] = []
     /// The newest window's most confident bird, whatever its confidence (shown small, as a hint).
@@ -83,6 +94,8 @@ final class ListenModel {
     private var classifier: (any BirdClassifier)? { host.classifier }
     /// The model's name once loaded ("BirdNET+ V3.0", as the web app for accounts; DECISIONS.md #151).
     var modelName: String? { host.name }
+    /// The loaded model's species (empty until it has loaded): BirdAmp's NEAR YOU list.
+    var allSpecies: [Species] { classifier?.species ?? [] }
     private var busy = false
 
     init(store: SightingStore? = nil) {
@@ -98,7 +111,21 @@ final class ListenModel {
         if isActive { stop() } else { await start() }
     }
 
+    /// The session's clock: every stretch of listening so far, paused time left out.
+    func elapsed(at now: Date) -> TimeInterval {
+        elapsedBefore + (startedAt.map { max(0, now.timeIntervalSince($0)) } ?? 0)
+    }
+
+    /// Whether Focus has shown its big Start page today (#83).
+    func focusIntroDone(now: Date = .now, calendar: Calendar = .current) -> Bool {
+        firstStartDay.map { calendar.isDate($0, inSameDayAs: now) } ?? false
+    }
+
     func start() async {
+        if state == .paused {
+            await resume()
+            return
+        }
         state = .starting
         var allowed = false
         #if DEBUG
@@ -124,8 +151,11 @@ final class ListenModel {
             visuals.reset()
             savedCount = 0
             saveError = nil
+            elapsedBefore = 0
+            segmentBase = 0
             try capture.start()
             startedAt = .now
+            if !focusIntroDone() { firstStartDay = .now }
             state = .listening
             Task { await updateLocationFilter() }
         } catch {
@@ -138,6 +168,31 @@ final class ListenModel {
         state = .idle
         meter = 0
         startedAt = nil
+        elapsedBefore = 0
+    }
+
+    /// BirdAmp's ❚❚: the microphone is released and nothing is analysed, but the birds, the session and its clock stay.
+    func pause() {
+        guard state == .listening || state == .interrupted else { return }
+        capture.stop()
+        elapsedBefore = elapsed(at: .now)
+        startedAt = nil
+        meter = 0
+        state = .paused
+    }
+
+    /// Start after a pause: the same session carries on (its window times count from the new stretch).
+    private func resume() async {
+        state = .starting
+        do {
+            segmentBase = visuals.nowSec
+            try capture.start()
+            startedAt = .now
+            state = .listening
+        } catch {
+            state = .failed(error.localizedDescription)
+            elapsedBefore = 0
+        }
     }
 
     func openSettings() {
@@ -195,7 +250,7 @@ final class ListenModel {
             modelError = nil
             let ranked = Detections.ranked(confidences, species: species, location: locationConfidences)
             current = Detections.selected(ranked, threshold: threshold)
-            visuals.addResult(startSec: Double(window.offsetSamples) / Double(BirdNETAudio.sampleRate), ranked: ranked, found: current)
+            visuals.addResult(startSec: segmentBase + Double(window.offsetSamples) / Double(BirdNETAudio.sampleRate), ranked: ranked, found: current)
             bestGuess = ranked.first { $0.species.isBird && $0.inRange }
             let held = Detections.selected(ranked, threshold: threshold, applyLocation: false).filter { !$0.inRange }
             let now = Date.now

@@ -1,12 +1,20 @@
 import SwiftUI
 
-/// Listen, in the web app's look (Focus layout, design guide §5; DECISIONS.md #148–#150, #156): the Ready card with
-/// the one big round button, the listening panel while the microphone is on, then a card per bird with its picture.
+/// Listen in the web app's three layouts (DECISIONS.md #40, #59, #83, #110; on the iPhone #156, #162, #172), picked
+/// with the "Layout: …" button or in Settings:
+/// - Consolidated: the Ready card with the big round button, the listening panel on top while the microphone is on,
+///   then a card per bird and "How BirdNET decides".
+/// - Focus (first run): the big Start page once a day until the first Start; after it, one large card for the latest
+///   bird with "Earlier birds (N)" under it, and the controls pinned above the tab bar (the Start bar, or the
+///   listening panel).
+/// - BirdAmp (approved members): the Winamp-style player, confidence window and playlist (`BirdAmpView`).
 struct ListenView: View {
     let model: ListenModel
     @State private var showNotUsual = false
     /// Stays open for the session once opened, as on the web app.
     @State private var howOpen = false
+    /// Focus: the other birds open under the latest one with a tap (#83).
+    @State private var earlierOpen = false
     /// While the visuals are open and on screen, a new bird card above them must not move them (#169): the page is
     /// scrolled by exactly the height that was added. (#166's `scrollPosition(id:)` pulled the page back every window.)
     @State private var scroll = ScrollPosition()
@@ -14,64 +22,174 @@ struct ListenView: View {
     /// A finger is on the page or it is still coasting: no correction then, it would cut the scroll short.
     @State private var scrolling = false
     @Environment(\.palette) private var palette
+    private let settings = AppSettings.shared
+    private let account = Account.shared
+
+    private var layout: ListenLayout { .effective(settings.listenLayout, approved: ListenLayout.memberAccess(account)) }
+    private var chosenLayout: Binding<ListenLayout> {
+        Binding(get: { layout }, set: { settings.listenLayout = $0 })
+    }
+
+    /// Focus's big Start page: until the first Start today (states that need words still show the Ready card).
+    private var focusIntro: Bool { layout == .focus && !model.isActive && model.state != .paused && !model.focusIntroDone() }
+    /// The layout button shows only when not listening, so it is never next to Stop (#101).
+    private var showsLayoutButton: Bool { !model.isActive && model.state != .paused }
 
     var body: some View {
         NavigationStack {
-            GeometryReader { geo in
-                ScrollView {
-                    VStack(spacing: Metrics.s3) {
-                        let hasResults = model.isActive || !model.heard.isEmpty || !model.notUsual.isEmpty
-                        if model.isActive {
-                            listeningPanel.id("panel")
-                        } else {
-                            // With nothing else on screen the Ready card takes the room, its button in the middle (#162).
-                            readyCard.frame(maxHeight: hasResults ? nil : .infinity).id("ready")
-                        }
-                        if hasResults {
-                            locationLine.id("location")
-                            results.id("results")
-                            Spacer(minLength: 0)
-                        }
-                        howItWorks.id("how")
-                            .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .named("listen")).minY }) { old, new in
-                                let delta = new - old
-                                // Only while listening with the visuals open and in view; closed, a new card shows as before.
-                                guard howOpen, model.isActive, !scrolling, abs(delta) > 0.5, old - offsetY < geo.size.height else { return }
-                                // After this layout pass: at the bottom of the page there is nowhere to scroll to until
-                                // the page has grown (seen in the simulator: the correction was lost one run in two).
-                                let target = max(0, offsetY + delta)
-                                DispatchQueue.main.async { scroll.scrollTo(y: target) }
-                            }
-                        credit.id("credit")
+            Group {
+                if layout == .birdamp {
+                    BirdAmpView(model: model, showNotUsual: $showNotUsual) {
+                        if showsLayoutButton { layoutButton }
                     }
-                    .coordinateSpace(.named("listen"))
-                    .padding(Metrics.s3)
-                    .frame(maxWidth: 560)
-                    .frame(minHeight: geo.size.height)
-                    .frame(maxWidth: .infinity)
+                } else {
+                    page
                 }
-                .scrollPosition($scroll)
-                .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y }) { _, y in offsetY = y }
-                .onScrollPhaseChange { _, phase in scrolling = phase != .idle }
             }
-            .background(palette.page)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Species.self) { SpeciesPage(species: $0) }
         }
     }
 
+    private var layoutButton: some View {
+        LayoutButton(layout: layout, approved: ListenLayout.memberAccess(account), chosen: chosenLayout)
+    }
+
+    /// Consolidated and Focus: one scrolling page.
+    private var page: some View {
+        GeometryReader { geo in
+            ScrollView {
+                VStack(spacing: Metrics.s3) {
+                    if layout == .focus { focusContent(geo) } else { consolidatedContent(geo) }
+                    credit.id("credit")
+                }
+                .coordinateSpace(.named("listen"))
+                .padding(Metrics.s3)
+                .frame(maxWidth: 560)
+                .frame(minHeight: geo.size.height)
+                .frame(maxWidth: .infinity)
+            }
+            .scrollPosition($scroll)
+            .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y }) { _, y in offsetY = y }
+            .onScrollPhaseChange { _, phase in scrolling = phase != .idle }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { bottomBar }
+        .background(palette.page)
+    }
+
+    /// The layout button at the bottom right, and in Focus the controls above the tab bar under it.
+    @ViewBuilder private var bottomBar: some View {
+        let focusBar = layout == .focus && !focusIntro
+        if showsLayoutButton || focusBar {
+            VStack(alignment: .trailing, spacing: Metrics.s2) {
+                if showsLayoutButton { layoutButton.frame(maxWidth: .infinity, alignment: .trailing) }
+                if focusBar {
+                    if model.isActive { listeningPanel } else { startBar }
+                }
+            }
+            .padding(.horizontal, Metrics.s3)
+            .padding(.bottom, Metrics.s2)
+            .frame(maxWidth: 560)
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    @ViewBuilder private func consolidatedContent(_ geo: GeometryProxy) -> some View {
+        let hasResults = model.isActive || !model.heard.isEmpty || !model.notUsual.isEmpty
+        if model.isActive {
+            listeningPanel.id("panel")
+        } else {
+            // With nothing else on screen the Ready card takes the room, its button in the middle (#162).
+            readyCard(showsButton: true).frame(maxHeight: hasResults ? nil : .infinity).id("ready")
+        }
+        if hasResults {
+            locationLine.id("location")
+            results(model.heard).id("results")
+            Spacer(minLength: 0)
+        }
+        howItWorks(geo)
+    }
+
+    @ViewBuilder private func focusContent(_ geo: GeometryProxy) -> some View {
+        if focusIntro {
+            readyCard(showsButton: true).frame(maxHeight: .infinity).id("ready")
+        } else {
+            if [.denied].contains(model.state) || isFailed {
+                readyCard(showsButton: false).id("ready")
+            }
+            locationLine.id("location")
+            focusLatest.id("latest")
+            if model.heard.count > 1 {
+                Button(earlierOpen ? "Hide earlier birds" : "Earlier birds (\(model.heard.count - 1))") { earlierOpen.toggle() }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .accessibilityValue(earlierOpen ? "Open" : "Closed")
+            }
+            results(earlierOpen ? Array(model.heard.dropFirst()) : [], hint: false).id("results")
+            Spacer(minLength: 0)
+        }
+        howItWorks(geo)
+    }
+
+    /// Focus: the latest bird, large, or what will appear here.
+    @ViewBuilder private var focusLatest: some View {
+        if let bird = model.heard.first {
+            NavigationLink(value: bird.species) {
+                ResultCard(species: bird.species, confidence: bird.best, windows: bird.windows, lastHeard: bird.lastHeard,
+                           live: model.isActive && model.current.contains { $0.species == bird.species }, large: true)
+            }
+            .buttonStyle(.plain)
+        } else {
+            Text(model.isActive ? (model.current.isEmpty ? nowHint : "Listening… the latest bird appears here.")
+                                : "No birds yet. Tap Start listening below.")
+                .font(.body).foregroundStyle(palette.muted)
+                .frame(maxWidth: .infinity, minHeight: 120)
+                .multilineTextAlignment(.center)
+                .card()
+        }
+    }
+
+    /// Focus's Start bar above the tab bar (the web app's dock): the state and a full-width Start.
+    private var startBar: some View {
+        VStack(spacing: Metrics.s2) {
+            if model.state == .paused {
+                HStack(spacing: Metrics.s2) {
+                    Button("Carry on") { Task { await model.start() } }.buttonStyle(PrimaryButtonStyle())
+                    Button("Stop") { model.stop() }.buttonStyle(SecondaryButtonStyle()).frame(maxWidth: 120)
+                }
+            } else {
+                Button { Task { await model.start() } } label: {
+                    Label(model.state == .starting ? "Starting…" : "Start listening", systemImage: "mic.fill")
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(model.state == .starting || model.state == .denied)
+            }
+        }
+        .padding(Metrics.s2)
+        .background(RoundedRectangle(cornerRadius: Metrics.cardRadius).fill(palette.card))
+        .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).stroke(palette.line))
+    }
+
     // MARK: Ready
 
-    private var readyCard: some View {
+    private func readyCard(showsButton: Bool) -> some View {
         VStack(alignment: .leading, spacing: Metrics.s3) {
             HStack(spacing: 12) {
                 Image(systemName: readyIcon).font(.title2).foregroundStyle(readyTint)
                 Text(readyTitle).font(.system(size: 32, weight: .bold)).foregroundStyle(palette.text)
             }
             Text(readyText).font(.title3).foregroundStyle(palette.muted)
-            Spacer(minLength: Metrics.s2)
-            startButton.frame(maxWidth: .infinity)
-            Spacer(minLength: Metrics.s2)
+            if showsButton {
+                Spacer(minLength: Metrics.s2)
+                startButton.frame(maxWidth: .infinity)
+                Spacer(minLength: Metrics.s2)
+            }
+            if model.state == .paused {
+                Button("Stop listening") { model.stop() }.buttonStyle(SecondaryButtonStyle())
+            }
+            if focusIntro, let bird = model.heard.first {
+                Text("Last bird: \(bird.species.common) · \(bird.lastHeard.formatted(date: .omitted, time: .shortened))")
+                    .foregroundStyle(palette.muted)
+            }
             if model.state == .denied {
                 Button("Allow the microphone in Settings") { model.openSettings() }
                     .buttonStyle(SecondaryButtonStyle())
@@ -90,6 +208,7 @@ struct ListenView: View {
         case .denied: "Mic blocked"
         case .failed: "Something went wrong"
         case .starting: "Starting…"
+        case .paused: "Paused"
         default: "Ready"
         }
     }
@@ -97,6 +216,7 @@ struct ListenView: View {
     private var readyIcon: String {
         switch model.state {
         case .denied, .failed: "exclamationmark.triangle"
+        case .paused: "pause.fill"
         default: "checkmark"
         }
     }
@@ -109,6 +229,7 @@ struct ListenView: View {
         switch model.state {
         case .denied: "Birdbrain needs the microphone to hear birds."
         case .failed(let message): message
+        case .paused: "Your birds are kept. Carry on listening, or stop to end the session."
         default: "Point the bottom of your phone toward the sound."
         }
     }
@@ -120,7 +241,7 @@ struct ListenView: View {
         } label: {
             VStack(spacing: 10) {
                 Image(systemName: "mic").font(.system(size: 44, weight: .regular))
-                Text("Start listening").font(.title3.weight(.bold))
+                Text(model.state == .paused ? "Carry on" : "Start listening").font(.title3.weight(.bold))
             }
             .foregroundStyle(palette.onAccent)
             .frame(width: 220, height: 220)
@@ -140,9 +261,9 @@ struct ListenView: View {
         VStack(alignment: .leading, spacing: Metrics.s3) {
             HStack(spacing: 8) {
                 Circle().fill(model.state == .interrupted ? palette.warn : palette.live).frame(width: 10, height: 10)
-                if let startedAt = model.startedAt {
-                    TimelineView(.periodic(from: startedAt, by: 1)) { context in
-                        Text("\(model.state == .interrupted ? "Paused" : "Listening") · \(Text(Self.elapsed(from: startedAt, to: context.date)).bold())")
+                if model.startedAt != nil {
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        Text("\(model.state == .interrupted ? "Paused" : "Listening") · \(Text(Self.clock(model.elapsed(at: context.date))).bold())")
                             .monospacedDigit()
                     }
                 } else {
@@ -172,38 +293,21 @@ struct ListenView: View {
 
     // MARK: Results
 
-    private var results: some View {
+    /// The bird cards, then the birds held back, problems and the saved count. `hint`: the "No bird above …" line.
+    private func results(_ birds: [ListenModel.HeardBird], hint: Bool = true) -> some View {
         VStack(alignment: .leading, spacing: Metrics.s3) {
-            if model.isActive && model.current.isEmpty {
+            if hint && model.isActive && model.current.isEmpty {
                 Text(nowHint).font(.subheadline).foregroundStyle(palette.muted).frame(maxWidth: .infinity, alignment: .leading)
             }
-            ForEach(model.heard) { bird in
+            ForEach(birds) { bird in
                 NavigationLink(value: bird.species) {
                     ResultCard(species: bird.species, confidence: bird.best, windows: bird.windows, lastHeard: bird.lastHeard,
-                               live: model.current.contains { $0.species == bird.species })
+                               live: model.isActive && model.current.contains { $0.species == bird.species })
                 }
                 .buttonStyle(.plain)
             }
             if showNotUsual && !model.notUsual.isEmpty {
-                VStack(alignment: .leading, spacing: Metrics.s2) {
-                    Text(LocationBanner.notUsualSubtitle).font(.headline).foregroundStyle(palette.text)
-                    ForEach(model.notUsual) { bird in
-                        HStack(spacing: Metrics.s2) {
-                            NavigationLink(value: bird.species) {
-                                BirdLine(species: bird.species, confidence: bird.best,
-                                         note: bird.windows == 1 ? "Heard once" : "Heard \(bird.windows) times")
-                            }
-                            .buttonStyle(.plain)
-                            // The web app's KEEP_SIGHTING / KEPT_SIGHTING.
-                            Button(bird.kept ? "Kept" : "Keep this sighting") { model.keep(bird) }
-                                .font(.caption.weight(.semibold))
-                                .padding(.horizontal, 10).frame(minHeight: 36)
-                                .background(Capsule().stroke(palette.line))
-                                .disabled(bird.kept)
-                        }
-                    }
-                }
-                .card()
+                NotUsualList(model: model).card()
             }
             if let error = model.saveError ?? model.modelError {
                 Text(error).font(.footnote).foregroundStyle(palette.error)
@@ -244,7 +348,7 @@ struct ListenView: View {
     // MARK: Details
 
     /// The technical details, collapsed, as the web app keeps them behind "How BirdNET decides".
-    private var howItWorks: some View {
+    private func howItWorks(_ geo: GeometryProxy) -> some View {
         DisclosureGroup("How BirdNET decides", isExpanded: $howOpen) {
             if model.isActive || !model.visuals.points.isEmpty {
                 LiveVisualsView(visuals: model.visuals, threshold: model.threshold).padding(.top, Metrics.s2)
@@ -268,6 +372,16 @@ struct ListenView: View {
         }
         .tint(palette.text)
         .card()
+        .id("how")
+        .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .named("listen")).minY }) { old, new in
+            let delta = new - old
+            // Only while listening with the visuals open and in view; closed, a new card shows as before.
+            guard howOpen, model.isActive, !scrolling, abs(delta) > 0.5, old - offsetY < geo.size.height else { return }
+            // After this layout pass: at the bottom of the page there is nowhere to scroll to until
+            // the page has grown (seen in the simulator: the correction was lost one run in two).
+            let target = max(0, offsetY + delta)
+            DispatchQueue.main.async { scroll.scrollTo(y: target) }
+        }
     }
 
     /// The source credit (design guide §5): small, muted, the source named as a link.
@@ -290,8 +404,8 @@ struct ListenView: View {
         return text
     }
 
-    static func elapsed(from start: Date, to now: Date) -> String {
-        let s = max(0, Int(now.timeIntervalSince(start)))
+    static func clock(_ seconds: TimeInterval) -> String {
+        let s = max(0, Int(seconds))
         return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
                          : String(format: "%d:%02d", s / 60, s % 60)
     }
@@ -305,11 +419,16 @@ private struct ResultCard: View {
     let windows: Int
     let lastHeard: Date
     let live: Bool
+    /// Focus's card for the latest bird: a taller picture.
+    var large = false
     @Environment(\.palette) private var palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.s2) {
-            BirdPicture(species: species).frame(height: 190).clipShape(RoundedRectangle(cornerRadius: Metrics.controlRadius))
+            // The picture fills a box of the card's width; it never widens the card.
+            Color.clear.frame(maxWidth: .infinity).frame(height: large ? 260 : 190)
+                .overlay { BirdPicture(species: species) }
+                .clipShape(RoundedRectangle(cornerRadius: Metrics.controlRadius))
             HStack(spacing: 10) {
                 RoundedRectangle(cornerRadius: 4).fill(species.color.color).frame(width: 18, height: 18)
                 Text(species.common).font(.system(size: 24, weight: .semibold)).foregroundStyle(palette.text)
@@ -332,6 +451,33 @@ private struct ResultCard: View {
         let s = Int(now.timeIntervalSince(date))
         if s < 10 { return "just now" }
         return s < 3600 ? String(format: "%d:%02d ago", s / 60, s % 60) : date.formatted(date: .omitted, time: .shortened)
+    }
+}
+
+/// Birds matched by sound that the location filter holds back, each with "Keep this sighting" (the web app's #93).
+struct NotUsualList: View {
+    let model: ListenModel
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Metrics.s2) {
+            Text(LocationBanner.notUsualSubtitle).font(.headline).foregroundStyle(palette.text)
+            ForEach(model.notUsual) { bird in
+                HStack(spacing: Metrics.s2) {
+                    NavigationLink(value: bird.species) {
+                        BirdLine(species: bird.species, confidence: bird.best,
+                                 note: bird.windows == 1 ? "Heard once" : "Heard \(bird.windows) times")
+                    }
+                    .buttonStyle(.plain)
+                    // The web app's KEEP_SIGHTING / KEPT_SIGHTING.
+                    Button(bird.kept ? "Kept" : "Keep this sighting") { model.keep(bird) }
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 10).frame(minHeight: 36)
+                        .background(Capsule().stroke(palette.line))
+                        .disabled(bird.kept)
+                }
+            }
+        }
     }
 }
 

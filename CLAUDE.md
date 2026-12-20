@@ -265,6 +265,9 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               3D view: Viz3D/ (Scene3D builds a web of glowing strips and lights from the spectrum and the
                               top birds' boxes, Renderer3D draws with Metal, shaders compiled from source; #165, #169, #170).
                               While the visuals are open Listen scrolls by the height a new bird card adds, so they hold still.
+                              Layouts: Listen/ListenLayout.swift (Consolidated, Focus, members' BirdAmp; "Layout: …" button
+                              and sheet, Settings), Listen/BirdAmpView.swift + BirdAmpParts.swift (Winamp windows, pause;
+                              `-birdbrain.debugBirdAmp YES` in debug builds offers it without an account; DECISIONS.md #172).
                               Simulator: `-birdbrain.fakeMic <wav>` (debug builds) plays a file as the microphone (#169).
 ```
 

@@ -2,7 +2,7 @@ import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Settings (DECISIONS.md #153, #156): what happens when a bird is found, and the theme.
+/// Settings (DECISIONS.md #153, #156, #172): the Listen layout, what happens when a bird is found, and the theme.
 struct SettingsView: View {
     @Bindable var settings: AppSettings = .shared
     var alerter: BirdAlerter = .shared
@@ -33,6 +33,20 @@ struct SettingsView: View {
                 PageTitle("Settings").listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 0, trailing: 4))
                 Group {
                     AccountSection(account: .shared, signingIn: $signingIn)
+                    Section {
+                        let approved = ListenLayout.memberAccess(.shared)
+                        Picker("Layout", selection: Binding(get: { ListenLayout.effective(settings.listenLayout, approved: approved) },
+                                                             set: { settings.listenLayout = $0 })) {
+                            ForEach(ListenLayout.offered(approved: approved)) { option in
+                                Label { Text(option.name) } icon: { LayoutArt(layout: option, width: 16) }.tag(option)
+                            }
+                        }
+                    } header: {
+                        Text("Listen layout")
+                    } footer: {
+                        Text(ListenLayout.memberAccess(.shared) ? ListenLayout.sheetIntro
+                             : ListenLayout.sheetIntro + " Members can also pick BirdAmp, a Winamp-style player.")
+                    }
                     Section {
                         Toggle("Vibrate", isOn: $settings.vibrateOnBird)
                         Toggle("Play a sound", isOn: $settings.soundOnBird)

@@ -18,7 +18,7 @@ struct LiveVisualsView: View {
                 Button { showCaptions.toggle() } label: { Image(systemName: "info.circle") }
                     .accessibilityLabel("What am I seeing?")
             }
-            spectrogram.frame(height: 180)
+            SpectrogramStrip(visuals: visuals).frame(height: 180)
             // The 3D view takes the confidence chart's place (#165, #166); the chart's legend stays, under it.
             BirdField3DView(visuals: visuals)
                 .frame(height: 320)
@@ -35,7 +35,39 @@ struct LiveVisualsView: View {
         }
     }
 
-    private var spectrogram: some View {
+    /// The legend always names the bird next to its colour.
+    private var legend: some View {
+        let tracked = visuals.tracked(threshold: threshold)
+        return FlowLegend(items: tracked.map { ($0.common, $0.color.color) })
+    }
+}
+
+struct FlowLegend: View {
+    let items: [(String, Color)]
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) { content }
+            VStack(alignment: .leading, spacing: 4) { content }
+        }
+        .font(.caption)
+        .foregroundStyle(palette.text)
+    }
+
+    @ViewBuilder private var content: some View {
+        ForEach(items, id: \.0) { item in
+            HStack(spacing: 4) { Circle().fill(item.1).frame(width: 8, height: 8); Text(item.0) }
+        }
+    }
+}
+
+/// The live spectrogram (last 10 s, 0–15 kHz) with its window marks and the dashed box; also BirdAmp's strip.
+struct SpectrogramStrip: View {
+    let visuals: LiveVisuals
+    var corner: CGFloat = 10
+
+    var body: some View {
         Canvas { ctx, size in
             _ = visuals.version
             if let image = visuals.spectrogramImage() {
@@ -58,33 +90,7 @@ struct LiveVisualsView: View {
             ctx.draw(Text("0").font(.caption2).foregroundStyle(.white.opacity(0.6)), at: CGPoint(x: 4, y: size.height - 8), anchor: .bottomLeading)
         }
         .background(Color(hex: 0x000004))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .clipShape(RoundedRectangle(cornerRadius: corner))
         .accessibilityLabel("Live spectrogram")
-    }
-
-    /// The legend always names the bird next to its colour.
-    private var legend: some View {
-        let tracked = visuals.tracked(threshold: threshold)
-        return FlowLegend(items: tracked.map { ($0.common, $0.color.color) })
-    }
-}
-
-private struct FlowLegend: View {
-    let items: [(String, Color)]
-    @Environment(\.palette) private var palette
-
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { content }
-            VStack(alignment: .leading, spacing: 4) { content }
-        }
-        .font(.caption)
-        .foregroundStyle(palette.text)
-    }
-
-    @ViewBuilder private var content: some View {
-        ForEach(items, id: \.0) { item in
-            HStack(spacing: 4) { Circle().fill(item.1).frame(width: 8, height: 8); Text(item.0) }
-        }
     }
 }

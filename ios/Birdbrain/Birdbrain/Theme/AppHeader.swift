@@ -39,7 +39,7 @@ struct AppHeader: View {
         case .idle: ("Ready", .ok)
         case .starting: ("Starting…", .neutral)
         case .listening: ("Listening", .ok)
-        case .interrupted: ("Paused", .warn)
+        case .interrupted, .paused: ("Paused", .warn)
         case .denied: ("Mic blocked", .error)
         case .failed: ("Problem", .error)
         }

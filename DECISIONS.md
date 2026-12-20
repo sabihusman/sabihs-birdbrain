@@ -4439,3 +4439,44 @@ the animation also stutters a bit around that time."
   read in `ContentView` and the header it made their bodies run again on every frame.
 - **Not changed:** the swap still costs what iOS takes; on the phone, with listening and the 3D view running, the
   hold may be longer than the simulator's. Not measured on the phone.
+
+## 172. The Listen layouts on the iPhone: Consolidated, Focus and BirdAmp
+
+Dec 20, 2026. Sabih, comparing the iPhone app with the web app: "Layouts seem to me missing", then "Start the layouts".
+
+- **Choosing** (`Listen/ListenLayout.swift`): `ListenLayout` (Consolidated, Focus, BirdAmp) is kept in UserDefaults
+  (`birdbrain.listen.layout`, Focus on first run as #63). "Layout: Focus" sits at the bottom right with the layout's
+  picture (the web app's wireframes, BirdAmp's bolt on a white tile) and opens a sheet: each layout with its one line,
+  a tap switches the page behind and the tick shows, Done or ✕ closes it (#101, #131). Shown only when not listening
+  or paused. Settings has the same choice as a "Listen layout" section. BirdAmp is offered to approved members only;
+  a saved BirdAmp choice shows Focus when signed out and comes back on sign-in (`effective`, as `effectiveLayout`).
+- **Consolidated** is the page Listen had (#156, #162): the Ready card with the round button, the panel on top while
+  listening, a card per bird, "How BirdNET decides".
+- **Focus** follows #83: the big Start page until the first Start of the day (kept for the app's run, as the web app's
+  `sessionStorage`), with "Last bird: …"; after it, the location line, one large card for the latest bird,
+  "Earlier birds (N)" / "Hide earlier birds" opening the others under it, and the controls pinned above the tab bar:
+  the full-width Start bar when stopped, the listening panel while listening. **Not like the web app:** Focus keeps
+  "How BirdNET decides" (the spectrogram and the 3D view) at the foot; the web app's Focus has only a link to Help.
+- **BirdAmp** (`Listen/BirdAmpView.swift`, pure parts in `BirdAmpParts.swift`, ports of `library.ts`, `lcd.ts` and
+  `windows.ts`) follows #110 and #111: three docked windows with gold ridged title bars. The player: play-state and big
+  clock (amber when paused) over the oscilloscope (the live waveform, auto-scaled), the scrolling bird with ***
+  separators and confidence words, the info boxes (48 kHz, BirdNET 3.0 or 2.4, MONO lit, STEREO dim), the level
+  meter with the automatic gain written on it, the spectrogram strip, Prev / Listen / Pause / Stop / Next with EQ and
+  PL, and the location line with the held-back count. Confidence: the 3D view (the iPhone's stand-in for the web app's
+  chart, #166), "MIN 60%" and the legend. The BirdAmp Playlist: HEARD / TODAY / ALL BIRDS / NEAR YOU (the location
+  model's birds for here and this week, ✓ when spotted), numbered rows, the marquee's bird on the navy bar, search and
+  the total box; rows open the species page. Each window: _ windowshade (the player keeps clock, bird and ▶ ❚❚ ■),
+  ▢ full size, × close ("Windows hidden" brings it back); saved as `birdbrain.birdamp.v1`. Dark in both themes.
+- **Pause** (`ListenModel.pause()`, as `pauseListening`): the microphone is released, the session, its birds and the
+  clock are kept (`elapsed(at:)` adds the stretches); Start carries on in the same session, the visuals' marks carry on
+  from where they were (`segmentBase`); Stop ends it. The header says "Paused"; the other layouts' Ready card says so
+  with "Carry on" and "Stop listening".
+- **Left out on the iPhone:** the ● REC key (the iPhone app has no "● Record" yet), ⇅ Flip, dragging windows by ⠿
+  (a menu moves them up or down: a drag fights the page's scrolling), the skinned header and tab bar, the town name in
+  NEAR YOU's total and the marquee's place line.
+- **Debug only:** `-birdbrain.debugBirdAmp YES` offers BirdAmp without an account, for the simulator.
+- **Checked:** `ListenLayoutTests` (members-only rule, the stored choice, playlist rows, totals and words, the clock,
+  windows moving, shading and closing and bad saved data); 99 unit tests and the screen tests pass. In the simulator
+  with the fake microphone: each layout ready and listening, the sheet, Focus's large card and Start bar, BirdAmp
+  listening, pause (clock held at 00:18), carry on (same session, 8 → 15 detections), windowshade and TODAY. Not yet
+  seen on the phone.

@@ -92,6 +92,22 @@ struct SecondaryButtonStyle: ButtonStyle {
     }
 }
 
+/// The primary button: filled with the accent, at least 52 pt tall (Focus's Start bar, the layout sheet's Done).
+struct PrimaryButtonStyle: ButtonStyle {
+    @Environment(\.palette) private var palette
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.title3.weight(.bold))
+            .foregroundStyle(palette.onAccent)
+            .padding(.horizontal, 18)
+            .frame(maxWidth: .infinity, minHeight: 52)
+            .background(RoundedRectangle(cornerRadius: Metrics.controlRadius).fill(palette.accent))
+            .opacity(configuration.isPressed ? 0.8 : isEnabled ? 1 : 0.5)
+    }
+}
+
 /// A status pill: a dot and a short label ("Model ready", "Listening"); the text is always there.
 struct StatusPill: View {
     enum Tone { case ok, warn, error, neutral }
