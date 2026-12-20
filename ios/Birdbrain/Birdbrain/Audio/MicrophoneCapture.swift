@@ -1,0 +1,160 @@
+import AVFoundation
+
+/// Microphone → mono 48 kHz → overlapping 3 s windows: the iPhone side of the web app's `AudioEngine`
+/// (`src/audio/engine.ts`, DECISIONS.md #148).
+///
+/// - The audio session uses `.measurement` mode, which turns off the iPhone's voice processing (echo cancellation,
+///   noise suppression, automatic gain): the web app asks the browser for the same and often cannot get it.
+/// - With the `audio` background mode in Info.plist, capture carries on with the screen off or in another app.
+/// - Calls, Siri and alarms interrupt it; it starts again when iOS says it may. A new microphone (headset, external
+///   mic) restarts the tap with the new format.
+///
+/// Events arrive on a private queue; `ListenModel` moves them to the main actor.
+nonisolated final class MicrophoneCapture: @unchecked Sendable {
+    enum Event: Sendable {
+        /// RMS level of the latest buffer, 0–1.
+        case level(Float)
+        case window(Windower.Window)
+        /// The hardware's own rate (before conversion to 48 kHz), each time capture (re)starts.
+        case inputRate(Double)
+        /// A call, Siri or an alarm took the microphone.
+        case interrupted
+        case resumed
+        /// Capture ended without being asked to (the error says why).
+        case failed(String)
+    }
+
+    enum CaptureError: LocalizedError {
+        case noMicrophone
+        case unsupportedFormat
+        var errorDescription: String? {
+            switch self {
+            case .noMicrophone: "No microphone is available."
+            case .unsupportedFormat: "The microphone's audio format is not supported."
+            }
+        }
+    }
+
+    var onEvent: (@Sendable (Event) -> Void)?
+
+    private let engine = AVAudioEngine()
+    /// Everything below is touched only on this queue.
+    private let queue = DispatchQueue(label: "Birdbrain.MicrophoneCapture")
+    private var windower: Windower
+    private var resampler: MonoResampler?
+    private var running = false
+    private var observers: [NSObjectProtocol] = []
+
+    init(overlapSeconds: Double = BirdNETAudio.defaultOverlapSeconds) {
+        windower = Windower(windowSamples: BirdNETAudio.windowSamples,
+                            hopSamples: BirdNETAudio.hopSamples(overlapSeconds: overlapSeconds))!
+    }
+
+    /// Starts capture. Ask for microphone permission first (`ListenModel` does).
+    func start() throws {
+        try queue.sync {
+            guard !running else { return }
+            let session = AVAudioSession.sharedInstance()
+            try session.setCategory(.record, mode: .measurement, options: [])
+            try? session.setPreferredSampleRate(Double(BirdNETAudio.sampleRate))
+            try session.setActive(true)
+            windower.reset()
+            try startEngine()
+            running = true
+            observe()
+        }
+    }
+
+    func stop() {
+        queue.sync {
+            guard running else { return }
+            running = false
+            removeObservers()
+            engine.inputNode.removeTap(onBus: 0)
+            engine.stop()
+            resampler = nil
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        }
+    }
+
+    // MARK: - On `queue`
+
+    private func startEngine() throws {
+        let input = engine.inputNode
+        input.removeTap(onBus: 0)
+        let format = input.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0 else { throw CaptureError.noMicrophone }
+        guard let resampler = MonoResampler(inputFormat: format) else { throw CaptureError.unsupportedFormat }
+        self.resampler = resampler
+        // About 85 ms at 48 kHz; iOS may hand over a different size.
+        input.installTap(onBus: 0, bufferSize: 4096, format: format) { [weak self] buffer, _ in
+            // The tap runs on an audio thread; copy the buffer (iOS may reuse it) and work on our queue, in order.
+            guard let copy = buffer.copy() as? AVAudioPCMBuffer else { return }
+            self?.queue.async { self?.process(copy) }
+        }
+        engine.prepare()
+        try engine.start()
+        onEvent?(.inputRate(format.sampleRate))
+    }
+
+    private func process(_ buffer: AVAudioPCMBuffer) {
+        guard running, let resampler, buffer.format == resampler.inputFormat else { return }
+        let samples = resampler.convert(buffer)
+        guard !samples.isEmpty else { return }
+        var sum: Float = 0
+        for s in samples { sum += s * s }
+        onEvent?(.level((sum / Float(samples.count)).squareRoot()))
+        for window in windower.push(samples) {
+            onEvent?(.window(window))
+        }
+    }
+
+    private func restartAfterChange() {
+        guard running else { return }
+        do {
+            try AVAudioSession.sharedInstance().setActive(true)
+            try startEngine()
+            onEvent?(.resumed)
+        } catch {
+            running = false
+            removeObservers()
+            onEvent?(.failed("The microphone could not start again: \(error.localizedDescription)"))
+        }
+    }
+
+    private func observe() {
+        let center = NotificationCenter.default
+        let session = AVAudioSession.sharedInstance()
+        observers.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: session, queue: nil) {
+            [weak self] note in
+            guard let self, let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
+                  let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
+            queue.async {
+                switch type {
+                case .began:
+                    guard self.running else { return }
+                    self.onEvent?(.interrupted)
+                case .ended:
+                    // Try even without `.shouldResume`: a bird app should keep listening after a call if iOS allows.
+                    self.restartAfterChange()
+                @unknown default:
+                    break
+                }
+            }
+        })
+        // A headset or external mic plugged in or out changes the input format; the engine stops itself.
+        observers.append(center.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) {
+            [weak self] _ in
+            self?.queue.async { self?.restartAfterChange() }
+        })
+        observers.append(center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: session,
+                                            queue: nil) { [weak self] _ in
+            self?.queue.async { self?.restartAfterChange() }
+        })
+    }
+
+    private func removeObservers() {
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
+    }
+}

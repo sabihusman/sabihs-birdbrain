@@ -3840,3 +3840,33 @@ Dec 19, 2026. First step of the iPhone app (#146): the same colours (#10) and se
 - **When the web side changes:** rerun the script; the Swift tests then fail until the port follows.
 - **Tests run with** `xcodebuild test -project ios/Birdbrain/Birdbrain.xcodeproj -scheme Birdbrain -destination
   'platform=iOS Simulator,name=iPhone 17' -only-testing:BirdbrainTests` (or ⌘U in Xcode). There is no iOS CI job yet.
+
+## 148. Microphone capture on the iPhone: AVAudioEngine, measurement mode, background audio
+
+Dec 19, 2026. Second step of the iPhone app: sound in, cut the way the web app cuts it, before any model.
+
+- **Path:** `MicrophoneCapture` (`ios/Birdbrain/Birdbrain/Audio/`) taps AVAudioEngine's input node at the hardware's
+  own format, copies each buffer off the audio thread onto one serial queue, converts it to mono 48 kHz Float32 with
+  `AVAudioConverter` (`MonoResampler`: `downmix`, high quality, `.noDataNow` so the converter's state carries across
+  buffers), reports the RMS level and feeds `Windower`, a port of `src/audio/windowing.ts`: 3 s windows (144,000
+  samples), hop from `BirdNETAudio.hopSamples` = the web app's `hopFor` (1.5 s overlap → 72,000).
+- **No voice processing:** the session is `.record` with `.measurement` mode, which switches off the iPhone's echo
+  cancellation, noise suppression and automatic gain. The web app asks for the same through `getUserMedia` and Safari
+  can honour only echo cancellation (#24); here there is no "Voice processing" status to show.
+- **Background:** `UIBackgroundModes` = `audio` (in `ios/Birdbrain/Birdbrain-Info.plist`, merged with the generated
+  Info.plist: Xcode has no `INFOPLIST_KEY_` build setting for it; the file sits outside the synchronized `Birdbrain/`
+  folder so it is not also copied as a resource). Capture carries on with the screen off, which the web app cannot do.
+- **Interruptions:** a call, Siri or an alarm shows "Paused"; when iOS ends the interruption the engine is started
+  again even without `.shouldResume` (a bird app should keep listening after a call when iOS allows it). A new input
+  (headset, external mic) or a media-services reset reinstalls the tap; if that fails the screen shows why.
+- **Info.plist text:** microphone use "Birdbrain listens for bird songs and calls to name the birds. The sound stays
+  on your iPhone."; home-screen name "Sabih's Birdbrain" (`CFBundleDisplayName`; the project and bundle id stay
+  `Birdbrain`).
+- **Listen screen (first version):** Start/Stop, a -60…0 dBFS level meter, elapsed time, the number of windows and
+  the newest window's peak, the microphone's own rate. Permission refused → "Allow it in Settings".
+- **Not yet:** the web app's 150 Hz low-cut on the analysis path (#25, with the model, as it only matters for
+  inference), saving raw audio, and a live check on an iPhone (the simulator panel's access request was not answered
+  this session).
+- **Tests:** `AudioTests.swift`: the web app's windowing case, several windows from one chunk, reset, invalid hops, the
+  hop for 0, 1.5, 2.5 s and out-of-range overlaps; the resampler keeps a second of a 1 kHz tone at about 48,000
+  samples and 1 kHz from 44.1, 48 and 16 kHz, and folds stereo into one channel at the same level.

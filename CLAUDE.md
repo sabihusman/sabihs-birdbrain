@@ -225,6 +225,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               Species colours (Species/SpeciesColor.swift) and BirdNET week (Model/BirdNETWeek.swift)
                               are ports checked against the web app: after changing src/species/colors.ts or
                               src/model/geo.ts, run `npx tsx scripts/export-ios-fixtures.mts` (DECISIONS.md #147).
+                              Microphone: Audio/MicrophoneCapture.swift (AVAudioEngine, .measurement mode, background
+                              audio) → MonoResampler (48 kHz mono) → Windower (3 s, 1.5 s hop); Listen/ (DECISIONS.md #148).
 ```
 
 ## Run, test, deploy
