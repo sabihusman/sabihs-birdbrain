@@ -4344,5 +4344,7 @@ chart's place, its text kept under it.
   Listen's sections now have ids in a `scrollTargetLayout`, and `scrollPosition(id:anchor: .center)` keeps the section
   in the middle of the screen where it is; the new bird card is there when you scroll up. Not yet checked on the phone
   with real detections.
+- **No waveform:** Sabih: "remove the top most visualization, the one above the spectrograph". Listen shows the
+  spectrogram first; `LiveVisuals` still keeps the waveform's columns and gain (tested, cheap), unused on screen.
 - **Test:** the eclipse test no longer checks the glide at fixed times (it failed when other tests kept the main
   thread busy); it waits for the glide and checks at every step that dark shows from halfway and not before.

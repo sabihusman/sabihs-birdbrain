@@ -235,7 +235,7 @@ struct ListenView: View {
             if model.isActive || !model.visuals.points.isEmpty {
                 LiveVisualsView(visuals: model.visuals, threshold: model.threshold).padding(.top, Metrics.s2)
             } else {
-                Text("Start listening to see the live waveform, spectrogram and confidence here.")
+                Text("Start listening to see the live spectrogram and the 3D view here.")
                     .font(.footnote).foregroundStyle(palette.muted).padding(.top, Metrics.s2)
             }
             VStack(alignment: .leading, spacing: 6) {

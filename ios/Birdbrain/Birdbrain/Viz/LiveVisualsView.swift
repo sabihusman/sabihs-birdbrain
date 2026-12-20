@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The web app's live views under "How BirdNET decides" (DECISIONS.md #164): the waveform (last 3 s, auto-scaled,
-/// "×N"), the spectrogram (last 10 s, 0–15 kHz, Inferno, the dashed box the 3 s being analysed, a coloured bar under
+/// The web app's live views under "How BirdNET decides" (DECISIONS.md #164; the waveform taken off Listen, #166): the
+/// spectrogram (last 10 s, 0–15 kHz, Inferno, the dashed box the 3 s being analysed, a coloured bar under
 /// each window that found a bird), then the 3D view (#165) in the place the confidence chart had (#166), with the
 /// chart's legend of birds over the minimum under it.
 struct LiveVisualsView: View {
@@ -18,7 +18,6 @@ struct LiveVisualsView: View {
                 Button { showCaptions.toggle() } label: { Image(systemName: "info.circle") }
                     .accessibilityLabel("What am I seeing?")
             }
-            waveform.frame(height: 64)
             spectrogram.frame(height: 180)
             // The 3D view takes the confidence chart's place (#165, #166); the chart's legend stays, under it.
             BirdField3DView(visuals: visuals)
@@ -28,34 +27,12 @@ struct LiveVisualsView: View {
             Text("Your minimum: \(Int((threshold * 100).rounded()))%").font(.caption).foregroundStyle(palette.muted)
             if showCaptions {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("**Waveform**: last 3 s, auto-scaled (×\(Int(visuals.waveGain))).")
                     Text("**Spectrogram**: auto-scaled, close to what BirdNET sees. Dashed box: the 3 s being analysed.")
                     Text("**3D view**: the boxes are BirdNET’s top birds with their confidence; the points are the live sound, low notes at the bottom, high at the top. Lines join loud sounds to likely birds. Drag to turn it.")
                 }
                 .font(.caption).foregroundStyle(palette.muted)
             }
         }
-    }
-
-    private var waveform: some View {
-        Canvas { ctx, size in
-            _ = visuals.version
-            let cols = visuals.waveColumns()
-            let g = visuals.waveGain
-            let mid = size.height / 2
-            let w = size.width / CGFloat(cols.count)
-            var path = Path()
-            for (i, c) in cols.enumerated() {
-                let top = mid - min(mid, max(0.5, CGFloat(Double(c.max) * g) * mid))
-                let bottom = mid - max(-mid, min(-0.5, CGFloat(Double(c.min) * g) * mid))
-                path.addRect(CGRect(x: CGFloat(i) * w, y: top, width: max(1, w), height: bottom - top))
-            }
-            ctx.fill(path, with: .color(palette.accent))
-            ctx.draw(Text("×\(Int(g))").font(.caption2).foregroundStyle(.white.opacity(0.7)), at: CGPoint(x: size.width - 4, y: 4), anchor: .topTrailing)
-        }
-        .background(RoundedRectangle(cornerRadius: 10).fill(Color(hex: 0x000004)))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
-        .accessibilityLabel("Live waveform")
     }
 
     private var spectrogram: some View {
