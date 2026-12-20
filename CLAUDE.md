@@ -230,6 +230,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               BirdNET V2.4: Model/BirdNETClassifier.swift (official TFLite models through LiteRT 2.5,
                               CPU); models not in git, `bash ios/scripts/fetch-models.sh` before building; tests compare
                               with the web app (`npx tsx scripts/export-ios-model-fixtures.mts`, DECISIONS.md #149).
+                              Location filter: Location/ (Core Location, ~1 km, one fix per Start; the web app's
+                              banner words), held-back birds under "Not usual here" (DECISIONS.md #150).
 ```
 
 ## Run, test, deploy

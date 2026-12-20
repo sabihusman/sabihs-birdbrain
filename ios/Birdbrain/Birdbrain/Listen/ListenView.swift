@@ -4,6 +4,7 @@ import SwiftUI
 /// (DECISIONS.md #148, #149).
 struct ListenView: View {
     @State private var model = ListenModel()
+    @State private var showNotUsual = false
 
     var body: some View {
         NavigationStack {
@@ -16,7 +17,10 @@ struct ListenView: View {
                         .accessibilityLabel("Sound level")
                         .accessibilityValue("\(Int(model.meter * 100)) percent")
                     startButton
-                    if model.isActive || !model.heard.isEmpty { results }
+                    if model.isActive || !model.heard.isEmpty || !model.notUsual.isEmpty {
+                        locationLine
+                        results
+                    }
                     details
                 }
                 .padding()
@@ -88,10 +92,38 @@ struct ListenView: View {
                     }
                 }
             }
+            if showNotUsual && !model.notUsual.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(LocationBanner.notUsualSubtitle).font(.headline)
+                    ForEach(model.notUsual) { bird in
+                        BirdRow(species: bird.species, confidence: bird.best,
+                                note: bird.windows == 1 ? "once" : "\(bird.windows) times")
+                    }
+                }
+                .opacity(0.75)
+            }
             if let error = model.modelError {
                 Text(error).font(.footnote).foregroundStyle(.red)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// What the location filter is doing (the web app's banner), with "show / hide" for birds held back.
+    @ViewBuilder private var locationLine: some View {
+        let banner = model.banner(open: showNotUsual)
+        HStack(spacing: 6) {
+            Image(systemName: banner.kind == .none ? "location.slash" : "location")
+            Text(banner.text)
+            if let count = banner.count {
+                Button(count) { showNotUsual.toggle() }
+            }
+            if model.location.status == .denied {
+                Button("Allow in Settings") { model.openSettings() }
+            }
+        }
+        .font(.footnote)
+        .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -111,7 +143,9 @@ struct ListenView: View {
             if let rate = model.inputRate {
                 Text("Microphone: \(Int(rate / 1000)) kHz, converted to 48 kHz")
             }
-            Text("No location filter yet: birds from anywhere can show.")
+            if let week = model.filterWeek {
+                Text("Location filter: where you are, BirdNET week \(week) of 48")
+            }
         }
         .font(.footnote)
         .foregroundStyle(.secondary)

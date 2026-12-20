@@ -3,7 +3,7 @@ import Observation
 import UIKit
 
 /// The Listen screen's state: microphone permission, start/stop, the live level, and BirdNET V2.4's verdict on each
-/// 3 s window (DECISIONS.md #148, #149). No location filter yet: every species counts as in range.
+/// 3 s window (DECISIONS.md #148, #149), filtered by the location model for where the phone is this week (#150).
 @Observable
 final class ListenModel {
     enum State: Equatable {
@@ -40,6 +40,14 @@ final class ListenModel {
     private(set) var bestGuess: Detection?
     /// Birds heard since Start, most recent first.
     private(set) var heard: [HeardBird] = []
+    /// Birds matched at or above the threshold that the location model does not expect here this week: held back
+    /// from the lists above, but counted and shown on request, never dropped in silence (the web app's #93).
+    private(set) var notUsual: [HeardBird] = []
+    /// The location model's confidences for the phone's position and this week; `nil` = no location, no filter.
+    private(set) var locationConfidences: [Float]?
+    /// The BirdNET week the filter was worked out for (the position itself is not kept).
+    private(set) var filterWeek: Int?
+    let location = LocationService()
     /// Seconds the model took for the newest window.
     private(set) var lastInferenceSeconds: Double?
     private(set) var modelError: String?
@@ -53,7 +61,7 @@ final class ListenModel {
 
     init() {
         capture.onEvent = { [weak self] event in
-            Task { @MainActor in self?.handle(event) }
+            Task { @MainActor [weak self] in self?.handle(event) }
         }
     }
 
@@ -76,9 +84,11 @@ final class ListenModel {
             current = []
             bestGuess = nil
             heard = []
+            notUsual = []
             try capture.start()
             startedAt = .now
             state = .listening
+            Task { await updateLocationFilter() }
         } catch {
             state = .failed(error.localizedDescription)
         }
@@ -104,6 +114,26 @@ final class ListenModel {
         classifier = loaded
     }
 
+    /// Finds the phone's position and runs the location model for this BirdNET week. Listening does not wait for it:
+    /// until it is ready (or if location is refused) every species can show, as the banner says.
+    func updateLocationFilter() async {
+        guard let classifier, let here = await location.currentLocation() else { return }
+        let lat = here.coordinate.latitude, lon = here.coordinate.longitude
+        let week = BirdNETWeek.of(.now)
+        let result: Result<[Float], Error> = await withCheckedContinuation { done in
+            modelQueue.async { done.resume(returning: Result { try classifier.locationConfidences(latitude: lat, longitude: lon, week: week) }) }
+        }
+        if case .success(let confidences) = result {
+            locationConfidences = confidences
+            filterWeek = week
+        }
+    }
+
+    func banner(open: Bool) -> LocationBanner {
+        LocationBanner(hasLocation: locationConfidences != nil, locating: location.status == .locating,
+                       heldBack: notUsual.count, open: open)
+    }
+
     private func analyse(_ window: Windower.Window) {
         guard let classifier else { return }
         if busy {
@@ -115,7 +145,7 @@ final class ListenModel {
             let start = Date()
             let result = Result { try classifier.confidences(for: window.samples) }
             let seconds = Date().timeIntervalSince(start)
-            Task { @MainActor in self?.finish(result, seconds: seconds, species: classifier.species) }
+            Task { @MainActor [weak self] in self?.finish(result, seconds: seconds, species: classifier.species) }
         }
     }
 
@@ -126,23 +156,28 @@ final class ListenModel {
         switch result {
         case .success(let confidences):
             modelError = nil
-            let ranked = Detections.ranked(confidences, species: species)
+            let ranked = Detections.ranked(confidences, species: species, location: locationConfidences)
             current = Detections.selected(ranked, threshold: threshold)
-            bestGuess = ranked.first { $0.species.isBird }
+            bestGuess = ranked.first { $0.species.isBird && $0.inRange }
+            let held = Detections.selected(ranked, threshold: threshold, applyLocation: false).filter { !$0.inRange }
             let now = Date.now
-            for d in current {
-                if let i = heard.firstIndex(where: { $0.species == d.species }) {
-                    var bird = heard.remove(at: i)
-                    bird.best = max(bird.best, d.confidence)
-                    bird.windows += 1
-                    bird.lastHeard = now
-                    heard.insert(bird, at: 0)
-                } else {
-                    heard.insert(HeardBird(species: d.species, best: d.confidence, windows: 1, lastHeard: now), at: 0)
-                }
-            }
+            for d in current { Self.add(d, at: now, to: &heard) }
+            for d in held { Self.add(d, at: now, to: &notUsual) }
         case .failure(let error):
             modelError = error.localizedDescription
+        }
+    }
+
+    /// Counts a detection into a list of birds, moving the bird to the top.
+    private static func add(_ d: Detection, at time: Date, to list: inout [HeardBird]) {
+        if let i = list.firstIndex(where: { $0.species == d.species }) {
+            var bird = list.remove(at: i)
+            bird.best = max(bird.best, d.confidence)
+            bird.windows += 1
+            bird.lastHeard = time
+            list.insert(bird, at: 0)
+        } else {
+            list.insert(HeardBird(species: d.species, best: d.confidence, windows: 1, lastHeard: time), at: 0)
         }
     }
 

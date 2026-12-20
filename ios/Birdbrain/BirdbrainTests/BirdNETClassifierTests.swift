@@ -10,7 +10,7 @@ struct BirdNETClassifierTests {
     /// Loaded once: compiling the two models takes a moment.
     static let classifier: BirdNETClassifier? = try? BirdNETClassifier()
 
-    private func sampleWindow() throws -> [Float] {
+    func sampleWindow() throws -> [Float] {
         let url = try #require(Bundle(for: Fixture.Token.self).url(forResource: "birdnet-sample", withExtension: "wav"))
         let file = try AVAudioFile(forReading: url)
         #expect(file.processingFormat.sampleRate == 48_000)

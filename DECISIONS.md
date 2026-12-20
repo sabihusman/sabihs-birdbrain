@@ -3905,3 +3905,30 @@ Dec 19, 2026. Third step of the iPhone app: naming birds from the microphone's w
   was busy (as #6). Species colours from #147.
 - **Checked on Sabih's iPhone 17 Pro, Dec 19:** it names a bird played to it while listening.
 - **Not yet:** the location filter on the phone (needs the phone's position: next step); saving sightings; V3.0.
+
+## 150. The location filter on the iPhone: one approximate fix per Start, birds held back but shown on request
+
+Dec 19, 2026. Fourth step of the iPhone app: the web app's location and season filter (#5, #93, #103).
+
+- **Position:** `LocationService` (`ios/Birdbrain/Birdbrain/Location/`), Core Location "when in use", accuracy about a
+  kilometre, one `requestLocation()` per Start, a fix up to 5 minutes old reused: the web app's `getCurrentPosition`
+  (no high accuracy, `maximumAge` 5 min). iOS's "Approximate location" choice is enough. The position goes only into
+  the location model; the app keeps the BirdNET week it was used for, not the coordinates. Permission text: "Birdbrain
+  uses roughly where you are to leave out birds that are not found there at this time of year. Your location stays on
+  your iPhone."
+- **Filter:** at Start, after the microphone is running, the location model runs once for the position and
+  `BirdNETWeek.of(.now)` on the model's queue; listening does not wait for it. Detections use it as the web app does
+  (0.03). Birds at or above the threshold that it does not expect are held back from "Now" and "Heard since Start"
+  into "Not usual here (location filter)", counted on the location line and listed on "show" (#93: never dropped in
+  silence). "Closest" below the threshold only names birds in range.
+- **Location line:** `LocationBanner`, the web app's `locationBanner` words: "Birds not usual here are held back",
+  "Not usual here: 2 · show", "Finding your location…", "No location: every species can show" (refused or not
+  found; with "Allow in Settings" when refused). The footer names the BirdNET week in use.
+- **Not done:** a typed or picked place (the web app's Species tab box), "Keep this sighting" for a held-back bird
+  (needs saving, next), refreshing the fix during a long session or across midnight into a new week.
+- **Tests:** `LocationTests.swift`: the banner and toggle words; held back versus shown; the sample clip with the
+  location model at the three fixture places gives the same birds shown and held back as the web app's own scores
+  (Berlin, week 42: Common Redpoll shown, Lesser Redpoll held back; Ithaca, May: both held back; Ithaca, all year:
+  Common Redpoll shown). My first guess (Lesser Redpoll expected in Berlin in October) was wrong: the web app's
+  location model gives it 0.021 there too, so the test compares with the web app, not with a guess. Each test suite
+  that runs BirdNET has its own classifier (one thread at a time).
