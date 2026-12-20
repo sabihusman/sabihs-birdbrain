@@ -1,3 +1,4 @@
+import QuartzCore
 import SwiftUI
 
 /// The light / dark switch from the web app's header (`src/ui/components/eclipse-toggle.ts`, DECISIONS.md #143, #156):
@@ -83,7 +84,7 @@ final class Eclipse {
     /// The theme on screen: flips at p = 0.5, under the veil.
     private(set) var showsDark: Bool
     private(set) var target: Double
-    @ObservationIgnored private var animation: Task<Void, Never>?
+    @ObservationIgnored private var animation: Glide?
     @ObservationIgnored private var dragStart: Double?
     /// The person's choice, to remember.
     @ObservationIgnored var onChoose: (Bool) -> Void = { _ in }
@@ -114,7 +115,8 @@ final class Eclipse {
     /// A drag along the track: `along` points, `travel` the thumb's whole run.
     func drag(along: Double, travel: Double) {
         if dragStart == nil {
-            animation?.cancel()
+            animation?.stop()
+            animation = nil
             dragStart = p
         }
         set(dragStart! + along / travel)
@@ -132,7 +134,8 @@ final class Eclipse {
     }
 
     private func animate(to: Double, reduceMotion: Bool) {
-        animation?.cancel()
+        animation?.stop()
+        animation = nil
         let from = p
         let dist = abs(to - from)
         if reduceMotion || dist < 0.002 {
@@ -141,14 +144,55 @@ final class Eclipse {
         }
         let full = dist > 0.97
         let duration = full ? EclipseLook.duration : max(0.32, EclipseLook.duration * 0.8 * dist)
-        animation = Task { @MainActor [weak self] in
-            let start = Date.now
-            while !Task.isCancelled {
-                let u = min(1, Date.now.timeIntervalSince(start) / duration)
-                self?.set(from + (to - from) * (full ? EclipseLook.ease(u) : EclipseLook.settle(u)))
-                if u >= 1 { break }
-                try? await Task.sleep(for: .milliseconds(16))
-            }
+        var elapsed: Double = 0
+        // On every screen refresh (#171): smooth at 60 or 120 Hz, where a 16 ms timer gave uneven steps.
+        animation = Glide { [weak self] dt in
+            elapsed += Eclipse.step(dt)
+            let u = min(1, elapsed / duration)
+            self?.set(from + (to - from) * (full ? EclipseLook.ease(u) : EclipseLook.settle(u)))
+            return u < 1
+        }
+    }
+
+    /// How far the glide moves for a frame that took `dt` seconds: at most two 60 Hz frames' worth, so when the app
+    /// stalls (the theme swap at totality re-draws every screen, 65 ms in the simulator) the glide waits at totality
+    /// and carries on smoothly, instead of jumping on.
+    nonisolated static func step(_ dt: Double) -> Double { min(max(0, dt), 2.0 / 60) }
+}
+
+/// Calls `tick` with each frame's duration on every screen refresh, until it returns false or `stop()` is called.
+@MainActor
+final class Glide {
+    private var link: CADisplayLink?
+    private var last: CFTimeInterval?
+    private let tick: (Double) -> Bool
+
+    init(tick: @escaping (Double) -> Bool) {
+        self.tick = tick
+        let link = CADisplayLink(target: Target(self), selector: #selector(Target.fire(_:)))
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    func stop() {
+        link?.invalidate()
+        link = nil
+    }
+
+    fileprivate func fire(_ link: CADisplayLink) {
+        let now = link.timestamp
+        let dt = last.map { now - $0 } ?? 0
+        last = now
+        if !tick(dt) { stop() }
+    }
+
+    /// The display link holds its target strongly; this keeps that from holding the glide.
+    private final class Target: NSObject {
+        weak var glide: Glide?
+        init(_ glide: Glide) { self.glide = glide }
+        @objc func fire(_ link: CADisplayLink) {
+            if let glide { glide.fire(link) } else { link.invalidate() }
         }
     }
 }

@@ -22,7 +22,7 @@ struct ContentView: View {
                 Tab("Map", systemImage: "map") { MapTabView() }
                 Tab("Settings", systemImage: "gearshape") { SettingsView() }
             }
-            .overlay(Color(hex: 0x070403).opacity(eclipse.look.veil).ignoresSafeArea().allowsHitTesting(false))
+            .overlay(EclipseVeil(eclipse: eclipse).ignoresSafeArea())
         }
         .background(palette.page.ignoresSafeArea())
         .environment(\.palette, palette)
@@ -72,4 +72,14 @@ struct PageTitle: View {
 
 #Preview {
     ContentView()
+}
+
+/// The eclipse's dimming, in a view of its own (#171): it changes on every frame of the glide, and read in
+/// `ContentView` it made the whole app's body run again each time.
+struct EclipseVeil: View {
+    let eclipse: Eclipse
+
+    var body: some View {
+        Color(hex: 0x070403).opacity(eclipse.look.veil).allowsHitTesting(false)
+    }
 }

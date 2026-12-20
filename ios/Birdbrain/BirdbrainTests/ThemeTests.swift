@@ -46,6 +46,15 @@ struct ThemeTests {
         #expect(ThemeChoice.resolve(stored: "light", system: .dark) == .light)
     }
 
+    /// A stalled frame (the theme swap) moves the glide at most two 60 Hz frames on (#171): it waits, never jumps.
+    @Test func aStallHoldsTheGlideInsteadOfJumping() {
+        let (f120, f60): (Double, Double) = (1.0 / 120, 1.0 / 60)
+        #expect(Eclipse.step(f120) == f120, "\(Eclipse.step(f120))")
+        #expect(Eclipse.step(f60) == f60, "\(Eclipse.step(f60))")
+        #expect(Eclipse.step(0.132) == 2.0 / 60)
+        #expect(Eclipse.step(-1) == 0)
+    }
+
     @MainActor @Test func aTapGlidesAndSwapsAtHalfWay() async throws {
         let eclipse = Eclipse(dark: false)
         var chosen: Bool?

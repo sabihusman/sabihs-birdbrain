@@ -4422,3 +4422,20 @@ animations to match the sounds of the birds".
   nowhere to scroll until it has grown), and not while a finger is down or the page is coasting
   (`onScrollPhaseChange`), where it could cut a scroll short. Measured settled: the 3D view's top at 646 before the
   first bird card and 636 after six detections (simulator tool points, about 5 on screen).
+
+## 171. A smoother eclipse (iPhone)
+
+Dec 20, 2026. Sabih: the light/dark change "is a bit jittery. It sometimes get stuck at the moment of the eclipse and
+the animation also stutters a bit around that time."
+
+- **Measured** (simulator, a debug log of every step): the glide stepped on a 16 ms `Task.sleep`, about every 17–18 ms,
+  out of time with the screen (60 Hz there, up to 120 Hz on the iPhone 17 Pro): uneven steps. At totality one step
+  took 65 ms on a fresh launch and 132 ms after visiting every tab, and the glide, timed by the clock, then jumped on
+  to catch up. Swapping only the app's palette costs nothing measurable; the whole stall is iOS restyling every
+  loaded screen for the new `preferredColorScheme`, which the app cannot split or hurry.
+- **Changed:** the glide runs on a `CADisplayLink` (`Glide`, 60–120 Hz) and moves by each frame's time, capped at two
+  60 Hz frames (`Eclipse.step`), so the stall becomes a hold at totality, under the full veil, and the glide carries
+  on smoothly (largest step after it: 0.023 of the way, two frames' worth). The veil is its own view (`EclipseVeil`):
+  read in `ContentView` and the header it made their bodies run again on every frame.
+- **Not changed:** the swap still costs what iOS takes; on the phone, with listening and the 3D view running, the
+  hold may be longer than the simulator's. Not measured on the phone.
