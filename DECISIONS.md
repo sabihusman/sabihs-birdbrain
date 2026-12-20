@@ -3992,6 +3992,7 @@ Dec 19, 2026. Fifth step of the iPhone app (Sabih chose it before matching the w
   and a sighting page (names, confidence, when, windows, the web app's sound-only note, "Play the 3 s window", a small
   map with the approximate area, delete with its windows and sound). Playing is refused while Listen has the
   microphone ("Stop listening to play it.") rather than stopping the recording. Listen shows "Saved to Sightings: N".
+- **Checked on Sabih's iPhone 17 Pro, Dec 19:** a bird heard while listening shows in Sightings and its window plays.
 - **Noted, not done:** iOS 27 deprecates `installTap(onBus:…)` and `AVAudioSession.InterruptionType` (Apple points to
   the new became-inactive and resumption-recommendation notifications); both still work. Recordings list, species
   pages and the web app's look are later steps.
