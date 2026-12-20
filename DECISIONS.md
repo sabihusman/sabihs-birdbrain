@@ -3903,4 +3903,5 @@ Dec 19, 2026. Third step of the iPhone app: naming birds from the microphone's w
 - **Listen screen:** "Now" (birds at or above 60% in the newest window, with the closest bird below it as a hint),
   "Heard since Start" (best confidence, how many windows), the time per window, and windows skipped while the model
   was busy (as #6). Species colours from #147.
+- **Checked on Sabih's iPhone 17 Pro, Dec 19:** it names a bird played to it while listening.
 - **Not yet:** the location filter on the phone (needs the phone's position: next step); saving sightings; V3.0.
