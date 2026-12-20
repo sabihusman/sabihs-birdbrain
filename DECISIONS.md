@@ -3819,3 +3819,24 @@ Dec 19, 2026. Sabih started the V2 plan (CLAUDE.md, "V2 plan: native iOS app") o
   capture with AVAudioEngine at 48 kHz in 3 s windows; BirdNET V2.4 from the official TFLite model first, passing
   when it matches the web app on `public/samples`, Core ML after; V3.0 later (ONNX, through ONNX Runtime's iOS
   package or a Core ML conversion, with the same check).
+
+## 147. Species colours and the BirdNET week in Swift, checked against the web app's own output
+
+Dec 19, 2026. First step of the iPhone app (#146): the same colours (#10) and seasonal week (#4) as the web app.
+
+- **Ports:** `ios/Birdbrain/Birdbrain/Species/SpeciesColor.swift` (`SpeciesColor(scientificName:)`: hue, 0–255 RGB,
+  SwiftUI `color`) and `Model/BirdNETWeek.swift` (`BirdNETWeek.of(date)`, `.none` = -1). Line for line the
+  TypeScript, with three points that would otherwise differ: the hash runs over UTF-16 code units (JavaScript's
+  `charCodeAt`), the multiply wraps (`&*`, as `Math.imul`), and the week always uses the Gregorian calendar on the
+  phone's local clock (JavaScript's `Date` is always Gregorian; a phone set to another calendar must not move it).
+- **Checked against the web app, not against a second reading of the formula:** `scripts/export-ios-fixtures.mts`
+  runs `colors.ts` and `geo.ts` and writes `ios/Birdbrain/BirdbrainTests/Fixtures/species-colors.tsv` (all 12,044
+  scientific names in V2.4's and V3.0's lists: hash, hue, RGB; 700 KB) and `birdnet-weeks.tsv` (every day of 2024
+  and 2026). `SpeciesColorTests` requires every hash, hue and channel to be exactly equal (they are: same IEEE
+  doubles; `cos`, `sin` and `pow` did not move any channel across a rounding edge); `BirdNETWeekTests` every day,
+  plus slot edges and a late-evening date that is already the next day in UTC.
+- **Alternative:** one shared implementation (for example JavaScriptCore running `colors.ts` in the app). Rejected:
+  two small functions do not justify a JavaScript engine in the app; the exported values catch any drift.
+- **When the web side changes:** rerun the script; the Swift tests then fail until the port follows.
+- **Tests run with** `xcodebuild test -project ios/Birdbrain/Birdbrain.xcodeproj -scheme Birdbrain -destination
+  'platform=iOS Simulator,name=iPhone 17' -only-testing:BirdbrainTests` (or ⌘U in Xcode). There is no iOS CI job yet.

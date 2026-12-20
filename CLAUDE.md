@@ -222,6 +222,9 @@ scripts/server/               update-planner.sh, backup-restore-test.sh (run by 
 docs/                         BUILD_SPEC.md (original brief), SOURCES.md, screenshots/
 ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusman.Birdbrain; DECISIONS.md #146).
                               CI, Vercel and SonarCloud skip changes that only touch ios/.
+                              Species colours (Species/SpeciesColor.swift) and BirdNET week (Model/BirdNETWeek.swift)
+                              are ports checked against the web app: after changing src/species/colors.ts or
+                              src/model/geo.ts, run `npx tsx scripts/export-ios-fixtures.mts` (DECISIONS.md #147).
 ```
 
 ## Run, test, deploy
