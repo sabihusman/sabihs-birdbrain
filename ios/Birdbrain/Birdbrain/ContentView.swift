@@ -32,8 +32,10 @@ struct ContentView: View {
             .padding(.top, flipped ? inset.bottom : 0)
             .padding(.bottom, flipped ? inset.top : 0)
             .ignoresSafeArea(.container, edges: flipped ? .vertical : [])
+            .animation(UIAccessibility.isReduceMotionEnabled ? nil : .spring(duration: 0.8, bounce: 0.1), value: flipped)
         }
         .background(palette.page.ignoresSafeArea())
+        .onChange(of: palette.page, initial: true) { Flip.shared.pageColor = UIColor(palette.page) }
         .environment(\.palette, palette)
         .tint(palette.accent)
         .preferredColorScheme(eclipse.showsDark ? .dark : .light)

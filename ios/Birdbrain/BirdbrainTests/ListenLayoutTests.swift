@@ -1,4 +1,5 @@
 import Foundation
+import QuartzCore
 import Testing
 @testable import Birdbrain
 
@@ -102,6 +103,15 @@ struct ListenLayoutTests {
         #expect(!flip.hintShowing)
         flip.set(false)
         #expect(!flip.on)
+    }
+
+    /// The turn has weight: a spring that overshoots a little (under-damped, not bouncy) and settles in about a second.
+    @Test func flipTurnIsAWeightedSpring() {
+        #expect(Flip.Motion.dampingRatio > 0.65 && Flip.Motion.dampingRatio < 0.9)
+        let settle = CASpringAnimation()
+        settle.mass = Flip.Motion.mass; settle.stiffness = Flip.Motion.stiffness; settle.damping = Flip.Motion.damping
+        #expect(settle.settlingDuration > 0.7 && settle.settlingDuration < 1.6)
+        #expect(Flip.Motion.dip > 0.85 && Flip.Motion.dip < 1)
     }
 
     /// Ask's sheet holds the picture upright while it is open (iOS cannot turn the sheet or the keyboard).

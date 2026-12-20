@@ -4519,6 +4519,13 @@ Dec 20, 2026. Sabih: "Start the Flip button".
   picture (checked: Stop tapped on the turned screen). The safe areas are not swapped by iOS (the tab bar sat under the
   Dynamic Island in the first try), so `ContentView` swaps them by hand while turned. Sheets and alerts are not
   turned, as the web app's dialogs. The status bar stays where it is.
+- **A turn with weight (Dec 20, Sabih: "smoother and have some weight to it"):** the first version animated the 180°
+  transform over 0.35 s, which iOS interpolates as a squash through a flat line, not a spin. Now it is a real rotation
+  (`transform.rotation.z`) on a heavy spring (`Flip.Motion`: mass 1.6, stiffness 110, damping 21, damping ratio about
+  0.79): it swings round in about half a second, goes a few degrees past and settles by about 1 s; the picture sinks to
+  93% mid-turn, a light tap is felt as it starts and a firmer one as it lands, and the swapped safe areas spring with
+  it. A tap mid-turn swings back from where it is. The corners uncovered mid-turn show the page colour, not black.
+  Reduce Motion: at once, no taps. Seen frame by frame in a simulator recording; not yet felt on the phone.
 - **Checked:** `ListenLayoutTests.flipWordsAndBubble`; 103 unit tests and the screen tests pass. In the simulator:
   the bubble in Focus and BirdAmp, Focus turned with the header by the home bar's end and the tabs clear of the Dynamic
   Island, Stop through the turned screen turning it back, BirdAmp turned and kept through Pause. Not yet on the phone,

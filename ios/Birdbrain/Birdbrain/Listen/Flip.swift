@@ -63,21 +63,68 @@ final class Flip {
         if hintShowing { hintShowing = false }
     }
 
-    /// Turns the app's root view in every window of the app.
+    /// The turn's spring (Sabih, Dec 20: "smoother and have some weight to it"): a heavy mass on a soft spring, so it
+    /// starts slowly, swings round and settles with a slight overshoot, about a second in all.
+    nonisolated enum Motion {
+        static let mass = 1.6
+        static let stiffness = 110.0
+        static let damping = 21.0
+        /// Below 1: it overshoots a little, as something with weight does.
+        static var dampingRatio: Double { damping / (2 * (stiffness * mass).squareRoot()) }
+        /// How far the screen sinks halfway through the turn, as if it had depth.
+        static let dip = 0.93
+        /// When the settling bump is felt, seconds after the turn starts.
+        static let landing = 0.42
+    }
+
+    /// The page colour of the theme showing (set by `ContentView`), behind the turning picture.
+    @ObservationIgnored var pageColor: UIColor = .black
+    private static var pageColor: UIColor { shared.pageColor }
+
+    /// Turns the app's root view in every window of the app: a real rotation (`transform.rotation.z`, so it spins
+    /// rather than squashing through a flat line as a 180° transform animation does), with a small dip in size and a
+    /// soft bump felt as it lands. Reduce Motion: at once.
     private func apply() {
-        let turn = turned ? CGAffineTransform(rotationAngle: .pi) : .identity
+        let target: CGFloat = turned ? .pi : 0
         let reduce = UIAccessibility.isReduceMotionEnabled
         for scene in UIApplication.shared.connectedScenes {
             guard let windows = (scene as? UIWindowScene)?.windows else { continue }
             for window in windows {
                 guard let view = window.rootViewController?.view else { continue }
-                if reduce {
-                    view.transform = turn
-                } else {
-                    UIView.animate(withDuration: 0.35, delay: 0, options: [.curveEaseInOut, .beginFromCurrentState]) { view.transform = turn }
-                }
+                // The corners uncovered mid-turn show the window: the page's colour, not black.
+                window.backgroundColor = Self.pageColor
+                let layer = view.layer
+                // Start from where it is now, so a second tap mid-turn swings back from there.
+                var from = (layer.presentation()?.value(forKeyPath: "transform.rotation.z") as? CGFloat) ?? (turned ? 0 : .pi)
+                if abs(abs(from) - .pi) < 0.001 { from = .pi } // a turned layer can read as -π
+                layer.removeAllAnimations()
+                view.transform = CGAffineTransform(rotationAngle: target)
+                guard !reduce else { continue }
+
+                let spin = CASpringAnimation(keyPath: "transform.rotation.z")
+                spin.fromValue = from
+                spin.toValue = target
+                spin.mass = Motion.mass
+                spin.stiffness = Motion.stiffness
+                spin.damping = Motion.damping
+                spin.duration = spin.settlingDuration
+
+                let sink = CAKeyframeAnimation(keyPath: "transform.scale")
+                sink.values = [1, Motion.dip, 1]
+                sink.keyTimes = [0, 0.4, 1]
+                sink.timingFunctions = [CAMediaTimingFunction(name: .easeOut), CAMediaTimingFunction(name: .easeInEaseOut)]
+                sink.duration = Motion.landing * 1.6
+
+                layer.add(spin, forKey: "flip.spin")
+                layer.add(sink, forKey: "flip.sink")
             }
         }
+        guard !reduce else { return }
+        let start = UIImpactFeedbackGenerator(style: .light)
+        let land = UIImpactFeedbackGenerator(style: .medium)
+        start.impactOccurred(intensity: 0.5)
+        land.prepare()
+        DispatchQueue.main.asyncAfter(deadline: .now() + Motion.landing) { land.impactOccurred(intensity: 0.8) }
     }
 }
 
