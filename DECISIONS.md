@@ -4573,3 +4573,27 @@ Dec 20, 2026. Sabih: "Start the welcome screen".
   sees it. Debug builds: `-birdbrain.debugWelcome YES` shows it until Start identifying, for the simulator.
 - **Checked:** `welcomeOnlyOnAFirstVisit`; 107 unit tests and the screen tests pass. In the simulator: the card, the
   buttons on one line each, Create account opening the sheet in create mode, Start identifying to Ready.
+
+## 177. Settings on the iPhone: detection, microphone, recording, storage and export
+
+Dec 20, 2026. Sabih: "Start the Settings options".
+
+- **Detection:** Bird model (BirdNET+ V3.0, the default, or V2.4; both ship in the app, so a switch works offline;
+  locked while listening or paused; `BirdModelHost.use` lets the loaded one go and loads the other), Confidence
+  threshold (5–95 % by 5, 60 % default; Listen, imports and "● Record" analysis use it), Window overlap (0–2.5 s by
+  0.5, 1.5 s default; `MicrophoneCapture.configure` sets the windowers at each Start), Show non-bird classes.
+- **Microphone:** Low-cut filter (150 Hz) on/off for listening and imports; "Voice processing: Off", because the app
+  records in iOS's measurement mode (the web app shows what the browser granted).
+- **Recording:** Auto-save detections (3 s each), on by default.
+- **Storage and export:** sightings, windows and recordings on the phone and the space the sound takes; Export CSV and
+  Export GeoJSON through the share sheet (Save to Files, AirDrop…), written as the web app writes them
+  (`Storage/WebExport.swift`: the CSV is byte for byte the web app's for the same sightings, checked against its own
+  fixture; the GeoJSON reads back the same); "Delete all recordings and detections" with a count and no undo
+  (`SightingStore.deleteAll`, each recording's own file).
+- **About and privacy:** the model in use, BirdNET's link, the licences, and what leaves the phone (no usage counts).
+- **Left out (no use on the iPhone):** compute backend, persistent storage, the usage-count switch, "Why this ID"
+  resolution (no "Why this ID" yet), the jump row.
+- **Checked:** `settingsDefaultsAndSteps`, `exportWritesWhatTheWebAppWrites`, `deletingEverything`; the two model tests
+  now pin V3.0 (they read the simulator's choice); 110 unit tests pass. In the simulator: the sections, V2.4 chosen
+  and listening ("Common Redpoll", V2.4's name, 80 %), Export CSV to the share sheet (a first try in a half-height
+  sheet drew badly; now full size).

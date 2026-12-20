@@ -96,7 +96,9 @@ final class ListenModel {
     /// Each bird's last auto-saved clip this session (`lastAutoClip`).
     private var lastAutoClip: [String: (time: Date, confidence: Double)] = [:]
 
-    let threshold = Detections.defaultThreshold
+    @ObservationIgnored private let settings = AppSettings.shared
+    /// Settings › Detection (#177).
+    var threshold: Float { settings.threshold }
     /// The live waveform, spectrogram and confidence timeline (#164).
     let visuals = LiveVisuals()
 
@@ -165,6 +167,7 @@ final class ListenModel {
             saveError = nil
             elapsedBefore = 0
             segmentBase = 0
+            capture.configure(overlapSeconds: settings.overlapSeconds, lowCut: settings.lowCut)
             try capture.start()
             startedAt = .now
             if !focusIntroDone() { firstStartDay = .now }
@@ -201,6 +204,7 @@ final class ListenModel {
         state = .starting
         do {
             segmentBase = visuals.nowSec
+            capture.configure(overlapSeconds: settings.overlapSeconds, lowCut: settings.lowCut)
             try capture.start()
             startedAt = .now
             state = .listening
@@ -264,10 +268,11 @@ final class ListenModel {
         case .success(let confidences):
             modelError = nil
             let ranked = Detections.ranked(confidences, species: species, location: locationConfidences)
-            current = Detections.selected(ranked, threshold: threshold)
+            current = Detections.selected(ranked, threshold: threshold, includeNonBird: settings.includeNonBird)
             visuals.addResult(startSec: segmentBase + Double(window.offsetSamples) / Double(BirdNETAudio.sampleRate), ranked: ranked, found: current)
             bestGuess = ranked.first { $0.species.isBird && $0.inRange }
-            let held = Detections.selected(ranked, threshold: threshold, applyLocation: false).filter { !$0.inRange }
+            let held = Detections.selected(ranked, threshold: threshold, applyLocation: false,
+                                           includeNonBird: settings.includeNonBird).filter { !$0.inRange }
             let now = Date.now
             // When the window started: Start plus its place in the stream.
             let time = (startedAt ?? now).addingTimeInterval(Double(window.offsetSamples) / Double(BirdNETAudio.sampleRate))
@@ -297,7 +302,7 @@ final class ListenModel {
         guard let best = birds.max(by: { $0.confidence < $1.confidence }) else { return }
         let key = best.species.scientific
         var clip: (samples: [Float], name: String)?
-        if SightingRules.shouldAutoSaveClip(last: lastAutoClip[key], confidence: best.confidence,
+        if settings.autoSaveClips, SightingRules.shouldAutoSaveClip(last: lastAutoClip[key], confidence: best.confidence,
                                             minConfidence: Double(threshold), now: time) {
             lastAutoClip[key] = (time, best.confidence)
             clip = (raw, SightingRules.autoClipName(best.species.common))

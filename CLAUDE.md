@@ -276,6 +276,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               chat sheet with questions to tap; `-birdbrain.debugAskDemo YES` = sample answers; #175).
                               Welcome: Listen/Welcome.swift (first visit only: not signed in, nothing saved, Start identifying
                               not tapped; `-birdbrain.debugWelcome YES` shows it; #176).
+                              Settings (#177): AppSettings holds model, threshold, overlap, non-birds, low-cut, auto-save;
+                              Storage/WebExport.swift writes the web app's CSV / GeoJSON; SightingStore.deleteAll.
                               Simulator: `-birdbrain.fakeMic <wav>` (debug builds) plays a file as the microphone (#169).
 ```
 

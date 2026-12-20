@@ -48,6 +48,8 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
     private var rawWindower: Windower
     /// The web app's 150 Hz low-cut, on the windows only (the level reads the raw sound).
     private var lowCut = LowCutFilter()
+    /// Settings › Microphone › Low-cut filter (#177): off, BirdNET hears the sound as it is.
+    private var useLowCut = true
     private var resampler: MonoResampler?
     private var running = false
     private var observers: [NSObjectProtocol] = []
@@ -62,6 +64,17 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
         windower = Windower(windowSamples: BirdNETAudio.windowSamples,
                             hopSamples: BirdNETAudio.hopSamples(overlapSeconds: overlapSeconds))!
         rawWindower = windower
+    }
+
+    /// Settings for the next start (#177): the window overlap and the low-cut. Ignored while running.
+    func configure(overlapSeconds: Double, lowCut on: Bool) {
+        queue.sync {
+            guard !running else { return }
+            windower = Windower(windowSamples: BirdNETAudio.windowSamples,
+                                hopSamples: BirdNETAudio.hopSamples(overlapSeconds: overlapSeconds))!
+            rawWindower = windower
+            useLowCut = on
+        }
     }
 
     /// Starts capture. Ask for microphone permission first (`ListenModel` does).
@@ -155,7 +168,7 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
         onEvent?(.level((sum / Float(samples.count)).squareRoot()))
         onEvent?(.samples(samples))
         let raw = rawWindower.push(samples)
-        for (i, window) in windower.push(lowCut.process(samples)).enumerated() {
+        for (i, window) in windower.push(useLowCut ? lowCut.process(samples) : samples).enumerated() {
             onEvent?(.window(window, raw: raw[i].samples))
         }
     }

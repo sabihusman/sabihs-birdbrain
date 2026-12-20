@@ -13,6 +13,25 @@ struct WebImportTests {
     private struct Original: Decodable {
         let id: String, scientific: String, common: String, firstTime: Double, lastTime: Double, peakConfidence: Double
         let hits: Int, lat: Double?, lon: Double?, accuracy: Double?, source: String, soundOnly: Bool?
+        let recordingId: String?, offsetSec: Double?
+    }
+
+    /// Settings › Export (#177): the iPhone writes the very bytes the web app's `sightingsToCsv` wrote for the same
+    /// sightings, and its GeoJSON reads back the same as the web app's.
+    @Test func exportWritesWhatTheWebAppWrites() throws {
+        let originals = try JSONDecoder().decode([Original].self, from: fixture("web-export-sightings", "json"))
+        let rows = originals.map {
+            WebExport.Row(id: $0.id, firstTime: Date(timeIntervalSince1970: $0.firstTime / 1000),
+                          lastTime: Date(timeIntervalSince1970: $0.lastTime / 1000), scientific: $0.scientific, common: $0.common,
+                          peakConfidence: $0.peakConfidence, hits: $0.hits, latitude: $0.lat, longitude: $0.lon,
+                          accuracy: $0.accuracy, recordingId: $0.recordingId, offsetSec: $0.offsetSec, source: $0.source,
+                          soundOnly: $0.soundOnly ?? false)
+        }
+        #expect(WebExport.csv(rows) == String(decoding: try fixture("web-export", "csv"), as: UTF8.self))
+        let mine = try WebImport.read(WebExport.geoJSON(rows))
+        let theirs = try WebImport.read(fixture("web-export", "geojson"))
+        #expect(mine == theirs)
+        #expect(WebExport.fileName(Date(timeIntervalSince1970: 0), ext: "csv").hasPrefix("birdbrain-sightings-19"))
     }
 
     @Test func csvGivesBackWhatTheWebAppWrote() throws {

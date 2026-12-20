@@ -180,6 +180,31 @@ final class SightingStore {
         try context.save()
     }
 
+    // MARK: Everything (#177)
+
+    /// What "Delete all data" removes: every sighting, window and recording (with its sound file).
+    struct Totals: Equatable {
+        var sightings = 0, windows = 0, recordings = 0
+        var bytes = 0
+    }
+
+    func totals() throws -> Totals {
+        let recordings = try context.fetch(FetchDescriptor<RecordingRecord>())
+        return Totals(sightings: try context.fetchCount(FetchDescriptor<SightingRecord>()),
+                      windows: try context.fetchCount(FetchDescriptor<DetectionRecord>()),
+                      recordings: recordings.count, bytes: recordings.reduce(0) { $0 + $1.bytes })
+    }
+
+    /// Settings › Data › "Delete all recordings and detections" (the web app's `clearAllData`); no undo.
+    func deleteAll() throws {
+        // Each recording's own file, never the whole folder: only what this store lists goes.
+        for rec in try context.fetch(FetchDescriptor<RecordingRecord>()) { try? FileManager.default.removeItem(at: rec.fileURL) }
+        try context.delete(model: DetectionRecord.self)
+        try context.delete(model: SightingRecord.self)
+        try context.delete(model: RecordingRecord.self)
+        try context.save()
+    }
+
     // MARK: A whole day (#168)
 
     /// What a day holds, as the lists show it: sightings by their last time, recordings by when they were made.

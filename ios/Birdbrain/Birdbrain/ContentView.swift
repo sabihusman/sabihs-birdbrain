@@ -23,7 +23,7 @@ struct ContentView: View {
                     Tab("Recordings", systemImage: "record.circle") { RecordingsView(listen: listen) }
                     Tab("Sightings", systemImage: "binoculars") { SightingsView() }
                     Tab("Map", systemImage: "map") { MapTabView() }
-                    Tab("Settings", systemImage: "gearshape") { SettingsView() }
+                    Tab("Settings", systemImage: "gearshape") { SettingsView(listen: listen) }
                 }
                 .overlay(EclipseVeil(eclipse: eclipse).ignoresSafeArea())
             }

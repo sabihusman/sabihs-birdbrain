@@ -91,6 +91,20 @@ struct SightingStoreTests {
 
     /// Deleting a day (#168): that day's sightings, recordings and windows go; other days stay, and a sighting that ran
     /// past midnight keeps its later windows.
+    /// Settings › "Delete all recordings and detections" (#177): everything goes, sound files too.
+    @Test func deletingEverything() throws {
+        let store = try SightingStore.inMemory()
+        let clip = ([Float](repeating: 0, count: 4_800), "Detection window: European Robin")
+        try store.saveLive([.init(species: robin, confidence: 0.9)], time: t0, position: here, sessionId: "a", model: "v3.0", clip: clip)
+        try store.saveLive([.init(species: wren, confidence: 0.7)], time: t0 + 100, position: nil, sessionId: "a", model: "v3.0")
+        let file = try #require(try store.context.fetch(FetchDescriptor<RecordingRecord>()).first).fileURL
+        let before = try store.totals()
+        #expect(before.sightings == 2 && before.windows == 2 && before.recordings == 1 && before.bytes > 0)
+        try store.deleteAll()
+        #expect(try store.totals() == .init())
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
     @Test func deletingADayLeavesOtherDays() throws {
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = TimeZone(identifier: "UTC")!
