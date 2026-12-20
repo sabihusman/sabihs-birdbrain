@@ -279,16 +279,43 @@ struct ListenView: View {
             Text(model.state == .interrupted ? "Another app has the microphone; listening carries on when it lets go."
                                              : "Keeps listening with the screen off.")
                 .font(.subheadline).foregroundStyle(palette.onPanel.opacity(0.8))
-            Button { model.stop() } label: {
-                Text("Stop listening").font(.title3.weight(.semibold))
-                    .frame(maxWidth: .infinity, minHeight: 56)
-                    .overlay(RoundedRectangle(cornerRadius: Metrics.controlRadius).stroke(palette.onPanel.opacity(0.35), lineWidth: 1))
+            HStack(spacing: Metrics.s2) {
+                Button { model.stop() } label: {
+                    Text("Stop listening").font(.title3.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: 56)
+                        .overlay(RoundedRectangle(cornerRadius: Metrics.controlRadius).stroke(palette.onPanel.opacity(0.35), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                recordButton
             }
-            .buttonStyle(.plain)
         }
         .foregroundStyle(palette.onPanel)
         .padding(Metrics.s4)
         .background(RoundedRectangle(cornerRadius: Metrics.cardRadius).fill(palette.panel))
+    }
+
+    /// "● Record" saves what the microphone hears to Recordings; while recording it reads "■ Stop (0:12)" (#173).
+    private var recordButton: some View {
+        Button { model.toggleRecording() } label: {
+            HStack(spacing: 6) {
+                if model.isRecording {
+                    Image(systemName: "stop.fill")
+                    Text(ListenModel.duration(model.recordingSeconds)).monospacedDigit()
+                } else {
+                    Circle().fill(palette.error).frame(width: 12, height: 12)
+                    Text("Record")
+                }
+            }
+            .font(.title3.weight(.semibold))
+            .padding(.horizontal, 16)
+            .frame(minHeight: 56)
+            .background(RoundedRectangle(cornerRadius: Metrics.controlRadius).fill(model.isRecording ? palette.error.opacity(0.85) : .clear))
+            .overlay(RoundedRectangle(cornerRadius: Metrics.controlRadius).stroke(palette.onPanel.opacity(0.35), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .disabled(model.state == .starting)
+        .accessibilityLabel(model.isRecording ? "Stop recording and save it" : "Record")
+        .accessibilityValue(model.isRecording ? "Recording, \(ListenModel.duration(model.recordingSeconds))" : "")
     }
 
     // MARK: Results
@@ -311,6 +338,9 @@ struct ListenView: View {
             }
             if let error = model.saveError ?? model.modelError {
                 Text(error).font(.footnote).foregroundStyle(palette.error)
+            }
+            if let note = model.recordingNote {
+                Text(note).font(.footnote).foregroundStyle(palette.text)
             }
             if model.savedCount > 0 {
                 Text("Saved to Sightings: \(model.savedCount) window\(model.savedCount == 1 ? "" : "s") · kept on this phone only")

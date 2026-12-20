@@ -42,7 +42,7 @@ struct RecordingsView: View {
             .toolbar(.hidden, for: .navigationBar)
             .deleteDayConfirmation(day: $dayToDelete, context: context)
             .navigationDestination(for: String.self) { id in
-                if let r = recordings.first(where: { $0.id == id }) { RecordingDetailView(recording: r, birds: birds(in: r)) }
+                if let r = recordings.first(where: { $0.id == id }) { RecordingDetailView(recording: r, birds: birds(in: r), location: listen.locationConfidences) }
             }
             .navigationDestination(for: Species.self) { SpeciesPage(species: $0) }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.audio]) { result in
@@ -121,7 +121,8 @@ private struct RecordingCard: View {
             Text(birds.first?.species.common ?? recording.name).font(.title3.weight(.semibold)).foregroundStyle(palette.text)
             Text(RecordingDetailView.subtitle(recording, top: birds.first)).font(.subheadline).foregroundStyle(palette.muted)
             if birds.isEmpty {
-                Text("No bird found").font(.subheadline).foregroundStyle(palette.muted)
+                Text(recording.notAnalysed ? "Not analysed yet · open it to find the birds" : "No bird found")
+                    .font(.subheadline).foregroundStyle(palette.muted)
             }
             ForEach(birds.prefix(3)) { b in BirdBar(bird: b) }
             if birds.count > 3 {
@@ -167,6 +168,9 @@ private struct BirdBar: View {
 struct RecordingDetailView: View {
     let recording: RecordingRecord
     let birds: [RecordingBird]
+    /// The location filter Listen worked out, for analysing a "● Record" recording (#173).
+    var location: [Float]?
+    @State private var analyser = Importer()
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
@@ -186,7 +190,23 @@ struct RecordingDetailView: View {
                     }
                     if let m = player.message { Text(m).font(.footnote).foregroundStyle(palette.muted) }
                 }
-                Section(birds.isEmpty ? "No bird found" : "Birds found") {
+                if recording.notAnalysed || analyser.busy {
+                    Section("Not analysed yet") {
+                        if case .analysing(_, let done, let total) = analyser.state {
+                            ProgressView(value: Double(done), total: Double(max(1, total))) {
+                                Text("Analysing window \(done + 1) of \(total)…")
+                            }
+                        } else if analyser.busy {
+                            ProgressView("Reading the recording…")
+                        } else {
+                            Text("Find the birds in this recording with \(BirdModelHost.shared.name ?? "BirdNET"), on this phone.")
+                                .font(.subheadline).foregroundStyle(palette.muted)
+                            Button("Analyse") { analyse() }
+                        }
+                        if case .failed(let message) = analyser.state { Text(message).font(.footnote).foregroundStyle(palette.error) }
+                    }
+                }
+                Section(birds.isEmpty ? (recording.notAnalysed ? "Birds" : "No bird found") : "Birds found") {
                     ForEach(birds) { b in
                         NavigationLink(value: b.species) {
                             VStack(alignment: .leading, spacing: 2) {
@@ -224,6 +244,12 @@ struct RecordingDetailView: View {
                                : "Keep the birds: they stay in Sightings without this sound. Or remove them with it.")
         }
         .onDisappear { player.stop() }
+        // As the web app: opened, a recording that was never analysed is analysed when the model is already loaded.
+        .task { if recording.notAnalysed && BirdModelHost.shared.classifier != nil { analyse() } }
+    }
+
+    private func analyse() {
+        Task { await analyser.analyseRecording(recording, store: SightingStore(context: context), location: location) }
     }
 
     private func delete(keepBirds: Bool) {

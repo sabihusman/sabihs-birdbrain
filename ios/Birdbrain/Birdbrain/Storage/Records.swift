@@ -151,6 +151,9 @@ final class RecordingRecord {
     var longitude: Double?
     var accuracy: Double?
     var fixTime: Date?
+    /// When its windows went through BirdNET (imports at once; a "● Record" recording when first opened, as the web
+    /// app's `analyzedAt`). Nil: not analysed yet, so "no bird" is not a result.
+    var analyzedAt: Date?
 
     init(id: String = UUID().uuidString, createdAt: Date, name: String, durationSec: Double, sampleRate: Int, bytes: Int,
          source: String, position: Position?) {
@@ -166,6 +169,9 @@ final class RecordingRecord {
         accuracy = position?.accuracy
         fixTime = position?.fixTime
     }
+
+    /// A "● Record" recording nobody has analysed yet: its empty bird list is not a result.
+    var notAnalysed: Bool { source == "mic" && analyzedAt == nil }
 
     var fileURL: URL { Self.folder.appendingPathComponent("\(id).wav") }
 

@@ -66,6 +66,42 @@ struct RecordingsTests {
         try? FileManager.default.removeItem(at: rec.fileURL)
     }
 
+    /// "● Record" (#173): saved unanalysed, then analysed when opened, with its own time and source.
+    @Test func aRecordedSoundIsAnalysedWhenOpened() async throws {
+        let store = try SightingStore.inMemory()
+        let sample = try #require(Bundle(for: Fixture.Token.self).url(forResource: "birdnet-sample", withExtension: "wav"))
+        let samples = try FileImport.decode(sample).samples
+        let when = Date(timeIntervalSince1970: 1_766_000_000)
+        let rec = try store.saveRecording(samples, name: ListenModel.recordingName(when), time: when, position: nil, source: "mic")
+        #expect(rec.notAnalysed)
+        #expect(try store.detections(of: rec).isEmpty)
+
+        let importer = Importer()
+        await importer.analyseRecording(rec, store: store, location: nil)
+        guard case .finished(_, let birds, _) = importer.state else {
+            Issue.record("analysis ended in \(importer.state)")
+            return
+        }
+        #expect(birds >= 1 && !rec.notAnalysed)
+        let found = try store.detections(of: rec)
+        #expect(found.first?.common == "Redpoll")
+        #expect(found.allSatisfy { $0.source == "mic" && $0.time == when && $0.recordingId == rec.id })
+        try? FileManager.default.removeItem(at: rec.fileURL)
+    }
+
+    @Test func recordingNamesAndTimesReadAsTheWebApps() {
+        #expect(ListenModel.recordingName(.now).hasPrefix("Recording "))
+        #expect(ListenModel.duration(12.9) == "0:12")
+        #expect(ListenModel.duration(3605) == "1:00:05")
+        #expect(ListenModel.maxRecordingSeconds == 600)
+    }
+
+    @Test func recordingNeedsListening() throws {
+        let model = ListenModel(store: try SightingStore.inMemory())
+        model.toggleRecording() // not listening: nothing starts
+        #expect(!model.isRecording && model.recordingNote == nil)
+    }
+
     @Test func deletingTheSoundKeepsOrRemovesTheBirds() throws {
         let robin = Species(index: 1, scientific: "Erithacus rubecula", common: "European Robin")
         let t0 = Date(timeIntervalSince1970: 1_800_000_000)

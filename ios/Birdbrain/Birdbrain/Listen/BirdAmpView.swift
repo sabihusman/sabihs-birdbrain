@@ -24,6 +24,7 @@ struct BirdAmpView<Trailing: View>: View {
         ScrollView {
             VStack(spacing: 6) {
                 if needsWords { wordsBlock }
+                if let note = model.recordingNote { lcdNote(note) }
                 if !windows.hidden.isEmpty { hiddenBar }
                 VStack(spacing: 0) {
                     ForEach(windows.order.filter { windows[$0] != .closed }) { id in window(id) }
@@ -294,12 +295,36 @@ struct BirdAmpView<Trailing: View>: View {
                 let n = max(1, model.heard.count)
                 selected = (selected - 1 + n) % n
             }
+            recKey
             HStack(spacing: 3) {
                 toggle("EQ", "Show or hide the Confidence window", on: windows[.confidence] == .open) { save(windows.toggled(.confidence)) }
                 toggle("PL", "Show or hide the Playlist window", on: windows[.library] == .open) { save(windows.toggled(.library)) }
             }
             .padding(.leading, 3)
         }
+    }
+
+    /// ● REC (the web app's #119): only while listening; a tap starts the recording (dark red, pulsing dot, the time in
+    /// place of "Rec"), a second tap saves it to Recordings. Pause and Stop save one in progress.
+    private var recKey: some View {
+        Button { model.toggleRecording() } label: {
+            VStack(spacing: 1) {
+                PulsingDot(on: model.isRecording)
+                Text(model.isRecording ? ListenModel.duration(model.recordingSeconds) : "REC")
+                    .font(.system(size: 8, design: .monospaced)).monospacedDigit()
+                    .foregroundStyle(model.isRecording ? Color(hex: 0xFFD2CC) : Color(hex: 0xAAB1BE))
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(model.isRecording
+                        ? LinearGradient(colors: [Color(hex: 0x5A2320), Color(hex: 0x3A1614)], startPoint: .top, endPoint: .bottom)
+                        : Amp.keyFill)
+            .overlay(Rectangle().stroke(Color(hex: 0x0C0D11)))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(AmpKeyStyle())
+        .disabled(!canPause)
+        .opacity(canPause ? 1 : 0.45)
+        .accessibilityLabel(model.isRecording ? "Stop recording and save it" : "Record")
     }
 
     /// `icon`: an SF Symbol (the Unicode ⏮ ⏭ draw as coloured emoji on iOS).
@@ -448,6 +473,14 @@ struct BirdAmpView<Trailing: View>: View {
 
     private var nearMissing: String? {
         model.locationConfidences == nil ? "Start listening with location on to list the birds near you." : nil
+    }
+
+    private func lcdNote(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 12, design: .monospaced)).foregroundStyle(Amp.green)
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Amp.lcd).overlay(Rectangle().stroke(Amp.edge))
     }
 
     private func note(_ text: String) -> some View {
@@ -653,5 +686,22 @@ private struct Marquee: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(text)
         .accessibilityAddTraits(.updatesFrequently)
+    }
+}
+
+/// ● REC's dot: dim red, bright and pulsing while recording (still with reduced motion).
+private struct PulsingDot: View {
+    let on: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !on || reduceMotion)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.2) / 1.2
+            Circle()
+                .fill(on ? Color(hex: 0xFF4A3A) : Color(hex: 0xB8473A))
+                .frame(width: 13, height: 13)
+                .opacity(on && !reduceMotion ? 0.35 + 0.65 * abs(cos(.pi * t)) : 1)
+        }
+        .frame(height: 15)
     }
 }

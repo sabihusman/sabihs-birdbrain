@@ -42,24 +42,56 @@ final class Importer {
             let recording = try store.saveRecording(decoded.samples, name: name, time: now, position: nil, source: "import")
             try store.context.save()
 
-            var lowCut = LowCutFilter()
-            let analysis = lowCut.process(decoded.samples)
-            let plan = FileImport.planWindows(total: analysis.count)
-            var birds = 0
-            for (i, w) in plan.enumerated() {
-                state = .analysing(name: name, done: i, total: plan.count)
-                let window = FileImport.extractWindow(analysis, offset: w.offsetSamples)
-                let (confidences, species) = try await host.run { c in (try c.confidences(for: window), c.species) }
-                let ranked = Detections.ranked(confidences, species: species, location: location)
-                let found = Detections.selected(ranked, threshold: threshold)
-                let offset = Double(w.offsetSamples) / Double(BirdNETAudio.sampleRate)
-                birds += try store.saveDetections(found.map { SightingStore.Heard(species: $0.species, confidence: Double($0.confidence)) },
-                                                  time: now.addingTimeInterval(offset), position: nil, sessionId: recording.id,
-                                                  model: host.tag, source: "import", recordingId: recording.id, offsetSec: offset).count
-            }
+            let birds = try await analyse(recording, samples: decoded.samples, store: store, location: location,
+                                          threshold: threshold, source: "import")
             state = .finished(name: name, birds: birds, capped: decoded.capped)
         } catch {
             state = .failed(error.localizedDescription)
         }
+    }
+
+    /// A recording saved with "● Record" (#173), analysed when it is opened, as the web app does: its whole length
+    /// (up to the 10 minute limit), the detections stamped with when and where it was recorded.
+    func analyseRecording(_ recording: RecordingRecord, store: SightingStore, location: [Float]?,
+                          threshold: Float = Detections.defaultThreshold) async {
+        guard !busy else { return }
+        state = .reading(recording.name)
+        do {
+            let url = recording.fileURL
+            let decoded = try await Task.detached { try FileImport.decode(url, maxSeconds: ListenModel.maxRecordingSeconds) }.value
+            let birds = try await analyse(recording, samples: decoded.samples, store: store, location: location,
+                                          threshold: threshold, source: recording.source)
+            state = .finished(name: recording.name, birds: birds, capped: false)
+        } catch {
+            state = .failed(error.localizedDescription)
+        }
+    }
+
+    /// Every 3 s window, a new one every 1.5 s, through the low-cut and BirdNET; the birds saved as the recording's.
+    private func analyse(_ recording: RecordingRecord, samples: [Float], store: SightingStore, location: [Float]?,
+                         threshold: Float, source: String) async throws -> Int {
+        var lowCut = LowCutFilter()
+        let analysis = lowCut.process(samples)
+        let plan = FileImport.planWindows(total: analysis.count)
+        let position = recording.latitude.flatMap { lat in
+            recording.longitude.map { Position(latitude: lat, longitude: $0, accuracy: recording.accuracy,
+                                               fixTime: recording.fixTime ?? recording.createdAt) }
+        }
+        var birds = 0
+        for (i, w) in plan.enumerated() {
+            state = .analysing(name: recording.name, done: i, total: plan.count)
+            let window = FileImport.extractWindow(analysis, offset: w.offsetSamples)
+            let (confidences, species) = try await host.run { c in (try c.confidences(for: window), c.species) }
+            let ranked = Detections.ranked(confidences, species: species, location: location)
+            let found = Detections.selected(ranked, threshold: threshold)
+            let offset = Double(w.offsetSamples) / Double(BirdNETAudio.sampleRate)
+            birds += try store.saveDetections(found.map { SightingStore.Heard(species: $0.species, confidence: Double($0.confidence)) },
+                                              time: recording.createdAt.addingTimeInterval(offset), position: position,
+                                              sessionId: recording.id, model: host.tag, source: source,
+                                              recordingId: recording.id, offsetSec: offset).count
+        }
+        recording.analyzedAt = .now
+        try store.context.save()
+        return birds
     }
 }

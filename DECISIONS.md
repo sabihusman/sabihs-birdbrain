@@ -4471,7 +4471,7 @@ Dec 20, 2026. Sabih, comparing the iPhone app with the web app: "Layouts seem to
   clock are kept (`elapsed(at:)` adds the stretches); Start carries on in the same session, the visuals' marks carry on
   from where they were (`segmentBase`); Stop ends it. The header says "Paused"; the other layouts' Ready card says so
   with "Carry on" and "Stop listening".
-- **Left out on the iPhone:** the ● REC key (the iPhone app has no "● Record" yet), ⇅ Flip, dragging windows by ⠿
+- **Left out on the iPhone:** ⇅ Flip (● REC came next, #173), dragging windows by ⠿
   (a menu moves them up or down: a drag fights the page's scrolling), the skinned header and tab bar, the town name in
   NEAR YOU's total and the marquee's place line.
 - **Debug only:** `-birdbrain.debugBirdAmp YES` offers BirdAmp without an account, for the simulator.
@@ -4480,3 +4480,25 @@ Dec 20, 2026. Sabih, comparing the iPhone app with the web app: "Layouts seem to
   with the fake microphone: each layout ready and listening, the sheet, Focus's large card and Start bar, BirdAmp
   listening, pause (clock held at 00:18), carry on (same session, 8 → 15 detections), windowshade and TODAY. Not yet
   seen on the phone.
+
+## 173. "● Record" on the iPhone, and BirdAmp's ● REC
+
+Dec 20, 2026. Sabih: "Start the record button".
+
+- **As the web app** (`startRecording` / `stopRecording`, #40, #119): while listening, "● Record" sits beside "Stop
+  listening" in the listening panel (Consolidated, and Focus's panel above the tab bar); BirdAmp has ● REC after Next.
+  A tap starts saving what the microphone hears, raw (before the low-cut), mono 48 kHz; the button turns red and shows
+  the time ("■ 0:12"; ● REC: a dark red key, the dot pulsing, the time for "REC"). A second tap, Stop, Pause, a
+  microphone failure or the 10 minute limit saves it to Recordings as "Recording <date> at <time>" (source "mic", the
+  session's position), with the web app's notes: "Saved “…” (0:12). Find it under Recordings.", "Recording was too
+  short to save." (under 0.5 s), "Recording reached the 10 minute limit and was saved."
+- **Analysed when opened**, as the web app: a recording saved this way is not analysed while listening (its birds were
+  already saved window by window). `RecordingRecord.analyzedAt` (new, optional) tells "not analysed yet" from "no bird
+  found": the card says "Not analysed yet · open it to find the birds"; its page analyses it at once when the model is
+  already loaded, or shows "Analyse", with progress (`Importer.analyseRecording`: the whole recording, up to 10 min,
+  windows stamped from when it was recorded, the location filter Listen has). As on the web app, those detections are
+  the recording's own sightings, beside the ones listening saved.
+- **Checked:** `RecordingsTests` (a recorded sample saved unanalysed, then analysed to the Redpoll with source "mic"
+  and the recording's time; names and times; no recording unless listening); 102 unit tests pass. In the simulator:
+  Focus's "● Record" to "■ 0:06", saved with its note, "Not analysed yet" in Recordings, analysed on opening (Redpoll
+  92%); BirdAmp's ● REC to 0:05, saved by ❚❚ Pause. Not yet on the phone.

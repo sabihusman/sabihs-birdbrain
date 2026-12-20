@@ -73,6 +73,18 @@ final class ListenModel {
     /// Sightings saved since Start.
     private(set) var savedCount = 0
 
+    /// "● Record" (the web app's `startRecording`, #173): what the microphone hears, raw, until "■ Stop", Stop or Pause.
+    @ObservationIgnored private var recordingSamples: [Float] = []
+    /// When the recording began; nil when not recording.
+    private(set) var recordingStartedAt: Date?
+    /// Seconds recorded so far (from the samples, so a pause in the sound never counts).
+    private(set) var recordingSeconds: Double = 0
+    /// What happened to the last recording: "Saved …", "too short", "reached the limit".
+    private(set) var recordingNote: String?
+    /// The web app's `Recorder` limit: 10 minutes.
+    nonisolated static let maxRecordingSeconds = 600
+    var isRecording: Bool { recordingStartedAt != nil }
+
     @ObservationIgnored let store: SightingStore
     /// One id per Start, as the web app's `sessionId`.
     private var sessionId = UUID().uuidString
@@ -164,6 +176,7 @@ final class ListenModel {
     }
 
     func stop() {
+        finishRecording()
         capture.stop()
         state = .idle
         meter = 0
@@ -174,6 +187,7 @@ final class ListenModel {
     /// BirdAmp's ❚❚: the microphone is released and nothing is analysed, but the birds, the session and its clock stay.
     func pause() {
         guard state == .listening || state == .interrupted else { return }
+        finishRecording()
         capture.stop()
         elapsedBefore = elapsed(at: .now)
         startedAt = nil
@@ -298,6 +312,55 @@ final class ListenModel {
 
     private var modelTag: String { host.tag }
 
+    /// "● Record" / "■ Stop": starts saving what the microphone hears, or saves it to Recordings.
+    func toggleRecording() {
+        if isRecording { finishRecording() } else { startRecording() }
+    }
+
+    func startRecording() {
+        guard state == .listening || state == .interrupted, !isRecording else { return }
+        recordingSamples = []
+        recordingSamples.reserveCapacity(BirdNETAudio.sampleRate * 60)
+        recordingSeconds = 0
+        recordingNote = nil
+        recordingStartedAt = .now
+    }
+
+    /// Saves the recording as "Recording <date and time>" (source "mic", not analysed yet), as the web app's
+    /// `stopRecording`; under half a second is not kept.
+    func finishRecording(limitReached: Bool = false) {
+        guard let started = recordingStartedAt else { return }
+        let samples = recordingSamples
+        recordingSamples = []
+        recordingStartedAt = nil
+        recordingSeconds = 0
+        let seconds = Double(samples.count) / Double(BirdNETAudio.sampleRate)
+        guard seconds >= 0.5 else {
+            recordingNote = "Recording was too short to save."
+            return
+        }
+        let name = Self.recordingName(started)
+        do {
+            _ = try store.saveRecording(samples, name: name, time: started, position: position, source: "mic")
+            try store.context.save()
+            recordingNote = (limitReached ? "Recording reached the 10 minute limit and was saved. " : "")
+                + "Saved “\(name)” (\(Self.duration(seconds))). Find it under Recordings."
+        } catch {
+            recordingNote = "Couldn’t save the recording (\(error.localizedDescription))."
+        }
+    }
+
+    /// "Recording Dec 20, 2026 at 2:25 PM", as the web app names it.
+    nonisolated static func recordingName(_ date: Date) -> String {
+        "Recording \(date.formatted(date: .abbreviated, time: .shortened))"
+    }
+
+    /// "0:12", "1:05:00".
+    nonisolated static func duration(_ seconds: Double) -> String {
+        let s = max(0, Int(seconds.rounded(.down)))
+        return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
+    }
+
     /// "Keep this sighting": saves a held-back bird's best window as a sighting verified by sound only (#93).
     func keep(_ bird: HeardBird) {
         guard let i = notUsual.firstIndex(where: { $0.species == bird.species }), !notUsual[i].kept else { return }
@@ -337,6 +400,11 @@ final class ListenModel {
             meter = target > meter ? target : meter * 0.85 + target * 0.15
         case .samples(let samples):
             visuals.push(samples)
+            if isRecording {
+                recordingSamples += samples
+                recordingSeconds = Double(recordingSamples.count) / Double(BirdNETAudio.sampleRate)
+                if recordingSamples.count >= Self.maxRecordingSeconds * BirdNETAudio.sampleRate { finishRecording(limitReached: true) }
+            }
         case .window(let window, let raw):
             windowCount += 1
             analyse(window, raw: raw)
@@ -348,6 +416,7 @@ final class ListenModel {
         case .resumed:
             if state == .interrupted { state = .listening }
         case .failed(let message):
+            finishRecording()
             state = .failed(message)
             meter = 0
             startedAt = nil
