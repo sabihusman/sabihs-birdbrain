@@ -17,8 +17,7 @@
       "version": {
         "up-to-next-major-version": "2.5.0",
       },
-    },
-    {
+    }, {
       "kind": "local",
       "path": "../Packages/OnnxRuntime",
     },
@@ -53,8 +52,7 @@
           "package": "LiteRT-Swift",
           "product-name": "LiteRT",
           "build-phase": { "build-phase": "frameworks" },
-        },
-        {
+        }, {
           "package": "OnnxRuntime",
           "product-name": "ONNXSession",
           "build-phase": { "build-phase": "frameworks" },

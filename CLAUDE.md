@@ -235,6 +235,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               Listen runs BirdNET+ V3.0 (Model/BirdNETV3Classifier.swift: the web app's ONNX files
                               through ONNX Runtime 1.31.1 from Microsoft's NuGet package, ios/Packages/OnnxRuntime,
                               `bash ios/scripts/fetch-onnxruntime.sh` before building; DECISIONS.md #151).
+                              Saving: Storage/ (SwiftData detections, sightings, auto-saved raw WAV windows; the web
+                              app's sighting and clip rules), Sightings tab (DECISIONS.md #152).
 ```
 
 ## Run, test, deploy

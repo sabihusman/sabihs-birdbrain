@@ -1,5 +1,6 @@
 import AVFoundation
 import Observation
+import SwiftData
 import UIKit
 
 /// The Listen screen's state: microphone permission, start/stop, the live level, and BirdNET+ V3.0's verdict on each
@@ -23,6 +24,11 @@ final class ListenModel {
         var best: Float
         var windows: Int
         var lastHeard: Date
+        /// Not usual here only: the best window's start and raw sound, for "Keep this sighting".
+        var bestTime: Date?
+        var bestAudio: [Float]?
+        /// Not usual here only: saved with "Keep this sighting".
+        var kept = false
         var id: Int { species.index }
     }
 
@@ -51,6 +57,18 @@ final class ListenModel {
     /// Seconds the model took for the newest window.
     private(set) var lastInferenceSeconds: Double?
     private(set) var modelError: String?
+    /// Shown once if the phone refuses to save (the web app's `warnSaveFailed`).
+    private(set) var saveError: String?
+    /// Sightings saved since Start.
+    private(set) var savedCount = 0
+
+    @ObservationIgnored let store: SightingStore
+    /// One id per Start, as the web app's `sessionId`.
+    private var sessionId = UUID().uuidString
+    /// The phone's fix used for this session's detections (the web app stamps each window with the newest fix).
+    private var position: Position?
+    /// Each bird's last auto-saved clip this session (`lastAutoClip`).
+    private var lastAutoClip: [String: (time: Date, confidence: Double)] = [:]
 
     let threshold = Detections.defaultThreshold
 
@@ -61,7 +79,8 @@ final class ListenModel {
     private(set) var modelName: String?
     private var busy = false
 
-    init() {
+    init(store: SightingStore? = nil) {
+        self.store = store ?? SightingStore(context: SightingStore.container.mainContext)
         capture.onEvent = { [weak self] event in
             Task { @MainActor [weak self] in self?.handle(event) }
         }
@@ -87,6 +106,11 @@ final class ListenModel {
             bestGuess = nil
             heard = []
             notUsual = []
+            sessionId = UUID().uuidString
+            position = nil
+            lastAutoClip = [:]
+            savedCount = 0
+            saveError = nil
             try capture.start()
             startedAt = .now
             state = .listening
@@ -122,6 +146,8 @@ final class ListenModel {
     func updateLocationFilter() async {
         guard let classifier, let here = await location.currentLocation() else { return }
         let lat = here.coordinate.latitude, lon = here.coordinate.longitude
+        position = Position(latitude: lat, longitude: lon,
+                            accuracy: here.horizontalAccuracy >= 0 ? here.horizontalAccuracy : nil, fixTime: here.timestamp)
         let week = BirdNETWeek.of(.now)
         let result: Result<[Float], Error> = await withCheckedContinuation { done in
             modelQueue.async { done.resume(returning: Result { try classifier.locationConfidences(latitude: lat, longitude: lon, week: week) }) }
@@ -137,7 +163,7 @@ final class ListenModel {
                        heldBack: notUsual.count, open: open)
     }
 
-    private func analyse(_ window: Windower.Window) {
+    private func analyse(_ window: Windower.Window, raw: [Float]) {
         guard let classifier else { return }
         if busy {
             skipped += 1
@@ -148,11 +174,14 @@ final class ListenModel {
             let start = Date()
             let result = Result { try classifier.confidences(for: window.samples) }
             let seconds = Date().timeIntervalSince(start)
-            Task { @MainActor [weak self] in self?.finish(result, seconds: seconds, species: classifier.species) }
+            Task { @MainActor [weak self] in
+                self?.finish(result, seconds: seconds, species: classifier.species, window: window, raw: raw)
+            }
         }
     }
 
-    private func finish(_ result: Result<[Float], Error>, seconds: Double, species: [Species]) {
+    private func finish(_ result: Result<[Float], Error>, seconds: Double, species: [Species],
+                        window: Windower.Window, raw: [Float]) {
         busy = false
         lastInferenceSeconds = seconds
         guard isActive else { return }
@@ -164,10 +193,61 @@ final class ListenModel {
             bestGuess = ranked.first { $0.species.isBird && $0.inRange }
             let held = Detections.selected(ranked, threshold: threshold, applyLocation: false).filter { !$0.inRange }
             let now = Date.now
+            // When the window started: Start plus its place in the stream.
+            let time = (startedAt ?? now).addingTimeInterval(Double(window.offsetSamples) / Double(BirdNETAudio.sampleRate))
             for d in current { Self.add(d, at: now, to: &heard) }
-            for d in held { Self.add(d, at: now, to: &notUsual) }
+            for d in held {
+                Self.add(d, at: now, to: &notUsual)
+                if let i = notUsual.firstIndex(where: { $0.species == d.species }),
+                   notUsual[i].bestAudio == nil || d.confidence >= notUsual[i].best {
+                    notUsual[i].bestTime = time
+                    notUsual[i].bestAudio = raw
+                }
+            }
+            let kept = Set(notUsual.filter(\.kept).map(\.species))
+            save(current, keptAgain: held.filter { kept.contains($0.species) }, time: time, raw: raw)
         case .failure(let error):
             modelError = error.localizedDescription
+        }
+    }
+
+    /// Saves a window's birds as detections and sightings, with its raw sound when the web app's clip rule says so
+    /// (DECISIONS.md #152). Birds kept with "Keep this sighting" count as sightings for the rest of the session.
+    private func save(_ shown: [Detection], keptAgain: [Detection], time: Date, raw: [Float]) {
+        var birds = shown.map { SightingStore.Heard(species: $0.species, confidence: Double($0.confidence)) }
+        birds += keptAgain.map { SightingStore.Heard(species: $0.species, confidence: Double($0.confidence), soundOnly: true) }
+        guard let best = birds.max(by: { $0.confidence < $1.confidence }) else { return }
+        let key = best.species.scientific
+        var clip: (samples: [Float], name: String)?
+        if SightingRules.shouldAutoSaveClip(last: lastAutoClip[key], confidence: best.confidence,
+                                            minConfidence: Double(threshold), now: time) {
+            lastAutoClip[key] = (time, best.confidence)
+            clip = (raw, SightingRules.autoClipName(best.species.common))
+        }
+        do {
+            let saved = try store.saveLive(birds, time: time, position: position, sessionId: sessionId,
+                                           model: modelTag, clip: clip)
+            savedCount += saved.count
+        } catch {
+            if saveError == nil { saveError = "Couldn’t save sightings (\(error.localizedDescription)). Identifying still works." }
+        }
+    }
+
+    private var modelTag: String { modelName == "BirdNET V2.4" ? "v2.4" : "v3.0" }
+
+    /// "Keep this sighting": saves a held-back bird's best window as a sighting verified by sound only (#93).
+    func keep(_ bird: HeardBird) {
+        guard let i = notUsual.firstIndex(where: { $0.species == bird.species }), !notUsual[i].kept else { return }
+        let time = notUsual[i].bestTime ?? .now
+        let clip = notUsual[i].bestAudio.map { ($0, SightingRules.autoClipName(bird.species.common)) }
+        do {
+            try store.saveLive([SightingStore.Heard(species: bird.species, confidence: Double(bird.best), soundOnly: true)],
+                               time: time, position: position, sessionId: sessionId, model: modelTag, clip: clip)
+            notUsual[i].kept = true
+            notUsual[i].bestAudio = nil
+            savedCount += 1
+        } catch {
+            saveError = "Couldn’t save that sighting (\(error.localizedDescription))."
         }
     }
 
@@ -192,9 +272,9 @@ final class ListenModel {
             let target = min(1, max(0, (db + 60) / 60))
             // Rise fast, fall slowly, like a level meter.
             meter = target > meter ? target : meter * 0.85 + target * 0.15
-        case .window(let window):
+        case .window(let window, let raw):
             windowCount += 1
-            analyse(window)
+            analyse(window, raw: raw)
         case .inputRate(let rate):
             inputRate = rate
         case .interrupted:

@@ -14,7 +14,8 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
     enum Event: Sendable {
         /// RMS level of the latest buffer, 0–1.
         case level(Float)
-        case window(Windower.Window)
+        /// A window for the model (low-cut) and the same 3 s of raw sound, for saving (the web app saves raw audio).
+        case window(Windower.Window, raw: [Float])
         /// The hardware's own rate (before conversion to 48 kHz), each time capture (re)starts.
         case inputRate(Double)
         /// A call, Siri or an alarm took the microphone.
@@ -41,6 +42,8 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
     /// Everything below is touched only on this queue.
     private let queue = DispatchQueue(label: "Birdbrain.MicrophoneCapture")
     private var windower: Windower
+    /// The same windows of the raw sound.
+    private var rawWindower: Windower
     /// The web app's 150 Hz low-cut, on the windows only (the level reads the raw sound).
     private var lowCut = LowCutFilter()
     private var resampler: MonoResampler?
@@ -50,6 +53,7 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
     init(overlapSeconds: Double = BirdNETAudio.defaultOverlapSeconds) {
         windower = Windower(windowSamples: BirdNETAudio.windowSamples,
                             hopSamples: BirdNETAudio.hopSamples(overlapSeconds: overlapSeconds))!
+        rawWindower = windower
     }
 
     /// Starts capture. Ask for microphone permission first (`ListenModel` does).
@@ -61,6 +65,7 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
             try? session.setPreferredSampleRate(Double(BirdNETAudio.sampleRate))
             try session.setActive(true)
             windower.reset()
+            rawWindower.reset()
             lowCut.reset()
             try startEngine()
             running = true
@@ -107,8 +112,9 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
         var sum: Float = 0
         for s in samples { sum += s * s }
         onEvent?(.level((sum / Float(samples.count)).squareRoot()))
-        for window in windower.push(lowCut.process(samples)) {
-            onEvent?(.window(window))
+        let raw = rawWindower.push(samples)
+        for (i, window) in windower.push(lowCut.process(samples)).enumerated() {
+            onEvent?(.window(window, raw: raw[i].samples))
         }
     }
 

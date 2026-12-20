@@ -1,0 +1,128 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import Birdbrain
+
+/// Saving as the web app does (src/species/sightings.ts, src/app/autoclip.ts, src/audio/wav.ts; DECISIONS.md #152).
+@MainActor
+struct SightingStoreTests {
+    private let robin = Species(index: 1, scientific: "Erithacus rubecula", common: "European Robin")
+    private let wren = Species(index: 2, scientific: "Troglodytes troglodytes", common: "Eurasian Wren")
+    private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+    private let here = Position(latitude: 52.5, longitude: 13.4, accuracy: 900, fixTime: Date(timeIntervalSince1970: 1_799_999_990))
+
+    private func allSightings(_ store: SightingStore) throws -> [SightingRecord] {
+        try store.context.fetch(FetchDescriptor<SightingRecord>(sortBy: [SortDescriptor(\.firstTime)]))
+    }
+
+    @Test func windowsWithin30sMergeIntoOneSighting() throws {
+        let store = try SightingStore.inMemory()
+        for (dt, c) in [(0.0, 0.7), (1.5, 0.9), (20, 0.65)] {
+            try store.saveLive([.init(species: robin, confidence: c)], time: t0 + dt, position: here, sessionId: "a", model: "v3.0")
+        }
+        let s = try allSightings(store)
+        #expect(s.count == 1)
+        #expect(s[0].hits == 3)
+        #expect(s[0].peakConfidence == 0.9)
+        #expect(s[0].firstTime == t0 && s[0].lastTime == t0 + 20)
+        #expect(try store.detections(of: s[0]).count == 3)
+    }
+
+    @Test func aGapOver30sStartsANewSighting() throws {
+        let store = try SightingStore.inMemory()
+        try store.saveLive([.init(species: robin, confidence: 0.7)], time: t0, position: nil, sessionId: "a", model: "v3.0")
+        try store.saveLive([.init(species: robin, confidence: 0.7)], time: t0 + 31, position: nil, sessionId: "a", model: "v3.0")
+        #expect(try allSightings(store).count == 2)
+    }
+
+    @Test func liveListeningIsOneStreamAcrossSessions() throws {
+        let store = try SightingStore.inMemory()
+        try store.saveLive([.init(species: robin, confidence: 0.7)], time: t0, position: nil, sessionId: "a", model: "v3.0")
+        try store.saveLive([.init(species: robin, confidence: 0.8)], time: t0 + 10, position: nil, sessionId: "b", model: "v3.0")
+        #expect(try allSightings(store).count == 1)
+    }
+
+    @Test func eachSpeciesHasItsOwnSighting() throws {
+        let store = try SightingStore.inMemory()
+        try store.saveLive([.init(species: robin, confidence: 0.7), .init(species: wren, confidence: 0.8)],
+                           time: t0, position: here, sessionId: "a", model: "v3.0")
+        #expect(try allSightings(store).map(\.common).sorted() == ["Eurasian Wren", "European Robin"])
+    }
+
+    @Test func thePeakWindowGivesPositionAndRecording() throws {
+        let store = try SightingStore.inMemory()
+        try store.saveLive([.init(species: robin, confidence: 0.7)], time: t0, position: nil, sessionId: "a", model: "v3.0")
+        var s = try allSightings(store)[0]
+        #expect(!s.hasPosition)
+        // A weaker window with a position fills the missing position, not the peak.
+        try store.saveLive([.init(species: robin, confidence: 0.65)], time: t0 + 2, position: here, sessionId: "a", model: "v3.0")
+        s = try allSightings(store)[0]
+        #expect(s.latitude == 52.5 && s.peakConfidence == 0.7 && s.fixTime == here.fixTime)
+        // A stronger window with a clip becomes the peak and brings its recording.
+        try store.saveLive([.init(species: robin, confidence: 0.95)], time: t0 + 4, position: here, sessionId: "a", model: "v3.0",
+                           clip: ([Float](repeating: 0.1, count: 48_000), "Detection window: European Robin"))
+        s = try allSightings(store)[0]
+        #expect(s.peakConfidence == 0.95 && s.recordingId != nil && s.offsetSec == 0)
+        let rec = try #require(store.recording(id: s.recordingId))
+        #expect(rec.name == "Detection window: European Robin" && rec.durationSec == 1 && rec.source == "autoclip")
+        #expect(FileManager.default.fileExists(atPath: rec.fileURL.path))
+        try? FileManager.default.removeItem(at: rec.fileURL)
+    }
+
+    @Test func soundOnlyMarksTheWholeSighting() throws {
+        let store = try SightingStore.inMemory()
+        try store.saveLive([.init(species: robin, confidence: 0.7)], time: t0, position: here, sessionId: "a", model: "v3.0")
+        try store.saveLive([.init(species: robin, confidence: 0.7, soundOnly: true)], time: t0 + 3, position: here, sessionId: "a", model: "v3.0")
+        #expect(try allSightings(store)[0].soundOnly)
+    }
+
+    @Test func deletingASightingRemovesItsWindowsAndSound() throws {
+        let store = try SightingStore.inMemory()
+        try store.saveLive([.init(species: robin, confidence: 0.9)], time: t0, position: here, sessionId: "a", model: "v3.0",
+                           clip: ([Float](repeating: 0, count: 4_800), "Detection window: European Robin"))
+        let s = try allSightings(store)[0]
+        let file = try #require(store.recording(id: s.recordingId)).fileURL
+        try store.delete(s)
+        #expect(try allSightings(store).isEmpty)
+        #expect(try store.context.fetchCount(FetchDescriptor<DetectionRecord>()) == 0)
+        #expect(try store.context.fetchCount(FetchDescriptor<RecordingRecord>()) == 0)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @Test func detectionsCarryTheModelAndPosition() throws {
+        let store = try SightingStore.inMemory()
+        let saved = try store.saveLive([.init(species: robin, confidence: 0.7)], time: t0, position: here, sessionId: "a", model: "v3.0")
+        #expect(saved[0].model == "v3.0" && saved[0].source == "live" && saved[0].accuracy == 900)
+        #expect(saved[0].sightingId != nil)
+    }
+}
+
+/// `shouldAutoSaveClip` (src/app/autoclip.ts).
+struct AutoClipTests {
+    private let t = Date(timeIntervalSince1970: 1_800_000_000)
+
+    @Test func rules() {
+        #expect(!SightingRules.shouldAutoSaveClip(last: nil, confidence: 0.5, minConfidence: 0.6, now: t))
+        #expect(SightingRules.shouldAutoSaveClip(last: nil, confidence: 0.6, minConfidence: 0.6, now: t))
+        // Better, but within 30 s of the last clip: overlapping windows of one call.
+        #expect(!SightingRules.shouldAutoSaveClip(last: (t, 0.7), confidence: 0.9, minConfidence: 0.6, now: t + 29))
+        #expect(SightingRules.shouldAutoSaveClip(last: (t, 0.7), confidence: 0.9, minConfidence: 0.6, now: t + 30))
+        // Not better than the last clip: never.
+        #expect(!SightingRules.shouldAutoSaveClip(last: (t, 0.9), confidence: 0.9, minConfidence: 0.6, now: t + 600))
+        #expect(SightingRules.autoClipName("European Robin") == "Detection window: European Robin")
+    }
+}
+
+/// `encodeWav` (src/audio/wav.ts): 16-bit PCM, the same bytes.
+struct WAVTests {
+    @Test func headerAndSamples() {
+        let d = WAV.encode(mono: [0, 1, -1, 0.5, -0.5, 2], sampleRate: 48_000)
+        #expect(d.count == 44 + 12)
+        #expect(String(decoding: d[0..<4], as: UTF8.self) == "RIFF" && String(decoding: d[8..<16], as: UTF8.self) == "WAVEfmt ")
+        let u32 = { (o: Int) in d[o..<o + 4].enumerated().reduce(0) { $0 | Int($1.element) << (8 * $1.offset) } }
+        #expect(u32(4) == 36 + 12 && u32(24) == 48_000 && u32(28) == 96_000 && u32(40) == 12)
+        let samples = stride(from: 44, to: d.count, by: 2).map { Int16(bitPattern: UInt16(d[$0]) | UInt16(d[$0 + 1]) << 8) }
+        // 0.5 × 32767 = 16383.5 rounds up, as Math.round does; -0.5 × 32768 = -16384; 2 is clamped to 1.
+        #expect(samples == [0, 32767, -32768, 16384, -16384, 32767])
+    }
+}

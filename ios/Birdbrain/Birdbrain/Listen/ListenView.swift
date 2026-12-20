@@ -96,11 +96,25 @@ struct ListenView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(LocationBanner.notUsualSubtitle).font(.headline)
                     ForEach(model.notUsual) { bird in
-                        BirdRow(species: bird.species, confidence: bird.best,
-                                note: bird.windows == 1 ? "once" : "\(bird.windows) times")
+                        HStack {
+                            BirdRow(species: bird.species, confidence: bird.best,
+                                    note: bird.windows == 1 ? "once" : "\(bird.windows) times")
+                            // The web app's KEEP_SIGHTING / KEPT_SIGHTING.
+                            Button(bird.kept ? "Kept" : "Keep this sighting") { model.keep(bird) }
+                                .buttonStyle(.bordered)
+                                .font(.caption)
+                                .disabled(bird.kept)
+                        }
                     }
                 }
                 .opacity(0.75)
+            }
+            if let error = model.saveError {
+                Text(error).font(.footnote).foregroundStyle(.red)
+            }
+            if model.savedCount > 0 {
+                Text("Saved to Sightings: \(model.savedCount) window\(model.savedCount == 1 ? "" : "s")")
+                    .font(.footnote).foregroundStyle(.secondary)
             }
             if let error = model.modelError {
                 Text(error).font(.footnote).foregroundStyle(.red)

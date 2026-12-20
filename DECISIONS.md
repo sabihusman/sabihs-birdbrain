@@ -3965,3 +3965,36 @@ Dec 19, 2026. Sabih: the web app runs V3.0 (the default for accounts, #136), so 
 - **Not yet:** a model switch on the phone, Core ML / Neural Engine (measure on the phone first), the V2.4 → V3.0 name
   mapping for saved birds (#136; nothing is saved on the phone yet), downloading the models instead of shipping them.
 - **Tests:** `BirdNETV3Tests.swift` (31 tests in all pass).
+
+## 152. Saving sightings on the iPhone: SwiftData rows that mirror the web app's, and its rules
+
+Dec 19, 2026. Fifth step of the iPhone app (Sabih chose it before matching the web app's look).
+
+- **Store:** SwiftData (`ios/Birdbrain/Birdbrain/Storage/Records.swift`): `DetectionRecord`, `SightingRecord`,
+  `RecordingRecord`, field for field the web app's IndexedDB rows (`src/storage/types.ts`), with `Date`s for epoch
+  milliseconds, so a later import of the web app's CSV/GeoJSON maps directly. Audio files in Application
+  Support/Recordings/<id>.wav (complete protection until first unlock, so a locked phone can still save while
+  listening). Nothing leaves the phone.
+- **Rules, ported** (`SightingRules`, `SightingStore`): every window's birds at or above the threshold are saved as
+  detections (source `live`, one session id per Start, the model as `v3.0`/`v2.4`); a detection joins the same species'
+  live sighting when it falls within 30 s (`LUMP_GAP_SECONDS`, live listening is one stream across sessions), else it
+  starts a new one; the most confident window gives the sighting its recording and, when it has one, its position;
+  a sighting without a position takes the first one that comes (`applyDetection`). The window's raw 3 s (no low-cut:
+  the microphone now cuts raw windows alongside the filtered ones) is saved as "Detection window: <bird>", a 16-bit WAV
+  as `encodeWav` writes it, when `shouldAutoSaveClip` allows: at or above the threshold, and better than that bird's
+  last clip this session and 30 s after it. The threshold is the web app's 60%, as `autoSaveMinConfidence` follows it
+  (#137). A clip that cannot be written never costs the sighting; a refused save shows one line on Listen.
+- **Position:** each window carries the session's one approximate fix (#150) with its accuracy and fix time; the
+  web app stamps the newest fix of a running watch instead. A watch during long sessions is for later.
+- **"Keep this sighting"** on a bird held back as not usual here (#93): saves its best window (with its raw sound)
+  as a sighting marked sound only; later windows of that bird in the session are saved too, also sound only.
+- **Screens:** a Sightings tab (by day, newest first: colour dot, name, time, windows, "sound only", peak confidence)
+  and a sighting page (names, confidence, when, windows, the web app's sound-only note, "Play the 3 s window", a small
+  map with the approximate area, delete with its windows and sound). Playing is refused while Listen has the
+  microphone ("Stop listening to play it.") rather than stopping the recording. Listen shows "Saved to Sightings: N".
+- **Noted, not done:** iOS 27 deprecates `installTap(onBus:…)` and `AVAudioSession.InterruptionType` (Apple points to
+  the new became-inactive and resumption-recommendation notifications); both still work. Recordings list, species
+  pages and the web app's look are later steps.
+- **Tests:** `SightingStoreTests.swift` (in-memory store): merging within 30 s, a new sighting after 31 s, one live
+  stream across sessions, one sighting per species, peak position and recording, a missing position filled, sound only,
+  delete with windows and file; `shouldAutoSaveClip`; the WAV header and sample rounding (41 tests in all pass).

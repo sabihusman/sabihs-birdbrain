@@ -5,11 +5,16 @@
 //  Created by Sabih Usman on 12/19/26.
 //
 
+import SwiftData
 import SwiftUI
 
 struct ContentView: View {
     var body: some View {
-        ListenView()
+        TabView {
+            Tab("Listen", systemImage: "waveform") { ListenView() }
+            Tab("Sightings", systemImage: "binoculars") { SightingsView() }
+        }
+        .modelContainer(SightingStore.container)
     }
 }
 

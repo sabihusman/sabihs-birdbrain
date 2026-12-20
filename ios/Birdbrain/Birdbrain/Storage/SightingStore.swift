@@ -1,0 +1,120 @@
+import Foundation
+import SwiftData
+
+/// Saves what Listen hears: each window's birds as detections, merged into sightings, with an auto-saved clip when
+/// the web app's rule says so (DECISIONS.md #152). Everything stays on the phone.
+final class SightingStore {
+    let context: ModelContext
+
+    init(context: ModelContext) {
+        self.context = context
+    }
+
+    /// The app's store on disk.
+    static let container: ModelContainer = {
+        do {
+            return try ModelContainer(for: DetectionRecord.self, SightingRecord.self, RecordingRecord.self)
+        } catch {
+            fatalError("The sightings store could not be opened: \(error)")
+        }
+    }()
+
+    /// A store in memory, for tests and previews.
+    static func inMemory() throws -> SightingStore {
+        let config = ModelConfiguration(isStoredInMemoryOnly: true)
+        let container = try ModelContainer(for: DetectionRecord.self, SightingRecord.self, RecordingRecord.self,
+                                           configurations: config)
+        return SightingStore(context: ModelContext(container))
+    }
+
+    /// One heard bird to save.
+    struct Heard {
+        let species: Species
+        let confidence: Double
+        var soundOnly = false
+    }
+
+    /// Saves one window's birds heard while listening (`persistDetections` / `keepNotUsual` in the web app's
+    /// controller). `clip` is the window's raw audio when it is to be kept; a clip that cannot be written never costs
+    /// the sighting. Returns the detections saved.
+    @discardableResult
+    func saveLive(_ birds: [Heard], time: Date, position: Position?, sessionId: String, model: String,
+                  clip: (samples: [Float], name: String)? = nil) throws -> [DetectionRecord] {
+        guard !birds.isEmpty else { return [] }
+        var recordingId: String?
+        if let clip {
+            recordingId = try? saveRecording(clip.samples, name: clip.name, time: time, position: position).id
+        }
+        let saved = birds.map { bird in
+            DetectionRecord(time: time, scientific: bird.species.scientific, common: bird.species.common,
+                            confidence: bird.confidence, position: position, recordingId: recordingId,
+                            offsetSec: recordingId == nil ? nil : 0, sessionId: sessionId, soundOnly: bird.soundOnly,
+                            model: model)
+        }
+        for d in saved {
+            context.insert(d)
+            let sighting = try openSighting(for: d) ?? {
+                let s = SightingRecord(from: d)
+                context.insert(s)
+                return s
+            }()
+            if sighting.peakDetectionId != d.id { SightingRules.apply(d, to: sighting) }
+            d.sightingId = sighting.id
+        }
+        try context.save()
+        return saved
+    }
+
+    /// The sighting a new live detection joins, if any: same species, within 30 s (`canMerge`).
+    private func openSighting(for d: DetectionRecord) throws -> SightingRecord? {
+        let scientific = d.scientific, source = d.source
+        let earliest = d.time.addingTimeInterval(-SightingRules.gapSeconds)
+        var fetch = FetchDescriptor<SightingRecord>(
+            predicate: #Predicate { $0.scientific == scientific && $0.source == source && $0.lastTime >= earliest },
+            sortBy: [SortDescriptor(\.lastTime, order: .reverse)])
+        fetch.fetchLimit = 5
+        return try context.fetch(fetch).first { SightingRules.canMerge($0, d) }
+    }
+
+    /// Writes a raw window as a 16-bit WAV and records it.
+    func saveRecording(_ samples: [Float], name: String, time: Date, position: Position?) throws -> RecordingRecord {
+        let data = WAV.encode(mono: samples, sampleRate: BirdNETAudio.sampleRate)
+        let record = RecordingRecord(createdAt: time, name: name,
+                                     durationSec: Double(samples.count) / Double(BirdNETAudio.sampleRate),
+                                     sampleRate: BirdNETAudio.sampleRate, bytes: data.count, source: "autoclip",
+                                     position: position)
+        try FileManager.default.createDirectory(at: RecordingRecord.folder, withIntermediateDirectories: true)
+        try data.write(to: record.fileURL, options: .completeFileProtectionUntilFirstUserAuthentication)
+        context.insert(record)
+        return record
+    }
+
+    func recording(id: String?) -> RecordingRecord? {
+        guard let id else { return nil }
+        return try? context.fetch(FetchDescriptor<RecordingRecord>(predicate: #Predicate { $0.id == id })).first
+    }
+
+    func detections(of sighting: SightingRecord) throws -> [DetectionRecord] {
+        let id: String? = sighting.id
+        return try context.fetch(FetchDescriptor<DetectionRecord>(
+            predicate: #Predicate { $0.sightingId == id }, sortBy: [SortDescriptor(\.time)]))
+    }
+
+    /// Deletes a sighting with its windows, and any recording no other window still uses (its file too).
+    func delete(_ sighting: SightingRecord) throws {
+        let windows = try detections(of: sighting)
+        let recordingIds = Set(windows.compactMap(\.recordingId))
+        windows.forEach(context.delete)
+        context.delete(sighting)
+        try context.save()
+        for rid in recordingIds {
+            let used: String? = rid
+            let stillUsed = try context.fetchCount(FetchDescriptor<DetectionRecord>(predicate: #Predicate { $0.recordingId == used }))
+            if stillUsed == 0, let rec = recording(id: rid) {
+                try? FileManager.default.removeItem(at: rec.fileURL)
+                context.delete(rec)
+            }
+        }
+        try context.save()
+    }
+}

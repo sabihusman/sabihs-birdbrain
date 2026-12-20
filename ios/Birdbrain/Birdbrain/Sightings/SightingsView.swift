@@ -1,0 +1,190 @@
+import AVFoundation
+import MapKit
+import SwiftData
+import SwiftUI
+
+/// Saved sightings, newest first, by day (DECISIONS.md #152).
+struct SightingsView: View {
+    @Query(sort: \SightingRecord.lastTime, order: .reverse) private var sightings: [SightingRecord]
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if sightings.isEmpty {
+                    ContentUnavailableView("No sightings yet", systemImage: "binoculars",
+                                           description: Text("Birds heard on Listen are saved here."))
+                } else {
+                    List {
+                        ForEach(days, id: \.day) { group in
+                            Section(group.day.formatted(.dateTime.weekday(.wide).day().month(.wide))) {
+                                ForEach(group.items) { s in
+                                    NavigationLink(value: s.id) { SightingRow(sighting: s) }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("Sightings")
+            .navigationDestination(for: String.self) { id in
+                if let s = sightings.first(where: { $0.id == id }) { SightingDetailView(sighting: s) }
+            }
+        }
+    }
+
+    private var days: [(day: Date, items: [SightingRecord])] {
+        let calendar = Calendar.current
+        let grouped = Dictionary(grouping: sightings) { calendar.startOfDay(for: $0.lastTime) }
+        return grouped.keys.sorted(by: >).map { ($0, grouped[$0]!) }
+    }
+}
+
+private struct SightingRow: View {
+    let sighting: SightingRecord
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Circle().fill(SpeciesColor(scientificName: sighting.scientific).color).frame(width: 14, height: 14)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(sighting.common)
+                Text(subtitle).font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Text("\(Int((sighting.peakConfidence * 100).rounded()))%").monospacedDigit()
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var subtitle: String {
+        var parts = [sighting.firstTime.formatted(date: .omitted, time: .shortened)]
+        if sighting.hits > 1 { parts.append("\(sighting.hits) windows") }
+        if sighting.soundOnly { parts.append("sound only") }
+        return parts.joined(separator: " · ")
+    }
+}
+
+/// One sighting: when, how sure, where, and its saved window to play.
+struct SightingDetailView: View {
+    let sighting: SightingRecord
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @State private var player = ClipPlayer()
+    @State private var confirmDelete = false
+
+    var body: some View {
+        List {
+            Section {
+                HStack(spacing: 12) {
+                    Circle().fill(SpeciesColor(scientificName: sighting.scientific).color).frame(width: 18, height: 18)
+                    VStack(alignment: .leading) {
+                        Text(sighting.common).font(.title2.bold())
+                        Text(sighting.scientific).italic().foregroundStyle(.secondary)
+                    }
+                }
+                LabeledContent("Confidence", value: "\(Int((sighting.peakConfidence * 100).rounded()))%")
+                LabeledContent("Heard", value: heardText)
+                if sighting.hits > 1 { LabeledContent("Windows", value: "\(sighting.hits)") }
+                if sighting.soundOnly {
+                    // The web app's SOUND_ONLY_NOTE.
+                    Text("Verified by sound only, not location: this bird isn’t usually here.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            if let rec = recording {
+                Section("Sound") {
+                    Button {
+                        player.toggle(rec.fileURL)
+                    } label: {
+                        Label(player.playing == rec.fileURL ? "Stop" : "Play the \(Int(rec.durationSec)) s window",
+                              systemImage: player.playing == rec.fileURL ? "stop.fill" : "play.fill")
+                    }
+                    if let message = player.message { Text(message).font(.footnote).foregroundStyle(.secondary) }
+                }
+            }
+            if let lat = sighting.latitude, let lon = sighting.longitude {
+                Section("Where") {
+                    let here = CLLocationCoordinate2D(latitude: lat, longitude: lon)
+                    Map(initialPosition: .region(MKCoordinateRegion(center: here, latitudinalMeters: 3000, longitudinalMeters: 3000)),
+                        interactionModes: []) {
+                        Marker(sighting.common, coordinate: here)
+                            .tint(SpeciesColor(scientificName: sighting.scientific).color)
+                    }
+                    .frame(height: 200)
+                    .listRowInsets(EdgeInsets())
+                    if let accuracy = sighting.accuracy {
+                        Text("Within about \(Self.distance(accuracy)) (approximate location)")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            Section {
+                Button("Delete this sighting", role: .destructive) { confirmDelete = true }
+            }
+        }
+        .navigationTitle(sighting.common)
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("Delete this sighting?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                player.stop()
+                try? SightingStore(context: context).delete(sighting)
+                dismiss()
+            }
+        } message: {
+            Text("Its \(sighting.hits == 1 ? "window" : "\(sighting.hits) windows") and saved sound are deleted too.")
+        }
+        .onDisappear { player.stop() }
+    }
+
+    private var recording: RecordingRecord? {
+        SightingStore(context: context).recording(id: sighting.recordingId)
+    }
+
+    private var heardText: String {
+        let first = sighting.firstTime.formatted(date: .abbreviated, time: .shortened)
+        guard sighting.lastTime.timeIntervalSince(sighting.firstTime) >= 60 else { return first }
+        return "\(first) – \(sighting.lastTime.formatted(date: .omitted, time: .shortened))"
+    }
+
+    static func distance(_ metres: Double) -> String {
+        metres >= 1000 ? "\(Int((metres / 1000).rounded())) km" : "\(Int((metres / 10).rounded() * 10)) m"
+    }
+}
+
+/// Plays a saved window. While Listen has the microphone, playing would stop it, so it says so instead.
+@Observable
+final class ClipPlayer: NSObject, AVAudioPlayerDelegate {
+    private(set) var playing: URL?
+    private(set) var message: String?
+    @ObservationIgnored private var player: AVAudioPlayer?
+
+    func toggle(_ url: URL) {
+        if playing == url { stop(); return }
+        let session = AVAudioSession.sharedInstance()
+        if session.category == .record {
+            message = "Stop listening to play it."
+            return
+        }
+        do {
+            try session.setCategory(.playback)
+            try session.setActive(true)
+            let p = try AVAudioPlayer(contentsOf: url)
+            p.delegate = self
+            p.play()
+            player = p
+            playing = url
+            message = nil
+        } catch {
+            message = "Couldn’t play it (\(error.localizedDescription))."
+        }
+    }
+
+    func stop() {
+        player?.stop()
+        player = nil
+        playing = nil
+    }
+
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        Task { @MainActor in self.stop() }
+    }
+}
