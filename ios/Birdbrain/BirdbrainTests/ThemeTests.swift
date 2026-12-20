@@ -52,9 +52,17 @@ struct ThemeTests {
         eclipse.onChoose = { chosen = $0 }
         eclipse.toggle(reduceMotion: false)
         #expect(chosen == true && eclipse.target == 1)
-        try await Task.sleep(for: .milliseconds(300)) // well before halfway (0.9 s), even on a busy machine
-        #expect(eclipse.p > 0 && eclipse.p < 1 && !eclipse.showsDark) // still before totality
-        try await Task.sleep(for: .milliseconds(1800))
+        // Wall-clock checks fail when other tests keep the main thread busy: wait for the glide to start, then check
+        // that dark shows from halfway and not before, at every step until it ends.
+        var sawBefore = false, sawAfter = false
+        for _ in 0..<400 where eclipse.p < 1 {
+            try await Task.sleep(for: .milliseconds(10))
+            if eclipse.p > 0 && eclipse.p < 1 {
+                #expect(eclipse.showsDark == (eclipse.p >= 0.5), "p \(eclipse.p)")
+                if eclipse.p < 0.5 { sawBefore = true } else { sawAfter = true }
+            }
+        }
+        #expect(sawBefore && sawAfter) // it glided, not jumped
         #expect(eclipse.p == 1 && eclipse.showsDark)
         eclipse.toggle(reduceMotion: true) // reduced motion: an instant switch
         #expect(eclipse.p == 0 && !eclipse.showsDark)

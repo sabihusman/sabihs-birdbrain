@@ -1,9 +1,9 @@
-import Charts
 import SwiftUI
 
 /// The web app's live views under "How BirdNET decides" (DECISIONS.md #164): the waveform (last 3 s, auto-scaled,
 /// "×N"), the spectrogram (last 10 s, 0–15 kHz, Inferno, the dashed box the 3 s being analysed, a coloured bar under
-/// each window that found a bird), and the confidence per bird over time with the threshold dashed.
+/// each window that found a bird), then the 3D view (#165) in the place the confidence chart had (#166), with the
+/// chart's legend of birds over the minimum under it.
 struct LiveVisualsView: View {
     let visuals: LiveVisuals
     let threshold: Float
@@ -20,17 +20,16 @@ struct LiveVisualsView: View {
             }
             waveform.frame(height: 64)
             spectrogram.frame(height: 180)
-            timeline.frame(height: 120)
-            legend
-            // Sabih's layout B (#165): the 3D view sits with the others, right under the timeline.
+            // The 3D view takes the confidence chart's place (#165, #166); the chart's legend stays, under it.
             BirdField3DView(visuals: visuals)
-                .frame(height: 300)
+                .frame(height: 320)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
+            legend
+            Text("Your minimum: \(Int((threshold * 100).rounded()))%").font(.caption).foregroundStyle(palette.muted)
             if showCaptions {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("**Waveform**: last 3 s, auto-scaled (×\(Int(visuals.waveGain))).")
                     Text("**Spectrogram**: auto-scaled, close to what BirdNET sees. Dashed box: the 3 s being analysed.")
-                    Text("**Confidence**: per bird over time. Dashed line: your minimum.")
                     Text("**3D view**: the boxes are BirdNET’s top birds with their confidence; the points are the live sound, low notes at the bottom, high at the top. Lines join loud sounds to likely birds. Drag to turn it.")
                 }
                 .font(.caption).foregroundStyle(palette.muted)
@@ -84,25 +83,6 @@ struct LiveVisualsView: View {
         .background(Color(hex: 0x000004))
         .clipShape(RoundedRectangle(cornerRadius: 10))
         .accessibilityLabel("Live spectrogram")
-    }
-
-    private var timeline: some View {
-        let tracked = visuals.tracked(threshold: threshold)
-        return Chart {
-            RuleMark(y: .value("Minimum", threshold))
-                .foregroundStyle(palette.muted).lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-            ForEach(tracked, id: \.self) { sp in
-                ForEach(visuals.points) { p in
-                    LineMark(x: .value("Time", p.sec), y: .value("Confidence", p.probs[sp] ?? 0), series: .value("Bird", sp.common))
-                        .foregroundStyle(sp.color.color)
-                        .lineStyle(StrokeStyle(lineWidth: 2))
-                }
-            }
-        }
-        .chartYScale(domain: 0...1)
-        .chartYAxis { AxisMarks(values: [0, 0.5, 1]) { v in AxisGridLine(); AxisValueLabel { Text("\(Int((v.as(Double.self) ?? 0) * 100))%") } } }
-        .chartXAxis(.hidden)
-        .accessibilityLabel("Per-species confidence over time")
     }
 
     /// The legend always names the bird next to its colour.

@@ -7,6 +7,8 @@ struct ListenView: View {
     @State private var showNotUsual = false
     /// Stays open for the session once opened, as on the web app.
     @State private var howOpen = false
+    /// The section on screen, kept in place when a new bird card grows the list above it (#166).
+    @State private var anchor: String?
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -16,24 +18,27 @@ struct ListenView: View {
                     VStack(spacing: Metrics.s3) {
                         let hasResults = model.isActive || !model.heard.isEmpty || !model.notUsual.isEmpty
                         if model.isActive {
-                            listeningPanel
+                            listeningPanel.id("panel")
                         } else {
                             // With nothing else on screen the Ready card takes the room, its button in the middle (#162).
-                            readyCard.frame(maxHeight: hasResults ? nil : .infinity)
+                            readyCard.frame(maxHeight: hasResults ? nil : .infinity).id("ready")
                         }
                         if hasResults {
-                            locationLine
-                            results
+                            locationLine.id("location")
+                            results.id("results")
                             Spacer(minLength: 0)
                         }
-                        howItWorks
-                        credit
+                        howItWorks.id("how")
+                        credit.id("credit")
                     }
+                    .scrollTargetLayout()
                     .padding(Metrics.s3)
                     .frame(maxWidth: 560)
                     .frame(minHeight: geo.size.height)
                     .frame(maxWidth: .infinity)
                 }
+                // Hold whatever section is mid-screen where it is when a detection adds a card above it.
+                .scrollPosition(id: $anchor, anchor: .center)
             }
             .background(palette.page)
             .toolbar(.hidden, for: .navigationBar)

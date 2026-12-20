@@ -4328,3 +4328,21 @@ BirdNET decides") and labels with name and number.
 - **Checked:** `Scene3DTests` builds the scene from the sample clip's spectrum with three birds, checks labels land on
   screen and never overlap, and draws it offscreen (looked at by eye). 90 tests pass. The eclipse timing test, which
   failed once on a busy machine, now checks at 0.3 s instead of 0.6 s.
+
+## 166. The 3D view in the chart's place, sharper, and Listen holds still
+
+Dec 20, 2026. Sabih, after the first look at #165: make it higher definition; "everytime a detection is made the
+screen skips up to the top", annoying "if the user is enjoying the visualization"; and let the 3D view take the line
+chart's place, its text kept under it.
+
+- **Sharper:** an `MTKView` draws at 1 pixel per point unless told, so the view was a third of the iPhone 17 Pro's
+  density: `contentScaleFactor` is now the screen's scale, with 4× multisampling for smooth thin lines (the offscreen
+  picture resolves the same way).
+- **In the chart's place:** the confidence chart (Swift Charts) is gone from Listen; the 3D view (320 pt) sits under
+  the spectrogram, then the chart's legend (birds over the minimum, in their colours) and "Your minimum: N%".
+- **Holding still:** each detection adds or grows a bird card above the visuals, which pushed them down the screen.
+  Listen's sections now have ids in a `scrollTargetLayout`, and `scrollPosition(id:anchor: .center)` keeps the section
+  in the middle of the screen where it is; the new bird card is there when you scroll up. Not yet checked on the phone
+  with real detections.
+- **Test:** the eclipse test no longer checks the glide at fixed times (it failed when other tests kept the main
+  thread busy); it waits for the glide and checks at every step that dark shows from halfway and not before.

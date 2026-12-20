@@ -261,7 +261,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               Live visuals: Viz/ (VizMath ports colormap.ts / autoscale.ts with vDSP; LiveVisuals keeps the
                               waveform, spectrogram, timeline; shown under "How BirdNET decides"; #164).
                               3D view: Viz3D/ (Scene3D builds lines and points from the spectrum and top birds, Renderer3D
-                              draws with Metal, shaders compiled from source; under the timeline, layout B; #165).
+                              draws with Metal, shaders compiled from source; in the confidence chart's place, full density, 4× MSAA;
+                              Listen holds its scroll position on detections; #165, #166).
 ```
 
 ## Run, test, deploy

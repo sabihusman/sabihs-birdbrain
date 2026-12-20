@@ -12,6 +12,9 @@ struct BirdField3DView: UIViewRepresentable {
     func makeUIView(context: Context) -> MTKView {
         let view = MTKView(frame: .zero, device: context.coordinator.renderer?.device)
         view.colorPixelFormat = Renderer3D.pixelFormat
+        view.sampleCount = Renderer3D.sampleCount
+        // A Metal view draws at 1 pixel per point unless told: use the screen's full density (3× on the iPhone 17 Pro).
+        view.contentScaleFactor = context.environment.displayScale
         view.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
         view.preferredFramesPerSecond = 60
         view.delegate = context.coordinator

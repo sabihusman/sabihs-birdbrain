@@ -10,6 +10,8 @@ final class Renderer3D {
     private let linePipeline: MTLRenderPipelineState
     private let pointPipeline: MTLRenderPipelineState
     static let pixelFormat = MTLPixelFormat.bgra8Unorm
+    /// 4× multisampling: smooth edges on the thin lines.
+    static let sampleCount = 4
 
     private struct Uniforms {
         var viewProjection: simd_float4x4
@@ -26,6 +28,7 @@ final class Renderer3D {
             let d = MTLRenderPipelineDescriptor()
             d.vertexFunction = vertexFn
             d.fragmentFunction = fragment
+            d.rasterSampleCount = Self.sampleCount
             let a = d.colorAttachments[0]!
             a.pixelFormat = Self.pixelFormat
             a.isBlendingEnabled = true
@@ -77,10 +80,16 @@ final class Renderer3D {
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: Self.pixelFormat, width: width, height: height, mipmapped: false)
         d.usage = [.renderTarget, .shaderRead]
         d.storageMode = .shared
-        guard let texture = device.makeTexture(descriptor: d) else { return nil }
+        let m = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: Self.pixelFormat, width: width, height: height, mipmapped: false)
+        m.textureType = .type2DMultisample
+        m.sampleCount = Self.sampleCount
+        m.usage = .renderTarget
+        m.storageMode = .private
+        guard let texture = device.makeTexture(descriptor: d), let msaa = device.makeTexture(descriptor: m) else { return nil }
         let pass = MTLRenderPassDescriptor()
-        pass.colorAttachments[0].texture = texture
-        pass.colorAttachments[0].storeAction = .store
+        pass.colorAttachments[0].texture = msaa
+        pass.colorAttachments[0].resolveTexture = texture
+        pass.colorAttachments[0].storeAction = .multisampleResolve
         draw(frame, viewProjection: viewProjection, pass: pass, drawable: nil, scale: Float(width) / 400, waitUntilDone: true)
         var bytes = [UInt8](repeating: 0, count: width * height * 4)
         texture.getBytes(&bytes, bytesPerRow: width * 4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
