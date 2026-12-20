@@ -2,8 +2,8 @@ import AVFoundation
 import Observation
 import UIKit
 
-/// The Listen screen's state: microphone permission, start/stop, the live level and the windows made so far.
-/// Windows are only counted for now; the BirdNET model will take them next (DECISIONS.md #148).
+/// The Listen screen's state: microphone permission, start/stop, the live level, and BirdNET V2.4's verdict on each
+/// 3 s window (DECISIONS.md #148, #149). No location filter yet: every species counts as in range.
 @Observable
 final class ListenModel {
     enum State: Equatable {
@@ -17,16 +17,39 @@ final class ListenModel {
         case failed(String)
     }
 
+    /// A bird heard since Start, with its best confidence.
+    struct HeardBird: Identifiable {
+        let species: Species
+        var best: Float
+        var windows: Int
+        var lastHeard: Date
+        var id: Int { species.index }
+    }
+
     private(set) var state: State = .idle
     /// 0–1, for the meter: the level on a -60…0 dBFS scale, smoothed.
     private(set) var meter: Double = 0
     private(set) var windowCount = 0
-    /// The newest window's loudest sample, 0–1 (a check that windows carry sound).
-    private(set) var lastWindowPeak: Float = 0
+    /// Windows that arrived while the model was still busy with the one before (the web app skips them too, #6).
+    private(set) var skipped = 0
     private(set) var inputRate: Double?
     private(set) var startedAt: Date?
+    /// Birds at or above the threshold in the newest window.
+    private(set) var current: [Detection] = []
+    /// The newest window's most confident bird, whatever its confidence (shown small, as a hint).
+    private(set) var bestGuess: Detection?
+    /// Birds heard since Start, most recent first.
+    private(set) var heard: [HeardBird] = []
+    /// Seconds the model took for the newest window.
+    private(set) var lastInferenceSeconds: Double?
+    private(set) var modelError: String?
+
+    let threshold = Detections.defaultThreshold
 
     private let capture = MicrophoneCapture()
+    private let modelQueue = DispatchQueue(label: "Birdbrain.BirdNET", qos: .userInitiated)
+    @ObservationIgnored private nonisolated(unsafe) var classifier: BirdNETClassifier?
+    private var busy = false
 
     init() {
         capture.onEvent = { [weak self] event in
@@ -47,8 +70,12 @@ final class ListenModel {
             return
         }
         do {
+            try await loadModel()
             windowCount = 0
-            lastWindowPeak = 0
+            skipped = 0
+            current = []
+            bestGuess = nil
+            heard = []
             try capture.start()
             startedAt = .now
             state = .listening
@@ -68,6 +95,57 @@ final class ListenModel {
         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
     }
 
+    /// Loads BirdNET once, off the main thread (compiling the models takes a moment).
+    private func loadModel() async throws {
+        if classifier != nil { return }
+        let loaded: BirdNETClassifier = try await withCheckedThrowingContinuation { done in
+            modelQueue.async { done.resume(with: Result { try BirdNETClassifier() }) }
+        }
+        classifier = loaded
+    }
+
+    private func analyse(_ window: Windower.Window) {
+        guard let classifier else { return }
+        if busy {
+            skipped += 1
+            return
+        }
+        busy = true
+        modelQueue.async { [weak self] in
+            let start = Date()
+            let result = Result { try classifier.confidences(for: window.samples) }
+            let seconds = Date().timeIntervalSince(start)
+            Task { @MainActor in self?.finish(result, seconds: seconds, species: classifier.species) }
+        }
+    }
+
+    private func finish(_ result: Result<[Float], Error>, seconds: Double, species: [Species]) {
+        busy = false
+        lastInferenceSeconds = seconds
+        guard isActive else { return }
+        switch result {
+        case .success(let confidences):
+            modelError = nil
+            let ranked = Detections.ranked(confidences, species: species)
+            current = Detections.selected(ranked, threshold: threshold)
+            bestGuess = ranked.first { $0.species.isBird }
+            let now = Date.now
+            for d in current {
+                if let i = heard.firstIndex(where: { $0.species == d.species }) {
+                    var bird = heard.remove(at: i)
+                    bird.best = max(bird.best, d.confidence)
+                    bird.windows += 1
+                    bird.lastHeard = now
+                    heard.insert(bird, at: 0)
+                } else {
+                    heard.insert(HeardBird(species: d.species, best: d.confidence, windows: 1, lastHeard: now), at: 0)
+                }
+            }
+        case .failure(let error):
+            modelError = error.localizedDescription
+        }
+    }
+
     private func handle(_ event: MicrophoneCapture.Event) {
         switch event {
         case .level(let rms):
@@ -78,7 +156,7 @@ final class ListenModel {
             meter = target > meter ? target : meter * 0.85 + target * 0.15
         case .window(let window):
             windowCount += 1
-            lastWindowPeak = window.samples.reduce(0) { max($0, abs($1)) }
+            analyse(window)
         case .inputRate(let rate):
             inputRate = rate
         case .interrupted:

@@ -68,6 +68,18 @@ Citation: Kahl, S., Wood, C. M., Eibl, M., & Klinck, H. (2021). BirdNET: A
 deep learning solution for avian diversity monitoring. Ecological Informatics,
 61, 101236.
 
+## iPhone app (`ios/`, DECISIONS.md #149)
+
+| Item | Source | Version | Licence |
+| --- | --- | --- | --- |
+| Audio model `BirdNET_GLOBAL_6K_V2.4_Model_FP32.tflite` (51,726,412 bytes) | `birdnet-team/BirdNET-Analyzer`, git tag `v1.5.1`, `birdnet_analyzer/checkpoints/V2.4/` (git blob `e550dba1`) | BirdNET GLOBAL 6K V2.4 | CC BY-NC-SA 4.0 |
+| Location model `BirdNET_GLOBAL_6K_V2.4_MData_Model_V2_FP16.tflite` (14,770,468 bytes) | same folder (git blob `f5c31526`) | MData V2 | CC BY-NC-SA 4.0 |
+| Species list | the web app's `public/models/birdnet-v2.4/labels.json`, copied | V2.4 | CC BY-NC-SA 4.0 |
+| LiteRT-Swift (`LiteRT` product) | Swift package `https://github.com/google-ai-edge/LiteRT-Swift` | 2.5.0 (revision `a561d36f`, pinned in `Package.resolved`) | Apache 2.0 |
+
+The models are not in git: `ios/scripts/fetch-models.sh` downloads them into `ios/Birdbrain/Birdbrain/Models/` and
+checks `ios/scripts/models.sha256`. They ship inside the app.
+
 ## BirdNET-Analyzer example soundscape (not shipped)
 
 `birdnet_analyzer/example/soundscape.wav` (2 min, 48 kHz) from the `main`

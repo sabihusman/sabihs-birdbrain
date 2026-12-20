@@ -1,24 +1,26 @@
 import SwiftUI
 
-/// First Listen screen: Start/Stop, a live level meter and the windows made so far (DECISIONS.md #148).
+/// Listen: Start/Stop, a live level meter, the birds in the newest 3 s window and the birds heard since Start
+/// (DECISIONS.md #148, #149).
 struct ListenView: View {
     @State private var model = ListenModel()
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 28) {
-                Spacer()
-                statusText
-                LevelMeter(value: model.meter)
-                    .frame(height: 14)
-                    .padding(.horizontal, 32)
-                    .accessibilityLabel("Sound level")
-                    .accessibilityValue("\(Int(model.meter * 100)) percent")
-                startButton
-                details
-                Spacer()
+            ScrollView {
+                VStack(spacing: 24) {
+                    statusText
+                    LevelMeter(value: model.meter)
+                        .frame(height: 14)
+                        .padding(.horizontal, 32)
+                        .accessibilityLabel("Sound level")
+                        .accessibilityValue("\(Int(model.meter * 100)) percent")
+                    startButton
+                    if model.isActive || !model.heard.isEmpty { results }
+                    details
+                }
+                .padding()
             }
-            .padding()
             .navigationTitle("Listen")
         }
     }
@@ -26,9 +28,9 @@ struct ListenView: View {
     @ViewBuilder private var statusText: some View {
         switch model.state {
         case .idle:
-            Text("Tap Start to listen for birds.").foregroundStyle(.secondary)
+            Text(model.heard.isEmpty ? "Tap Start to listen for birds." : "Stopped.").foregroundStyle(.secondary)
         case .starting:
-            Text("Starting the microphone…").foregroundStyle(.secondary)
+            Text("Starting…").foregroundStyle(.secondary)
         case .listening:
             if let startedAt = model.startedAt {
                 TimelineView(.periodic(from: startedAt, by: 1)) { context in
@@ -54,7 +56,7 @@ struct ListenView: View {
         } label: {
             Text(model.isActive ? "Stop" : "Start")
                 .font(.title2.bold())
-                .frame(width: 150, height: 150)
+                .frame(width: 120, height: 120)
                 .background(Circle().fill(model.isActive ? Color.red : Color.accentColor))
                 .foregroundStyle(.white)
         }
@@ -63,18 +65,57 @@ struct ListenView: View {
         .accessibilityHint(model.isActive ? "Stops listening" : "Starts listening with the microphone")
     }
 
+    private var results: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if model.isActive {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Now").font(.headline)
+                    if model.current.isEmpty {
+                        Text(nowHint).font(.subheadline).foregroundStyle(.secondary)
+                    } else {
+                        ForEach(model.current) { d in
+                            BirdRow(species: d.species, confidence: d.confidence)
+                        }
+                    }
+                }
+            }
+            if !model.heard.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Heard since Start").font(.headline)
+                    ForEach(model.heard) { bird in
+                        BirdRow(species: bird.species, confidence: bird.best,
+                                note: bird.windows == 1 ? "once" : "\(bird.windows) times")
+                    }
+                }
+            }
+            if let error = model.modelError {
+                Text(error).font(.footnote).foregroundStyle(.red)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var nowHint: String {
+        guard let guess = model.bestGuess, guess.confidence >= 0.1 else { return "No bird above \(Int(model.threshold * 100))%." }
+        return "No bird above \(Int(model.threshold * 100))%. Closest: \(guess.species.common), "
+            + "\(Int((guess.confidence * 100).rounded()))%."
+    }
+
     private var details: some View {
         VStack(spacing: 6) {
-            Text("3 s windows: \(model.windowCount), a new one every 1.5 s")
-            if model.windowCount > 0 {
-                Text("Loudest sound in the last window: \(Int(model.lastWindowPeak * 100))%")
+            Text("3 s windows: \(model.windowCount), a new one every 1.5 s"
+                 + (model.skipped > 0 ? " · \(model.skipped) skipped while busy" : ""))
+            if let seconds = model.lastInferenceSeconds {
+                Text("BirdNET V2.4 took \(Int((seconds * 1000).rounded())) ms for the last window")
             }
             if let rate = model.inputRate {
                 Text("Microphone: \(Int(rate / 1000)) kHz, converted to 48 kHz")
             }
+            Text("No location filter yet: birds from anywhere can show.")
         }
         .font(.footnote)
         .foregroundStyle(.secondary)
+        .multilineTextAlignment(.center)
         .monospacedDigit()
     }
 
@@ -82,6 +123,29 @@ struct ListenView: View {
         let s = max(0, Int(now.timeIntervalSince(start)))
         return s >= 3600 ? String(format: "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60)
                          : String(format: "%d:%02d", s / 60, s % 60)
+    }
+}
+
+/// A bird with its colour dot (the web app's colour for that species), names and confidence.
+private struct BirdRow: View {
+    let species: Species
+    let confidence: Float
+    var note: String?
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Circle().fill(species.color.color).frame(width: 14, height: 14)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(species.common).font(.body)
+                Text(species.scientific).font(.caption).italic().foregroundStyle(.secondary)
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 2) {
+                Text("\(Int((confidence * 100).rounded()))%").font(.body.monospacedDigit())
+                if let note { Text(note).font(.caption).foregroundStyle(.secondary) }
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

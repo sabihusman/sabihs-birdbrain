@@ -20,3 +20,5 @@ Packages/
 *.mlmodel
 *.mlpackage/
 *.onnx
+# The BirdNET models and the copied species list: ios/scripts/fetch-models.sh puts them here (DECISIONS.md #149)
+Birdbrain/Birdbrain/Models/

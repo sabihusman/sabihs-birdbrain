@@ -1,6 +1,6 @@
 import AVFoundation
 
-/// Microphone → mono 48 kHz → overlapping 3 s windows: the iPhone side of the web app's `AudioEngine`
+/// Microphone → mono 48 kHz → 150 Hz low-cut → overlapping 3 s windows: the iPhone side of the web app's `AudioEngine`
 /// (`src/audio/engine.ts`, DECISIONS.md #148).
 ///
 /// - The audio session uses `.measurement` mode, which turns off the iPhone's voice processing (echo cancellation,
@@ -41,6 +41,8 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
     /// Everything below is touched only on this queue.
     private let queue = DispatchQueue(label: "Birdbrain.MicrophoneCapture")
     private var windower: Windower
+    /// The web app's 150 Hz low-cut, on the windows only (the level reads the raw sound).
+    private var lowCut = LowCutFilter()
     private var resampler: MonoResampler?
     private var running = false
     private var observers: [NSObjectProtocol] = []
@@ -59,6 +61,7 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
             try? session.setPreferredSampleRate(Double(BirdNETAudio.sampleRate))
             try session.setActive(true)
             windower.reset()
+            lowCut.reset()
             try startEngine()
             running = true
             observe()
@@ -104,7 +107,7 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
         var sum: Float = 0
         for s in samples { sum += s * s }
         onEvent?(.level((sum / Float(samples.count)).squareRoot()))
-        for window in windower.push(samples) {
+        for window in windower.push(lowCut.process(samples)) {
             onEvent?(.window(window))
         }
     }

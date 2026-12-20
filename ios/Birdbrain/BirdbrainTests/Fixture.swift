@@ -2,7 +2,7 @@ import Foundation
 
 /// Reads a tab-separated reference file made by `scripts/export-ios-fixtures.mts` from the web app's own code.
 enum Fixture {
-    private final class Token {}
+    final class Token {}
 
     /// Rows of fields, without the `#` header line.
     static func rows(_ name: String) throws -> [[Substring]] {

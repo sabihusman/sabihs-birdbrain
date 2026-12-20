@@ -3873,3 +3873,34 @@ Dec 19, 2026. Second step of the iPhone app: sound in, cut the way the web app c
 - **Tests:** `AudioTests.swift`: the web app's windowing case, several windows from one chunk, reset, invalid hops, the
   hop for 0, 1.5, 2.5 s and out-of-range overlaps; the resampler keeps a second of a 1 kHz tone at about 48,000
   samples and 1 kHz from 44.1, 48 and 16 kHz, and folds stereo into one channel at the same level.
+
+## 149. BirdNET V2.4 on the iPhone: the official TFLite models through LiteRT, checked against the web app
+
+Dec 19, 2026. Third step of the iPhone app: naming birds from the microphone's windows.
+
+- **Models:** BirdNET-Analyzer tag `v1.5.1` (the tag of #1), `checkpoints/V2.4/`: `…_Model_FP32.tflite` (51.7 MB)
+  and `…_MData_Model_V2_FP16.tflite` (14.8 MB, the only TFLite location model). The downloaded files' git blob
+  hashes equal the tag's. FP32 rather than FP16 or INT8 for the audio model, to match the web app's float32 model
+  first; a smaller one can be tried against the same test later. Not in git (`ios/.gitignore`), shipped inside the
+  app (works offline from the first launch, no 78 MB download as in the web app): `ios/scripts/fetch-models.sh`
+  downloads them and checks `ios/scripts/models.sha256`, which also covers the copied `labels.json`.
+- **Runtime:** Google's LiteRT-Swift 2.5.0 (`LiteRT` product, `CompiledModel` API, CPU with 2 threads), added in Xcode
+  (File › Add Package Dependencies; Xcode first offered 1.0.0, which does not exist: the tags start at v2.3.0).
+  TensorFlowLiteSwift (CocoaPods) is in maintenance mode. No GPU or Neural Engine yet: the CPU already takes 0.02 s
+  per window in the simulator; Core ML / Metal can come when it is measured on the phone.
+- **Scores:** the TFLite audio model ends before the sigmoid; `BirdNETClassifier.sigmoid` is BirdNET-Analyzer's
+  `flat_sigmoid` at the default sensitivity (`1 / (1 + exp(-clip(x, -15, 15)))`). The location model's output is used
+  as it is. Detections as in `postprocess.ts`: threshold 0.6 (the web app's default), birds only, location cut-off
+  0.03 (`Detections`). The 150 Hz low-cut of #25 is now on the windows (`LowCutFilter`, the Web Audio biquad).
+- **Checked against the web app:** `scripts/export-ios-model-fixtures.mts` runs the web app's TF.js models (with its
+  own `MelSpecLayerSimple`) on `public/samples/birdnet-sample.wav` and the location model at three places, and writes
+  the scores into the test fixtures with the clip. Audio: same top five (Lesser Redpoll 0.9444, Common Redpoll 0.7997,
+  Hoary Redpoll 0.0590, …), largest difference over all 6,522 classes 0.000002 (the test allows 0.001). This also
+  confirms the web app's "real part" spectrogram (#2) matches the official export. Location (FP16 here, float32 there):
+  differences up to 0.054 (Berlin, week 42), and the 0.03 filter keeps the same birds except 0 to 2 per place, all
+  within 0.003 of the cut-off; the test allows 0.06 and only such borderline birds. The low-cut matches the
+  TypeScript's coefficients and impulse response.
+- **Listen screen:** "Now" (birds at or above 60% in the newest window, with the closest bird below it as a hint),
+  "Heard since Start" (best confidence, how many windows), the time per window, and windows skipped while the model
+  was busy (as #6). Species colours from #147.
+- **Not yet:** the location filter on the phone (needs the phone's position: next step); saving sightings; V3.0.
