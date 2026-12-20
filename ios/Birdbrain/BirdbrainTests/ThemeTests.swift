@@ -52,9 +52,9 @@ struct ThemeTests {
         eclipse.onChoose = { chosen = $0 }
         eclipse.toggle(reduceMotion: false)
         #expect(chosen == true && eclipse.target == 1)
-        try await Task.sleep(for: .milliseconds(600))
+        try await Task.sleep(for: .milliseconds(300)) // well before halfway (0.9 s), even on a busy machine
         #expect(eclipse.p > 0 && eclipse.p < 1 && !eclipse.showsDark) // still before totality
-        try await Task.sleep(for: .milliseconds(1500))
+        try await Task.sleep(for: .milliseconds(1800))
         #expect(eclipse.p == 1 && eclipse.showsDark)
         eclipse.toggle(reduceMotion: true) // reduced motion: an instant switch
         #expect(eclipse.p == 0 && !eclipse.showsDark)

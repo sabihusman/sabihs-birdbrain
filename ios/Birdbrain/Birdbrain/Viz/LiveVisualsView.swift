@@ -22,11 +22,16 @@ struct LiveVisualsView: View {
             spectrogram.frame(height: 180)
             timeline.frame(height: 120)
             legend
+            // Sabih's layout B (#165): the 3D view sits with the others, right under the timeline.
+            BirdField3DView(visuals: visuals)
+                .frame(height: 300)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
             if showCaptions {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("**Waveform**: last 3 s, auto-scaled (×\(Int(visuals.waveGain))).")
                     Text("**Spectrogram**: auto-scaled, close to what BirdNET sees. Dashed box: the 3 s being analysed.")
                     Text("**Confidence**: per bird over time. Dashed line: your minimum.")
+                    Text("**3D view**: the boxes are BirdNET’s top birds with their confidence; the points are the live sound, low notes at the bottom, high at the top. Lines join loud sounds to likely birds. Drag to turn it.")
                 }
                 .font(.caption).foregroundStyle(palette.muted)
             }

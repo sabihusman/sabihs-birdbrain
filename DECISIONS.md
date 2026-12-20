@@ -4307,3 +4307,24 @@ Dec 20, 2026. Sabih: "Port web visuals first" (before a custom 3D view; see the 
   two marks and a gain above 1, but three windows were over 60% and the clip is near full scale). 85 tests pass.
 - **Not done:** the web app's numbered pipeline steps and its chip strip (the steps line stays as text), "Why this ID"
   on recordings.
+
+## 165. A 3D view of the sound and the birds (iPhone)
+
+Dec 20, 2026. Sabih asked for a custom 3D view fed by the model ("a mixture of both truth and art"), with the other
+visuals; from two mock-ups he picked layout B (visible straight away under the confidence timeline, inside "How
+BirdNET decides") and labels with name and number.
+
+- **Truth:** each box is one of the newest window's top birds (at most 5, from 3%), in its species colour, sized and
+  raised by its confidence, labelled "Redpoll 0.93"; confidences glide between windows (0.6 s). The 64 points are
+  bands of the live spectrum (the spectrogram's newest column, the same 60 dB window), low notes at the bottom, high at
+  the top, pushed out and lit by their energy.
+- **Art:** the bands on a golden-angle spiral, a web between bands, lines from loud bands to each bird (brighter where
+  a loud band meets a confident bird), a faint grid, additive blending so crossings glow, a slow camera drift; drag
+  to turn and tilt. A bird keeps its place from a hash of its scientific name.
+- **How:** `Viz3D/Scene3D.swift` builds each frame's lines and points (pure, tested) and the camera; `Renderer3D.swift`
+  draws them with Metal; `BirdField3DView.swift` is an `MTKView` at 60 fps with UILabels placed over the boxes,
+  nudged apart so they never overlap. The shaders are compiled from source at start (`makeLibrary(source:)`): a
+  `.metal` file needs Xcode's separate Metal Toolchain download, which this Mac lacked.
+- **Checked:** `Scene3DTests` builds the scene from the sample clip's spectrum with three birds, checks labels land on
+  screen and never overlap, and draws it offscreen (looked at by eye). 90 tests pass. The eclipse timing test, which
+  failed once on a busy machine, now checks at 0.3 s instead of 0.6 s.

@@ -33,6 +33,9 @@ final class LiveVisuals {
     /// The newest column's dB per row (row 0 the highest frequency), for other visualizations.
     @ObservationIgnored private(set) var latestColumnDb: [Float] = []
 
+    /// The spectrogram's colour window top (dBFS), for other views of the same spectrum.
+    var spectrumTopDb: Double { range.topDb }
+
     /// Stream time at the right edge, seconds.
     private(set) var nowSec = 0.0
     /// Bumped for every change worth redrawing.
