@@ -9,19 +9,29 @@ struct ListenView: View {
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: Metrics.s3) {
-                    if model.isActive { listeningPanel } else { readyCard }
-                    if model.isActive || !model.heard.isEmpty || !model.notUsual.isEmpty {
-                        locationLine
-                        results
+            GeometryReader { geo in
+                ScrollView {
+                    VStack(spacing: Metrics.s3) {
+                        let hasResults = model.isActive || !model.heard.isEmpty || !model.notUsual.isEmpty
+                        if model.isActive {
+                            listeningPanel
+                        } else {
+                            // With nothing else on screen the Ready card takes the room, its button in the middle (#162).
+                            readyCard.frame(maxHeight: hasResults ? nil : .infinity)
+                        }
+                        if hasResults {
+                            locationLine
+                            results
+                            Spacer(minLength: 0)
+                        }
+                        howItWorks
+                        credit
                     }
-                    howItWorks
-                    credit
+                    .padding(Metrics.s3)
+                    .frame(maxWidth: 560)
+                    .frame(minHeight: geo.size.height)
+                    .frame(maxWidth: .infinity)
                 }
-                .padding(Metrics.s3)
-                .frame(maxWidth: 560)
-                .frame(maxWidth: .infinity)
             }
             .background(palette.page)
             .toolbar(.hidden, for: .navigationBar)
@@ -38,7 +48,9 @@ struct ListenView: View {
                 Text(readyTitle).font(.system(size: 32, weight: .bold)).foregroundStyle(palette.text)
             }
             Text(readyText).font(.title3).foregroundStyle(palette.muted)
-            startButton.frame(maxWidth: .infinity).padding(.vertical, Metrics.s3)
+            Spacer(minLength: Metrics.s2)
+            startButton.frame(maxWidth: .infinity)
+            Spacer(minLength: Metrics.s2)
             if model.state == .denied {
                 Button("Allow the microphone in Settings") { model.openSettings() }
                     .buttonStyle(SecondaryButtonStyle())
@@ -48,6 +60,7 @@ struct ListenView: View {
                     .foregroundStyle(palette.muted)
             }
         }
+        .frame(maxHeight: .infinity, alignment: .top)
         .card(padding: Metrics.s4)
     }
 
@@ -232,13 +245,22 @@ struct ListenView: View {
 
     /// The source credit (design guide §5): small, muted, the source named as a link.
     private var credit: some View {
-        HStack(spacing: 4) {
-            Text("Bird identification by")
-            Link("BirdNET", destination: URL(string: "https://birdnet.cornell.edu/")!).underline()
-            Text(model.modelName == "BirdNET V2.4" ? "V2.4 (CC BY-NC-SA 4.0)" : "+ V3.0 (Apache 2.0)")
-        }
-        .font(.caption)
-        .foregroundStyle(palette.muted)
+        // One sentence, so it wraps as text at large sizes; the source's name is an underlined link (guide §5).
+        Text(creditText)
+            .font(.caption)
+            .foregroundStyle(palette.muted)
+            .tint(palette.muted)
+            .multilineTextAlignment(.center)
+    }
+
+    private var creditText: AttributedString {
+        var text = AttributedString("Bird identification by ")
+        var link = AttributedString("BirdNET")
+        link.link = URL(string: "https://birdnet.cornell.edu/")
+        link.underlineStyle = .single
+        text += link
+        text += AttributedString(model.modelName == "BirdNET V2.4" ? " V2.4 (CC BY-NC-SA 4.0)" : " + V3.0 (Apache 2.0)")
+        return text
     }
 
     static func elapsed(from start: Date, to now: Date) -> String {

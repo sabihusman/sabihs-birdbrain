@@ -14,6 +14,17 @@ struct BirdbrainUITests {
         }
     }
 
+    /// Listen at larger text sizes (the header must keep the status word whole; #162).
+    @Test(arguments: ["UICTContentSizeCategoryXL", "UICTContentSizeCategoryAccessibilityM"])
+    func listenAtLargeText(size: String) {
+        let app = XCUIApplication()
+        app.launchArguments = ["-birdbrain.theme", "dark", "-UIPreferredContentSizeCategoryName", size]
+        app.launch()
+        #expect(app.staticTexts["Ready"].firstMatch.waitForExistence(timeout: 10))
+        shoot("listen-\(size)")
+        app.terminate()
+    }
+
     @Test(arguments: ["light", "dark"])
     func mainScreens(theme: String) {
         let app = XCUIApplication()

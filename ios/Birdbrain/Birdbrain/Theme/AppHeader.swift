@@ -12,14 +12,16 @@ struct AppHeader: View {
             HStack(spacing: Metrics.s2) {
                 Image("Logo").resizable().frame(width: 28, height: 28).clipShape(RoundedRectangle(cornerRadius: 7))
                     .accessibilityHidden(true)
+                // The title gives way (shrinks) before the status word is cut (seen on Sabih's phone, #162).
                 Text("Sabih’s Birdbrain")
                     .font(.system(size: 20, weight: .bold))
                     .foregroundStyle(palette.text)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .layoutPriority(1)
+                    .minimumScaleFactor(0.6)
                 Spacer(minLength: 4)
                 StatusPill(text: pill.text, tone: pill.tone)
+                    .fixedSize()
+                    .layoutPriority(1)
             }
             // The header dims with the page during the eclipse; the switch itself stays lit.
             .overlay(Color(hex: 0x070403).opacity(eclipse.look.veil).allowsHitTesting(false))

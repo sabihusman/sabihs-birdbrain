@@ -4241,3 +4241,17 @@ Dec 20, 2026. Sabih: "My account page".
   tests and records what was sent, so no test reaches the real server: the name trimmed and saved, the new token
   after a password change, a refused change keeping the session, a refused delete keeping it, the right body and
   path for a delete and the session gone after it (77 tests pass). Not yet tried with a real account.
+
+## 162. Listen's layout refined after Sabih's screenshot
+
+Dec 20, 2026. Sabih sent Listen from his iPhone 17 Pro (dark, a larger text size): "Layout could use some refining".
+
+- **Status pill cut to "Rea…":** the title took its full width first. Now the pill keeps its size (`fixedSize`, higher
+  layout priority) and "Sabih's Birdbrain" shrinks to fit (down to 60%).
+- **Empty band under the Ready card:** the button had extra padding and everything sat at the top. Now, with nothing
+  else on screen, the Ready card fills the height with the button centred in it, and "How BirdNET decides" and the
+  credit sit at the foot. With results the page flows as before.
+- **Credit line:** one sentence (an attributed string), so it wraps as text at large sizes, with "BirdNET" as an
+  underlined link (design guide §5).
+- **Checked:** the screenshot test now also shows Listen at the XL and accessibility-medium text sizes in dark; the
+  status word stays whole at both.
