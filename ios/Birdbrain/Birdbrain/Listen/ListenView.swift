@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 /// Listen in the web app's three layouts (DECISIONS.md #40, #59, #83, #110; on the iPhone #156, #162, #172), picked
@@ -24,6 +25,12 @@ struct ListenView: View {
     /// A finger is on the page or it is still coasting: no correction then, it would cut the scroll short.
     @State private var scrolling = false
     @Environment(\.palette) private var palette
+    /// The first-visit welcome (#176): shown in Listen's place until "Start identifying" or a sign-in.
+    @AppStorage(Welcome.doneKey) private var welcomeDone = false
+    @Query(Self.oneSighting) private var anySighting: [SightingRecord]
+    @Query(Self.oneRecording) private var anyRecording: [RecordingRecord]
+    private static var oneSighting: FetchDescriptor<SightingRecord> { var d = FetchDescriptor<SightingRecord>(); d.fetchLimit = 1; return d }
+    private static var oneRecording: FetchDescriptor<RecordingRecord> { var d = FetchDescriptor<RecordingRecord>(); d.fetchLimit = 1; return d }
     private let settings = AppSettings.shared
     private let account = Account.shared
 
@@ -40,7 +47,13 @@ struct ListenView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if layout == .birdamp {
+                if showsWelcome {
+                    WelcomeView {
+                        welcomeDone = true
+                        // Load the model now, so the first Start is quick (it is in the app: nothing downloads).
+                        Task { _ = try? await BirdModelHost.shared.load() }
+                    }
+                } else if layout == .birdamp {
                     BirdAmpView(model: model, showNotUsual: $showNotUsual) {
                         if showsLayoutButton { layoutButton }
                     }
@@ -59,6 +72,15 @@ struct ListenView: View {
                     .presentationDragIndicator(.visible)
             }
         }
+    }
+
+    private var showsWelcome: Bool {
+        #if DEBUG
+        // `-birdbrain.debugWelcome YES`: show it in the simulator, where things are saved already.
+        if UserDefaults.standard.bool(forKey: "birdbrain.debugWelcome") && !welcomeDone { return true }
+        #endif
+        return Welcome.shouldShow(done: welcomeDone, signedIn: account.user != nil,
+                                  hasSaved: !anySighting.isEmpty || !anyRecording.isEmpty)
     }
 
     private var layoutButton: some View {

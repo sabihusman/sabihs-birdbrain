@@ -129,6 +129,17 @@ struct ListenLayoutTests {
         #expect(!flip.on && !flip.turned)
     }
 
+    /// The welcome (#176): only a first visit sees it, with the web app's words.
+    @Test func welcomeOnlyOnAFirstVisit() {
+        #expect(Welcome.shouldShow(done: false, signedIn: false, hasSaved: false))
+        #expect(!Welcome.shouldShow(done: true, signedIn: false, hasSaved: false))
+        #expect(!Welcome.shouldShow(done: false, signedIn: true, hasSaved: false))
+        #expect(!Welcome.shouldShow(done: false, signedIn: false, hasSaved: true)) // used the app before the welcome
+        #expect(Welcome.title == "Who’s singing out there?")
+        #expect(Welcome.start == "Start identifying" && Welcome.features.count == 3)
+        #expect(Welcome.features.allSatisfy { !$0.rest.contains("MB") }) // nothing to download on the iPhone
+    }
+
     @MainActor @Test func pauseKeepsTheSessionClock() throws {
         let model = ListenModel(store: try SightingStore.inMemory())
         #expect(model.elapsed(at: .now) == 0)

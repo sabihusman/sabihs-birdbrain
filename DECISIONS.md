@@ -4555,3 +4555,21 @@ sample and relevant questions is a good touch because it orients the user on how
   Ask is open, the app stands upright (`Flip.holdUpright`, `turned` = on and not held), and it turns again when the
   sheet closes; stopping with the sheet open leaves it upright. Long names ("Ask about the Red-winged Blackbird") wrap
   to two lines instead of being cut. Checked in the simulator; `aSheetHoldsTheScreenUpright`; 105 unit tests pass.
+
+## 176. The welcome screen on the iPhone
+
+Dec 20, 2026. Sabih: "Start the welcome screen".
+
+- **As the web app (#68, #94):** on a first visit Listen shows the welcome card instead: the song thrush photo (the same
+  bundled file, `WelcomeThrush` in the asset catalogue, credited "Song thrush: Dion Art, CC BY-SA 4.0" with the
+  Commons link), "Who’s singing out there?", the pitch, the three lines with their icons (microphone, shield, person),
+  "Start identifying" as the one filled button, "Sign in" and "Create account" side by side (the account sheet opens in
+  that mode), and the small print. The header and tabs stay, so everything else works behind it.
+- **Different:** the iPhone app carries its bird model, so nothing downloads; "Private by design." says "the bird
+  model is already on your phone" instead of the download size. "Start identifying" takes the card down and loads the
+  model at once, so the first Start is quick; listening still starts with the next tap, as on the web app.
+- **Who sees it** (`Welcome.shouldShow`): nobody who tapped Start identifying (`birdbrain.welcome.v1`), is signed in, or
+  has anything saved (sightings or recordings), so everyone who used the app before it existed, Sabih included, never
+  sees it. Debug builds: `-birdbrain.debugWelcome YES` shows it until Start identifying, for the simulator.
+- **Checked:** `welcomeOnlyOnAFirstVisit`; 107 unit tests and the screen tests pass. In the simulator: the card, the
+  buttons on one line each, Create account opening the sheet in create mode, Start identifying to Ready.

@@ -8,7 +8,12 @@ struct SignInSheet: View {
     let account: Account
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
-    @State private var mode: Mode = .signIn
+    @State private var mode: Mode
+
+    init(account: Account, mode: Mode = .signIn) {
+        self.account = account
+        _mode = State(initialValue: mode)
+    }
     @State private var name = ""
     @State private var email = ""
     @State private var password = ""
