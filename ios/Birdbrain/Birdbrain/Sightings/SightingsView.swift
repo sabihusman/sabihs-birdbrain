@@ -7,6 +7,8 @@ import SwiftUI
 struct SightingsView: View {
     @Query(sort: \SightingRecord.lastTime, order: .reverse) private var sightings: [SightingRecord]
     @Environment(\.palette) private var palette
+    @Environment(\.modelContext) private var context
+    @State private var dayToDelete: Date?
 
     var body: some View {
         NavigationStack {
@@ -23,10 +25,12 @@ struct SightingsView: View {
                     List {
                         PageTitle("Sightings").listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 0, trailing: 4))
                         ForEach(days, id: \.day) { group in
-                            Section(group.day.formatted(.dateTime.weekday(.wide).day().month(.wide))) {
+                            Section {
                                 ForEach(group.items) { s in
                                     NavigationLink(value: s.id) { SightingRow(sighting: s) }
                                 }
+                            } header: {
+                                DayHeading(day: group.day) { dayToDelete = group.day }
                             }
                         }
                         .cardRows()
@@ -36,6 +40,7 @@ struct SightingsView: View {
                 }
             }
             .toolbar(.hidden, for: .navigationBar)
+            .deleteDayConfirmation(day: $dayToDelete, context: context)
             .navigationDestination(for: String.self) { id in
                 if let s = sightings.first(where: { $0.id == id }) { SightingDetailView(sighting: s) }
             }

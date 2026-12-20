@@ -12,6 +12,7 @@ struct RecordingsView: View {
     @Environment(\.palette) private var palette
     @State private var importer = Importer()
     @State private var picking = false
+    @State private var dayToDelete: Date?
 
     var body: some View {
         NavigationStack {
@@ -23,15 +24,23 @@ struct RecordingsView: View {
                         Text("No recordings yet. Windows with a bird are kept while you listen, or import a file.")
                             .foregroundStyle(palette.muted)
                     }
-                    ForEach(recordings) { r in
-                        NavigationLink(value: r.id) { RecordingCard(recording: r, birds: birds(in: r)) }
-                            .buttonStyle(.plain)
+                    // By day, newest first, each day with its delete button (#168).
+                    ForEach(days, id: \.day) { group in
+                        DayHeading(day: group.day) { dayToDelete = group.day }
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(palette.muted)
+                            .padding(.top, Metrics.s2)
+                        ForEach(group.items) { r in
+                            NavigationLink(value: r.id) { RecordingCard(recording: r, birds: birds(in: r)) }
+                                .buttonStyle(.plain)
+                        }
                     }
                 }
                 .padding(Metrics.s3)
             }
             .background(palette.page)
             .toolbar(.hidden, for: .navigationBar)
+            .deleteDayConfirmation(day: $dayToDelete, context: context)
             .navigationDestination(for: String.self) { id in
                 if let r = recordings.first(where: { $0.id == id }) { RecordingDetailView(recording: r, birds: birds(in: r)) }
             }
@@ -74,6 +83,11 @@ struct RecordingsView: View {
                 .font(.footnote).foregroundStyle(palette.muted)
         }
         .card(padding: Metrics.s4)
+    }
+
+    private var days: [(day: Date, items: [RecordingRecord])] {
+        let grouped = Dictionary(grouping: recordings) { Calendar.current.startOfDay(for: $0.createdAt) }
+        return grouped.keys.sorted(by: >).map { ($0, grouped[$0]!) }
     }
 
     /// The birds found in a recording: one entry per bird, most confident first.

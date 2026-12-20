@@ -89,6 +89,35 @@ struct SightingStoreTests {
         #expect(!FileManager.default.fileExists(atPath: file.path))
     }
 
+    /// Deleting a day (#168): that day's sightings, recordings and windows go; other days stay, and a sighting that ran
+    /// past midnight keeps its later windows.
+    @Test func deletingADayLeavesOtherDays() throws {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        let midnight = utc.startOfDay(for: t0).addingTimeInterval(86_400)
+        let store = try SightingStore.inMemory()
+        let clip = ([Float](repeating: 0, count: 4_800), "Detection window: European Robin")
+        try store.saveLive([.init(species: robin, confidence: 0.9)], time: t0, position: here, sessionId: "a", model: "v3.0", clip: clip)
+        try store.saveLive([.init(species: wren, confidence: 0.7)], time: t0 + 100, position: here, sessionId: "a", model: "v3.0")
+        // A wren sighting across midnight: one window before, one after.
+        try store.saveLive([.init(species: wren, confidence: 0.6)], time: midnight - 10, position: nil, sessionId: "b", model: "v3.0")
+        try store.saveLive([.init(species: wren, confidence: 0.8)], time: midnight + 5, position: nil, sessionId: "b", model: "v3.0")
+        try store.saveLive([.init(species: robin, confidence: 0.9)], time: midnight + 3_600, position: here, sessionId: "c", model: "v3.0", clip: clip)
+        let file = try #require(try store.context.fetch(FetchDescriptor<RecordingRecord>()).first { utc.isDate($0.createdAt, inSameDayAs: t0) }).fileURL
+
+        #expect(try store.contents(of: t0, calendar: utc) == .init(sightings: 2, recordings: 1))
+        #expect(try store.deleteDay(t0, calendar: utc) == .init(sightings: 2, recordings: 1))
+
+        #expect(try store.contents(of: t0, calendar: utc).isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: file.path))
+        let left = try allSightings(store)
+        #expect(left.count == 2)
+        let wrenLeft = try #require(left.first { $0.scientific == wren.scientific })
+        #expect(wrenLeft.firstTime == midnight + 5 && wrenLeft.hits == 1 && wrenLeft.peakConfidence == 0.8)
+        #expect(try store.context.fetchCount(FetchDescriptor<DetectionRecord>()) == 2)
+        #expect(try store.context.fetchCount(FetchDescriptor<RecordingRecord>()) == 1)
+    }
+
     @Test func detectionsCarryTheModelAndPosition() throws {
         let store = try SightingStore.inMemory()
         let saved = try store.saveLive([.init(species: robin, confidence: 0.7)], time: t0, position: here, sessionId: "a", model: "v3.0")

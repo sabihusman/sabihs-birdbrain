@@ -237,6 +237,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               `bash ios/scripts/fetch-onnxruntime.sh` before building; DECISIONS.md #151).
                               Saving: Storage/ (SwiftData detections, sightings, auto-saved raw WAV windows; the web
                               app's sighting and clip rules), Sightings tab (DECISIONS.md #152).
+                              Delete a day: trash button on each day's heading in Sightings and Recordings
+                              (Storage/DeleteDay.swift, SightingStore.deleteDay; DECISIONS.md #168).
                               Bird found: Alerts/BirdAlert.swift (NewBirdTracker, vibration + chime as system sounds),
                               Settings tab with both switches (Settings/, UserDefaults; DECISIONS.md #153).
                               Species page: Species/SpeciesPage.swift, Wiki/ (ports of wiki.ts, wiki-sections.ts,

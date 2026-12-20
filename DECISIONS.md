@@ -4354,3 +4354,20 @@ chart's place, its text kept under it.
 Dec 20, 2026. Sabih's screenshot: switching light/dark, "a box artifact shows around the heading text". The header's
 icon, title and pill had their own veil on top of the header background's veil, so mid-eclipse they sat in a darker
 rectangle. The veil is now on the background only; the switch still draws over it, lit.
+
+## 168. Delete a whole day (iPhone)
+
+Dec 20, 2026. Sabih: "there should be an easy way to delete all recordings and sightings for a particular day", for
+clearing out a day of testing the app.
+
+- **Where:** Sightings already lists by day; Recordings now does too. Each day's heading has a trash button
+  (`Storage/DeleteDay.swift`: `DayHeading`, `deleteDayConfirmation`). One question, naming the day and what goes
+  ("2 sightings and 1 recording will be deleted from this phone. This can't be undone."), then "Delete this day".
+- **What goes** (`SightingStore.deleteDay`): the day's sightings (by last time, as the list groups them) with their
+  windows, the day's recordings (by when they were made) with their sound files and windows, and any other window
+  heard that day. A sighting from another day that lost windows is rebuilt from the rest (a sighting across midnight
+  keeps the later windows), or goes if none are left; a recording from another day whose windows all went goes too,
+  as when one sighting is deleted. On this phone only: the account's bird list is not touched.
+- **Checked:** `deletingADayLeavesOtherDays` (two days and a sighting across midnight, a fixed UTC calendar), and by
+  hand in the simulator with seeded sightings: the counts in the question, the day gone from both tabs, the other
+  day left. 91 tests.

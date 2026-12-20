@@ -179,4 +179,68 @@ final class SightingStore {
         }
         try context.save()
     }
+
+    // MARK: A whole day (#168)
+
+    /// What a day holds, as the lists show it: sightings by their last time, recordings by when they were made.
+    struct DayContents: Equatable {
+        var sightings = 0
+        var recordings = 0
+        var isEmpty: Bool { sightings == 0 && recordings == 0 }
+    }
+
+    static func dayRange(_ day: Date, calendar: Calendar = .current) -> Range<Date> {
+        let start = calendar.startOfDay(for: day)
+        return start..<(calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400))
+    }
+
+    func contents(of day: Date, calendar: Calendar = .current) throws -> DayContents {
+        let r = Self.dayRange(day, calendar: calendar)
+        let (a, b) = (r.lowerBound, r.upperBound)
+        return DayContents(
+            sightings: try context.fetchCount(FetchDescriptor<SightingRecord>(predicate: #Predicate { $0.lastTime >= a && $0.lastTime < b })),
+            recordings: try context.fetchCount(FetchDescriptor<RecordingRecord>(predicate: #Predicate { $0.createdAt >= a && $0.createdAt < b })))
+    }
+
+    /// Deletes everything from one day: its sightings with their windows, its recordings with their sound and windows,
+    /// and any other window heard that day. A sighting from another day that lost windows is rebuilt from the rest
+    /// (or goes, if none are left); a recording from another day whose windows all went goes too, as when deleting
+    /// one sighting. Returns what was deleted.
+    @discardableResult
+    func deleteDay(_ day: Date, calendar: Calendar = .current) throws -> DayContents {
+        let r = Self.dayRange(day, calendar: calendar)
+        let (a, b) = (r.lowerBound, r.upperBound)
+        let sightings = try context.fetch(FetchDescriptor<SightingRecord>(predicate: #Predicate { $0.lastTime >= a && $0.lastTime < b }))
+        let recordings = try context.fetch(FetchDescriptor<RecordingRecord>(predicate: #Predicate { $0.createdAt >= a && $0.createdAt < b }))
+        let sightingIds = Set(sightings.map(\.id)), recordingIds = Set(recordings.map(\.id))
+
+        let all = try context.fetch(FetchDescriptor<DetectionRecord>())
+        let going = all.filter { d in
+            r.contains(d.time) || d.sightingId.map(sightingIds.contains) == true || d.recordingId.map(recordingIds.contains) == true
+        }
+        let goingIds = Set(going.map(\.id))
+        let otherSightings = Set(going.compactMap(\.sightingId)).subtracting(sightingIds)
+        let otherRecordings = Set(going.compactMap(\.recordingId)).subtracting(recordingIds)
+
+        going.forEach(context.delete)
+        sightings.forEach(context.delete)
+        for rec in recordings {
+            try? FileManager.default.removeItem(at: rec.fileURL)
+            context.delete(rec)
+        }
+        let left = all.filter { !goingIds.contains($0.id) }
+        for sid in otherSightings {
+            guard let s = try context.fetch(FetchDescriptor<SightingRecord>(predicate: #Predicate { $0.id == sid })).first else { continue }
+            let rest = left.filter { $0.sightingId == sid }.sorted { $0.time < $1.time }
+            if rest.isEmpty { context.delete(s) } else { s.rebuild(from: rest) }
+        }
+        for rid in otherRecordings where !left.contains(where: { $0.recordingId == rid }) {
+            if let rec = recording(id: rid) {
+                try? FileManager.default.removeItem(at: rec.fileURL)
+                context.delete(rec)
+            }
+        }
+        try context.save()
+        return DayContents(sightings: sightings.count, recordings: recordings.count)
+    }
 }
