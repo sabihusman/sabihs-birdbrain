@@ -2,10 +2,13 @@ import CoreLocation
 
 /// The phone's position for BirdNET's location filter (DECISIONS.md #150), as the web app's `getCurrentPosition`
 /// (`src/app/location.ts`): one approximate fix (about a kilometre is plenty for a species range), a reading up to
-/// five minutes old is fine, and an "Approximate location" choice in iOS works too. The position never leaves the
-/// phone: it only goes into the location model.
+/// five minutes old is fine, and an "Approximate location" choice in iOS works too. The position stays on the phone,
+/// except what "Ask about this bird" sends for a member's question: a region code, and for a "near me" question the
+/// position rounded to about 10 km, shown in the Ask box before sending (`AskRegion`, #159).
 @Observable
 final class LocationService: NSObject, CLLocationManagerDelegate {
+    /// One for the app: Listen's filter and Ask's region read the same fix.
+    static let shared = LocationService()
     enum Status: Equatable {
         case idle
         case locating

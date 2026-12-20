@@ -4165,3 +4165,34 @@ Dec 20, 2026. Sabih: "Start the import" (the V2 plan in CLAUDE.md: "import the P
   `sightingsToCsv` and `sightingsToGeoJson`; `WebImportTests` reads both back against the originals, imports CSV then
   GeoJSON (4 added, then 0 added and 3 skipped), checks the V3.0 name, and CSV edge cases and wrong files (66 tests
   pass). Not yet tried with a real export from Sabih's web app.
+
+## 159. Accounts on the iPhone: the same server and accounts, sign-in, and "Ask about this bird"
+
+Dec 20, 2026. Sabih: "Start accounts". This step: signing in and Ask; friends, sharing the bird list, My account
+(name, password, delete) and the admin pages are later steps.
+
+- **Server unchanged:** the app calls `https://bird-brain.duckdns.org` as the web app's `ApiClient` does (JSON,
+  `Authorization: Bearer`). CORS only concerns browsers, and the login, sign-up and verify routes call Better Auth from
+  inside the server without the request's headers, so its trusted-origins check never sees the app; signed-in calls
+  carry the bearer token as the web app's do. Checked live with read-only requests: `/health` 200, `/v1/ai-services`
+  200, `/v1/me/birds` without a token 401 `unauthorized`.
+- **Sign-in** (`Account`, `SignInSheet`): email and password; a verified member gets a session at once, the admin or
+  an address never proven gets a challenge and types the 6-digit emailed code (#129); "Create an account" (name
+  optional, 8–128 characters twice) always confirms with a code and then waits for approval; "Forgot your password?"
+  sends the web app's reset link. The web app's error words (`describeApiError`). The session (token, expiry, user) is
+  kept in the Keychain (this device only, after first unlock), never in UserDefaults; Settings re-checks it
+  (`/v1/auth/refresh`) and a 401 signs the phone out. Settings › Account shows the name, email and status (Member,
+  Admin, Waiting for approval) and Sign out. Signing in stays optional.
+- **Ask about this bird** (`AskBox`, on species pages, approved members only; locked notes otherwise, as
+  `ask-box.ts`): 3–500 characters, the answer with cited sections and sources, the web app's warning and its "Sends:
+  species, question, region …" line. `AskRegion` ports `src/geo/region.ts` (five boxes, the Mississippi line,
+  `isNearbyQuestion`, `shapeAskRequest`, `roundCoordinate`); on 387 seeded points and ten questions it gives exactly the
+  web app's answers (`ask-region.json` from `export-ios-fixtures.mts`). The position comes from the app's one
+  `LocationService` (Listen's last fix); none means "location off" and region "none".
+- **Location wording corrected:** with Ask, a rough area can leave the phone, so the location permission text now
+  reads "It stays on your iPhone, except a rough area sent with a question you choose to ask."
+- **Found while testing:** a sheet attached to a view inside a List row closed itself as the row redrew; the sign-in
+  sheets are now on the page.
+- **Not yet tried with a real account** (that needs Sabih's sign-in on the phone). Tests: `AccountTests` (regions,
+  nearby questions, the shaped request, both login answers, error words, the Keychain), the sign-in sheet in the
+  screenshot test; 71 unit tests pass.

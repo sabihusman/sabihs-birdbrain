@@ -11,6 +11,7 @@ struct SettingsView: View {
     @Environment(\.modelContext) private var context
     @State private var picking = false
     @State private var importResult: String?
+    @State private var signingIn = false
 
     /// Reads a web app export and adds its sightings (#158).
     private func importFile(_ url: URL) {
@@ -31,6 +32,7 @@ struct SettingsView: View {
             Form {
                 PageTitle("Settings").listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 0, trailing: 4))
                 Group {
+                    AccountSection(account: .shared, signingIn: $signingIn)
                     Section {
                         Toggle("Vibrate", isOn: $settings.vibrateOnBird)
                         Toggle("Play a sound", isOn: $settings.soundOnBird)
@@ -69,6 +71,7 @@ struct SettingsView: View {
             .themedList()
             .tint(palette.accent)
             .toolbar(.hidden, for: .navigationBar)
+            .sheet(isPresented: $signingIn) { SignInSheet(account: .shared) }
             .fileImporter(isPresented: $picking,
                           allowedContentTypes: [.commaSeparatedText, .json, UTType(filenameExtension: "geojson") ?? .json, .plainText]) { result in
                 if case .success(let url) = result { importFile(url) }

@@ -53,7 +53,7 @@ final class ListenModel {
     private(set) var locationConfidences: [Float]?
     /// The BirdNET week the filter was worked out for (the position itself is not kept).
     private(set) var filterWeek: Int?
-    let location = LocationService()
+    let location = LocationService.shared
     /// Seconds the model took for the newest window.
     private(set) var lastInferenceSeconds: Double?
     private(set) var modelError: String?

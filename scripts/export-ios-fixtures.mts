@@ -11,7 +11,8 @@
  * groupIntoAreas (src/geo/areas.ts) makes of them, with formatNear's titles (DECISIONS.md #155). And eclipse.json:
  * the eclipse switch's eclipseLook and eclipseEase over their range (src/ui/components/eclipse-toggle.ts, #156). And
  * web-export.csv / web-export.geojson / web-export-sightings.json: sightings written by the web app's own exporters
- * (src/export/csv.ts, geojson.ts) and the rows they came from, for the iPhone's import (#158).
+ * (src/export/csv.ts, geojson.ts) and the rows they came from, for the iPhone's import (#158). And ask-region.json:
+ * regionFor and shapeAskRequest (src/geo/region.ts) on seeded points and sample questions (#159).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -25,6 +26,7 @@ import { eclipseEase, eclipseLook } from '../src/ui/components/eclipse-toggle';
 import { sightingsToCsv } from '../src/export/csv';
 import { sightingsToGeoJson } from '../src/export/geojson';
 import type { SightingRecord } from '../src/storage/types';
+import { isNearbyQuestion, regionFor, shapeAskRequest } from '../src/geo/region';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'ios/Birdbrain/BirdbrainTests/Fixtures');
@@ -115,5 +117,24 @@ const webSightings: SightingRecord[] = [
 writeFileSync(join(out, 'web-export.csv'), sightingsToCsv(webSightings));
 writeFileSync(join(out, 'web-export.geojson'), JSON.stringify(sightingsToGeoJson(webSightings), null, 2) + '\n');
 writeFileSync(join(out, 'web-export-sightings.json'), JSON.stringify(webSightings, null, 1) + '\n');
+
+// Points across the five regions, their edges and the Mississippi between Iowa and Illinois, plus a few far away.
+seed = 159;
+const regionPoints = [
+  ...Array.from({ length: 300 }, () => [36 + rand() * 25, -126 + rand() * 52]),
+  ...Array.from({ length: 80 }, () => [40.3 + rand() * 2.3, -91.6 + rand() * 1.5]),
+  [41.52, -90.58], [42.5, -90.65], [40.39, -91.4], [49.0, -110.0], [52.52, 13.405], [-33.9, 151.2], [0, 0],
+].map(([lat, lon]) => [Number(lat.toFixed(5)), Number(lon.toFixed(5))]);
+const questions = ['What does it eat?', 'Is it common near me?', 'Seen nearby recently?', 'Any around here?', 'How LOCAL is it?',
+  'Does it nest in my state?', 'Where does it winter?', 'Is it rare in this county?', 'Is it nearly extinct?', 'closer to me?'];
+writeFileSync(
+  join(out, 'ask-region.json'),
+  JSON.stringify({
+    regions: regionPoints.map(([lat, lon]) => [lat, lon, regionFor(lat, lon)]),
+    nearby: questions.map((q) => [q, isNearbyQuestion(q)]),
+    shaped: questions.slice(0, 4).map((q) => shapeAskRequest('Turdus migratorius', q, { lat: 41.6721, lon: -93.6983 })),
+    shapedNoLocation: shapeAskRequest('Turdus migratorius', 'Is it common near me?', null),
+  }) + '\n',
+);
 
 console.log(`species-colors.tsv: ${colorRows.length} names; birdnet-weeks.tsv: ${weekRows.length} days`);

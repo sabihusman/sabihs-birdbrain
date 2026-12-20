@@ -26,6 +26,11 @@ struct BirdbrainUITests {
             app.tabBars.buttons[tab].tap()
             shoot("\(tab.lowercased())-\(theme)")
         }
+        // Settings is open: the way in to an account.
+        app.buttons["Sign in or create an account"].firstMatch.tap()
+        #expect(app.buttons["Forgot your password?"].waitForExistence(timeout: 5))
+        shoot("signin-\(theme)")
+        app.buttons["Close"].tap()
         app.tabBars.buttons["Listen"].tap()
         // Half-way through the eclipse: the veil and the corona.
         app.buttons["Dark mode"].firstMatch.tap()

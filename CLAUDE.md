@@ -250,6 +250,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               Audio/FileImport.swift (planWindows, 60 s cap); one model for all: BirdModelHost (#157).
                               Web exports: Storage/WebImport.swift reads the CSV / GeoJSON (Settings › From the web
                               app), V2.4 names under V3.0's via v24-names.json, same id never twice (DECISIONS.md #158).
+                              Accounts: Account/ (APIClient to bird-brain.duckdns.org with a bearer token in the Keychain,
+                              sign-in with the emailed code, Ask about this bird with AskRegion = region.ts; #159).
 ```
 
 ## Run, test, deploy

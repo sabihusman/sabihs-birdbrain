@@ -10,6 +10,7 @@ struct SpeciesPage: View {
     @State private var summary: WikiClient.SummaryResult?
     @State private var sections: WikiClient.SectionsResult?
     private let wiki = WikiClient()
+    @State private var signingIn = false
 
     init(species: Species) {
         self.species = species
@@ -37,11 +38,13 @@ struct SpeciesPage: View {
                 }
             }
             Section("About this bird") { summaryView }
+            AskBox(species: species, account: .shared, signingIn: $signingIn)
             sectionsView
             }
             .cardRows()
         }
         .themedList()
+        .sheet(isPresented: $signingIn) { SignInSheet(account: .shared) }
         .navigationTitle(species.common)
         .navigationBarTitleDisplayMode(.inline)
         .task {
