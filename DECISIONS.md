@@ -4400,3 +4400,25 @@ jumped to the newest bird card: he likes that, but wants it off while the visual
   the alphas were cut until the pitch colours survive. The camera sits further back and higher so the whole canopy
   is in view from every side (`birdsStayInView` checks 24 directions, wide and narrow); labels are kept inside the
   frame (`keepInside`). Before, a bird's box could leave the frame (seen in the simulator).
+
+## 170. The first 3D look again, in glowing strips, quick with the sound (iPhone)
+
+Dec 20, 2026. Sabih, on #169's tree: "i prefered the previous stlye just higher fidelity and smoother but quick
+animations to match the sounds of the birds".
+
+- **Look:** #165's scene again (the golden-angle cloud of bands, the web between them, lines to each bird's box, the
+  square grid, labels), drawn with #169's renderer: every line a camera-facing strip with a bright core and soft
+  halo, every band a soft round light sized by its energy, a light in each box, full density, 4× multisampling. The
+  tree (trunk, crystals, rings, trails, running lights, radar floor, dust) is gone.
+- **Motion:** a band follows the sound within about 25 ms up and 110 ms down (`Scene3D.respond`, exponential, the
+  same at 60 or 120 frames a second; before, a fall took about a third of a second), after `punch` (a smoothstep)
+  sinks the background and keeps calls loud, so each note of a call flicks the points and lines. Confidences glide in
+  0.35 s (0.6 s before).
+- **In view:** birds sit on a ring of 1.5 (1.7 before) with the camera at 5.4; `birdsStayInView` checks every box
+  corner from 24 directions on a wide and a narrow view.
+- **Holding still, measured:** logging the scroll numbers in the simulator showed #169's correction is exact (the
+  page above the visuals grew 324 points, the offset moved 468 → 793); my doubts came from reading the position while
+  a swipe was still coasting. Two changes: the correction runs after the layout pass (at the page's bottom there is
+  nowhere to scroll until it has grown), and not while a finger is down or the page is coasting
+  (`onScrollPhaseChange`), where it could cut a scroll short. Measured settled: the 3D view's top at 646 before the
+  first bird card and 636 after six detections (simulator tool points, about 5 on screen).

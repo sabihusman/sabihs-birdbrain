@@ -42,8 +42,6 @@ struct BirdField3DView: UIViewRepresentable {
         private var shown: [String: Float] = [:]
         private var yaw: Float = 0, pitch: Float = 0
         private var labels: [String: UILabel] = [:]
-        /// The spectrum a moment ago, several times over, oldest first: the trunk's trails.
-        private var trail: [Scene3D.Snapshot] = []
 
         init(visuals: LiveVisuals) { self.visuals = visuals }
 
@@ -63,9 +61,9 @@ struct BirdField3DView: UIViewRepresentable {
             last = now
             let time = Float(now - start)
 
-            // The spectrum: rises at once, falls back gently.
+            // The spectrum, following the sound closely: each note of a call flicks the points and lines (#170).
             let target = Scene3D.bandEnergies(columnDb: visuals.latestColumnDb, topDb: visuals.spectrumTopDb)
-            for i in 0..<energies.count { energies[i] = target[i] > energies[i] ? target[i] : energies[i] * (1 - min(1, dt * 3)) + target[i] * min(1, dt * 3) }
+            for i in 0..<energies.count { energies[i] = Scene3D.respond(energies[i], to: Scene3D.punch(target[i]), dt: dt) }
 
             // The birds: the newest window's top candidates, confidences gliding between windows.
             let latest = (visuals.points.last?.probs ?? [:]).filter { $0.key.isBird }.sorted { $0.value > $1.value }.prefix(Scene3D.maxBirds)
@@ -81,11 +79,7 @@ struct BirdField3DView: UIViewRepresentable {
             }
             shown = shown.filter { keep.contains($0.key) }
 
-            let frame = Scene3D.build(energies: energies, birds: birds, time: time, trail: trail)
-            if time - (trail.last?.time ?? -1) > 0.07 {
-                trail.append(.init(energies: energies, time: time))
-                if trail.count > 6 { trail.removeFirst() }
-            }
+            let frame = Scene3D.build(energies: energies, birds: birds, time: time)
             let size = view.drawableSize
             let vp = Scene3D.viewProjection(aspect: Float(size.width / max(1, size.height)), time: time, yaw: yaw, pitch: pitch)
             renderer.draw(frame, viewProjection: vp, time: time, size: SIMD2(Float(size.width), Float(size.height)),
@@ -93,7 +87,7 @@ struct BirdField3DView: UIViewRepresentable {
             placeLabels(frame.anchors, vp: vp, in: view)
         }
 
-        /// "Redpoll 0.93" above each crystal, in the bird's colour, following it as the camera moves.
+        /// "Redpoll 0.93" above each box, in the bird's colour, following it as the camera moves.
         private func placeLabels(_ anchors: [Scene3D.Anchor], vp: simd_float4x4, in view: MTKView) {
             var used = Set<String>()
             var wanted: [(UILabel, CGPoint)] = []

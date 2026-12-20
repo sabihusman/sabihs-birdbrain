@@ -262,8 +262,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               server tests live under ServerTests, serialized, FakeServer registered for the whole run; #163).
                               Live visuals: Viz/ (VizMath ports colormap.ts / autoscale.ts with vDSP; LiveVisuals keeps the
                               waveform, spectrogram, timeline; shown under "How BirdNET decides"; #164).
-                              3D view: Viz3D/ (Scene3D builds a "sound tree" of glowing strips and lights from the spectrum
-                              and top birds, Renderer3D draws with Metal, shaders compiled from source; #165, #166, #169).
+                              3D view: Viz3D/ (Scene3D builds a web of glowing strips and lights from the spectrum and the
+                              top birds' boxes, Renderer3D draws with Metal, shaders compiled from source; #165, #169, #170).
                               While the visuals are open Listen scrolls by the height a new bird card adds, so they hold still.
                               Simulator: `-birdbrain.fakeMic <wav>` (debug builds) plays a file as the microphone (#169).
 ```

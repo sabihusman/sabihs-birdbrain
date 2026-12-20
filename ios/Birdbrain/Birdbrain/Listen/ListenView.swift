@@ -11,6 +11,8 @@ struct ListenView: View {
     /// scrolled by exactly the height that was added. (#166's `scrollPosition(id:)` pulled the page back every window.)
     @State private var scroll = ScrollPosition()
     @State private var offsetY: CGFloat = 0
+    /// A finger is on the page or it is still coasting: no correction then, it would cut the scroll short.
+    @State private var scrolling = false
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -34,8 +36,11 @@ struct ListenView: View {
                             .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .named("listen")).minY }) { old, new in
                                 let delta = new - old
                                 // Only while listening with the visuals open and in view; closed, a new card shows as before.
-                                guard howOpen, model.isActive, abs(delta) > 0.5, old - offsetY < geo.size.height else { return }
-                                scroll.scrollTo(y: max(0, offsetY + delta))
+                                guard howOpen, model.isActive, !scrolling, abs(delta) > 0.5, old - offsetY < geo.size.height else { return }
+                                // After this layout pass: at the bottom of the page there is nowhere to scroll to until
+                                // the page has grown (seen in the simulator: the correction was lost one run in two).
+                                let target = max(0, offsetY + delta)
+                                DispatchQueue.main.async { scroll.scrollTo(y: target) }
                             }
                         credit.id("credit")
                     }
@@ -47,6 +52,7 @@ struct ListenView: View {
                 }
                 .scrollPosition($scroll)
                 .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y }) { _, y in offsetY = y }
+                .onScrollPhaseChange { _, phase in scrolling = phase != .idle }
             }
             .background(palette.page)
             .toolbar(.hidden, for: .navigationBar)

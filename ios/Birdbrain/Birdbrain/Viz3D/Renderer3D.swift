@@ -3,7 +3,7 @@ import MetalKit
 import simd
 
 /// Draws a `Scene3D.Frame` with Metal (DECISIONS.md #165, #169): every line is a soft glowing strip facing the camera
-/// (a bright core in a wider halo, with light running along the strands), every point a soft round light, all blended
+/// (a bright core in a wider halo), every point a soft round light, all blended
 /// additively on black so that crowded strands glow. Draws into the view's drawable, or into an offscreen texture (for
 /// tests and pictures).
 final class Renderer3D {

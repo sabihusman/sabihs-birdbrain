@@ -2,20 +2,18 @@ import CoreGraphics
 import Foundation
 import simd
 
-/// The 3D view's scene (DECISIONS.md #165, redrawn as a "sound tree" in #169), built fresh every frame from live data:
-/// part truth, part art.
+/// The 3D view's scene (DECISIONS.md #165; drawn with glowing strips since #169, in the first look again since #170),
+/// built fresh every frame from live data: part truth, part art.
 ///
-/// Truth: the trunk is the live spectrum, 64 bands wound up a spiral (0 Hz at the base, 15 kHz at the top), each band
-/// pushed out and lit by its energy against the spectrogram's own 60 dB window. Each crystal in the canopy is one of
-/// BirdNET's top candidates in its species colour, sized and raised by its confidence (smoothed between the 1.5 s
-/// windows), with a ring round it filled to that confidence and a label with its name and number.
-/// Art: the spiral and its fading trails, the colour of pitch (amber, pink, violet, blue), the curved strands from loud
-/// bands up to likely birds with light running along them (brighter where a loud band meets a confident bird), the
-/// radar floor rippling with loudness, the dust, the slow drift of the camera.
+/// Truth: each box is one of BirdNET's top candidates in its own colour, sized and lit by its confidence (smoothed
+/// between the 1.5 s windows), labelled with its name and confidence; every point is one band of the live spectrum
+/// (64 bands, 0 Hz at the bottom to 15 kHz at the top), pushed outwards and brightened by its energy, following the
+/// sound within a few hundredths of a second.
+/// Art: where the bands sit (a golden-angle spiral), the web between them, the lines fanning from bands to birds
+/// (brighter where a loud band meets a confident bird), the grid, the glow, and the slow drift of the camera.
 nonisolated enum Scene3D {
     static let bands = 64
     static let maxBirds = 5
-    static let floorY: Float = -1.25
 
     /// One corner of a glowing strip (a line from `a` to `b`, `params` = side ±1, end 0/1, half-width in points, place
     /// along its strand for the running light or -1) or of a round sprite at `a` (`params` = corner x, y ±1, radius in
@@ -42,12 +40,6 @@ nonisolated enum Scene3D {
         let rgb: SIMD3<Float>
     }
 
-    /// An earlier moment of the spectrum, for the trails.
-    struct Snapshot {
-        let energies: [Float]
-        let time: Float
-    }
-
     struct Frame {
         var ribbons: [Vertex] = []
         var sprites: [Vertex] = []
@@ -68,38 +60,42 @@ nonisolated enum Scene3D {
         }
     }
 
-    /// Smooths confidences towards each window's values, so crystals glide instead of jumping every 1.5 s.
-    static func ease(_ current: Float, toward target: Float, dt: Float, seconds: Float = 0.6) -> Float {
+    /// Smooths confidences towards each window's values, so boxes glide instead of jumping every 1.5 s.
+    static func ease(_ current: Float, toward target: Float, dt: Float, seconds: Float = 0.35) -> Float {
         current + (target - current) * min(1, dt / seconds)
+    }
+
+    /// Makes calls stand out from the background: quiet bands sink, loud ones stay loud.
+    static func punch(_ e: Float) -> Float { e * e * (3 - 2 * e) }
+
+    /// A band following the sound: up within about 25 ms, down within about 110 ms: quick enough to flick with each
+    /// note of a call, smooth enough not to flicker (the same at any frame rate).
+    static func respond(_ current: Float, to target: Float, dt: Float) -> Float {
+        let seconds: Float = target > current ? 0.025 : 0.11
+        return current + (target - current) * (1 - exp(-dt / seconds))
     }
 
     // MARK: Shape
 
-    /// Where band `i` sits: about four turns up the trunk, pushed out by its energy; the whole spiral turns slowly.
+    /// Where band `i` sits: a spiral up the frequency axis, pushed out by its energy.
     static func bandPosition(_ i: Int, energy: Float, time: Float) -> SIMD3<Float> {
+        let golden: Float = 2.399_963
         let t = Float(i) / Float(bands - 1)
-        let angle = Float(i) * 0.42 + time * 0.35
-        let radius = 0.2 + 0.8 * energy
-        return SIMD3(radius * cos(angle), -1 + 1.8 * t, radius * sin(angle))
+        let angle = Float(i) * golden + time * 0.05
+        let radius = 0.3 + 0.65 * energy + 0.08 * sin(Float(i) * 0.7 + time * 0.3)
+        return SIMD3(radius * cos(angle), -1 + 2 * t, radius * sin(angle))
     }
 
-    /// The colour of pitch: amber at the base, through pink and violet to blue at the top.
-    static func bandColor(_ i: Int) -> SIMD3<Float> {
-        let stops: [SIMD3<Float>] = [[1, 0.6, 0.2], [1, 0.22, 0.42], [0.78, 0.32, 1], [0.3, 0.62, 1]]
-        let x = Float(i) / Float(bands - 1) * Float(stops.count - 1)
-        let k = min(stops.count - 2, Int(x))
-        return simd_mix(stops[k], stops[k + 1], SIMD3(repeating: x - Float(k)))
-    }
-
-    /// Where a bird's crystal sits: in the canopy above the trunk, in its own direction from a hash of its name (so
-    /// it keeps its place), higher the more confident it is.
+    /// Where a bird's box sits: its own direction from a hash of its name, so it keeps its place, on a ring outside
+    /// the cloud; more confident birds float higher.
     static func birdPosition(scientific: String, confidence: Float, time: Float) -> SIMD3<Float> {
-        let angle = Float(SpeciesColor.hash(scientific) % 3600) / 3600 * 2 * .pi + time * 0.03
-        let radius: Float = 1.05
-        return SIMD3(radius * cos(angle), 0.7 + 0.8 * confidence, radius * sin(angle))
+        let angle = Float(SpeciesColor.hash(scientific) % 3600) / 3600 * 2 * .pi + time * 0.02
+        let radius: Float = 1.5
+        return SIMD3(radius * cos(angle), -0.4 + 1.2 * confidence, radius * sin(angle))
     }
 
-    static func crystalRadius(_ confidence: Float) -> Float { 0.09 + 0.15 * confidence }
+    /// Half the side of a bird's box.
+    static func boxHalf(_ confidence: Float) -> Float { 0.05 + 0.13 * confidence }
 
     // MARK: Drawing
 
@@ -118,127 +114,46 @@ nonisolated enum Scene3D {
         }
     }
 
-    private static func circle(_ out: inout [Vertex], center: SIMD3<Float>, radius: Float, segments: Int,
-                               width: Float, color: (Int) -> SIMD4<Float>) {
-        var last = center + SIMD3(radius, 0, 0)
-        for s in 1...segments {
-            let angle = Float(s) / Float(segments) * 2 * .pi
-            let next = center + SIMD3(radius * cos(angle), 0, radius * sin(angle))
-            let c = color(s - 1)
-            ribbon(&out, last, next, c, c, width: width)
-            last = next
-        }
-    }
-
-    private static func hash01(_ n: Int, _ salt: Int) -> Float {
-        var x = UInt32(truncatingIfNeeded: n &* 374_761_393 &+ salt &* 668_265_263)
-        x = (x ^ (x >> 13)) &* 1_274_126_177
-        return Float((x ^ (x >> 16)) & 0xFFFF) / 65_535
-    }
-
-    static func build(energies: [Float], birds: [Bird], time: Float, trail: [Snapshot] = []) -> Frame {
+    static func build(energies: [Float], birds: [Bird], time: Float) -> Frame {
         var f = Frame()
-        let loudness = energies.reduce(0, +) / Float(max(1, energies.count))
-
-        // The stage: a radar floor, rippling with loudness.
-        for (k, r) in ([0.6, 1.2, 1.8, 2.4] as [Float]).enumerated() {
-            let c = SIMD4<Float>(0.6, 0.7, 1, 0.07 - 0.01 * Float(k))
-            circle(&f.ribbons, center: [0, floorY, 0], radius: r, segments: 48, width: 1) { _ in c }
+        // The faint 3D grid: a floor and a back wall.
+        let g = SIMD4<Float>(1, 1, 1, 0.05)
+        for k in -4...4 {
+            let x = Float(k) * 0.5
+            ribbon(&f.ribbons, [x, -1.2, -2], [x, -1.2, 2], g, g, width: 0.6)
+            ribbon(&f.ribbons, [-2, -1.2, x], [2, -1.2, x], g, g, width: 0.6)
+            ribbon(&f.ribbons, [x, -1.2, -2], [x, 1.6, -2], g, g, width: 0.6)
         }
-        for k in 0..<12 {
-            let a = Float(k) / 12 * 2 * .pi
-            let c = SIMD4<Float>(0.6, 0.7, 1, 0.04)
-            ribbon(&f.ribbons, [0.6 * cos(a), floorY, 0.6 * sin(a)], [2.4 * cos(a), floorY, 2.4 * sin(a)], c, c, width: 1)
-        }
-        for k in 0..<2 {
-            let phase = (time * 0.22 + Float(k) * 0.5).truncatingRemainder(dividingBy: 1)
-            let c = SIMD4<Float>(1, 0.5, 0.7, (1 - phase) * (0.04 + 0.3 * loudness))
-            circle(&f.ribbons, center: [0, floorY, 0], radius: 0.2 + phase * 2.4, segments: 48, width: 1.6) { _ in c }
-        }
-        // Dust, rising slowly.
-        for n in 0..<90 {
-            let rise = (hash01(n, 3) + time * (0.01 + 0.02 * hash01(n, 4))).truncatingRemainder(dividingBy: 1)
-            let p = SIMD3<Float>((hash01(n, 1) - 0.5) * 4.6, floorY + rise * 3.1, (hash01(n, 2) - 0.5) * 4.6)
-            let twinkle = 0.5 + 0.5 * sin(time * (0.6 + hash01(n, 5)) + Float(n))
-            sprite(&f.sprites, p, SIMD4(0.8, 0.85, 1, 0.06 + 0.16 * twinkle), radius: 1.6)
-        }
-
-        // The trunk's trails: where the spiral was a moment ago, fading.
-        for (k, snap) in trail.enumerated() where snap.energies.count == bands {
-            let age = Float(k + 1) / Float(trail.count + 1) // older first
-            var last = bandPosition(0, energy: snap.energies[0], time: snap.time)
-            for i in 1..<bands {
-                let p = bandPosition(i, energy: snap.energies[i], time: snap.time)
-                let e = (snap.energies[i] + snap.energies[i - 1]) / 2
-                let c = SIMD4(bandColor(i), age * (0.02 + 0.1 * e))
-                ribbon(&f.ribbons, last, p, c, c, width: 1.1)
-                last = p
-            }
-        }
-
-        // The trunk now: the spiral, a spoke from the axis to each band, and a light on each band.
         let positions = (0..<bands).map { bandPosition($0, energy: energies[$0], time: time) }
-        let axis = SIMD4<Float>(1, 1, 1, 0.08)
-        ribbon(&f.ribbons, [0, -1, 0], [0, 0.8, 0], axis, axis, width: 1)
-        for i in 0..<bands {
-            let e = energies[i], rgb = bandColor(i), p = positions[i]
-            ribbon(&f.ribbons, [0, p.y, 0], p, SIMD4(rgb, 0.01), SIMD4(rgb, 0.03 + 0.14 * e), width: 1)
-            if i > 0 {
-                let e0 = energies[i - 1]
-                ribbon(&f.ribbons, positions[i - 1], p, SIMD4(bandColor(i - 1), 0.16 + 0.4 * e0), SIMD4(rgb, 0.16 + 0.4 * e), width: 1.5)
-            }
-            sprite(&f.sprites, p, SIMD4(simd_mix(rgb, SIMD3(repeating: 1), SIMD3(repeating: 0.35 * e)), 0.2 + 0.45 * e),
-                   radius: 1.8 + 4 * e)
+        for (i, p) in positions.enumerated() {
+            let e = energies[i]
+            // Loud bands glow warm, bright and large; quiet ones are faint and cool.
+            sprite(&f.sprites, p, SIMD4(0.75 + 0.25 * e, 0.55 + 0.3 * e, 0.85, 0.25 + 0.75 * e), radius: 1.4 + 2.6 * e)
         }
-
-        // The canopy: a crystal per bird, and strands up to it from the loudest bands.
-        let loudest = (0..<bands).filter { energies[$0] > 0.12 }.sorted { energies[$0] > energies[$1] }.prefix(14)
+        // The spectrum's own web: each band joined to its neighbour and to three fixed others, lit by their energy.
+        for i in 0..<bands {
+            for j in [i + 1, (i * 7 + 3) % bands, (i * 13 + 5) % bands, (i * 29 + 11) % bands] where j < bands && j != i {
+                let e = min(energies[i], energies[j])
+                let c = SIMD4<Float>(0.95, 0.3, 0.5, 0.05 + 0.5 * e)
+                ribbon(&f.ribbons, positions[i], positions[j], c, c, width: 0.5 + 0.5 * e)
+            }
+        }
         for b in birds.prefix(maxBirds) {
             let at = birdPosition(scientific: b.scientific, confidence: b.confidence, time: time)
-            let r = crystalRadius(b.confidence)
-            f.anchors.append(Anchor(name: b.name, confidence: b.confidence, position: at + SIMD3(0, r * 1.5, 0), rgb: b.rgb))
-
-            for i in loudest {
-                let p = positions[i], strength = energies[i] * b.confidence
-                // A curve that leaves the trunk upwards and bends out to the bird.
-                let control = SIMD3<Float>(p.x * 0.5, max(p.y, at.y) + 0.25, p.z * 0.5)
-                let from = bandColor(i), alpha = min(0.5, 0.025 + 0.4 * strength), width = 0.8 + 1.1 * strength
-                let phase = hash01(i, 9) * 3
-                var last = p
-                let steps = 9
-                for s in 1...steps {
-                    let t = Float(s) / Float(steps), t0 = Float(s - 1) / Float(steps)
-                    let q = simd_mix(simd_mix(p, control, SIMD3(repeating: t)), simd_mix(control, at, SIMD3(repeating: t)), SIMD3(repeating: t))
-                    ribbon(&f.ribbons, last, q,
-                           SIMD4(simd_mix(from, b.rgb, SIMD3(repeating: t0)), alpha), SIMD4(simd_mix(from, b.rgb, SIMD3(repeating: t)), alpha),
-                           width: width, t0: phase + t0, t1: phase + t)
-                    last = q
-                }
+            let h = boxHalf(b.confidence)
+            f.anchors.append(Anchor(name: b.name, confidence: b.confidence, position: at + SIMD3(0, h, 0), rgb: b.rgb))
+            // Lines from every band with some energy to the bird: pink-red at the band end, the bird's colour at its end.
+            for (i, p) in positions.enumerated() where energies[i] > 0.1 {
+                let a = min(1, energies[i] * b.confidence * 1.6)
+                ribbon(&f.ribbons, p, at, SIMD4(1, 0.2, 0.4, a * 0.8), SIMD4(b.rgb, a), width: 0.5 + 0.7 * a)
             }
-
-            // The crystal: an octahedron turning one way, a smaller one inside turning the other, a light at its heart.
-            let spin = time * 0.8 + Float(SpeciesColor.hash(b.scientific) % 100)
-            let c = SIMD4(b.rgb, 0.3 + 0.4 * b.confidence)
-            for (radius, turn, width) in [(r, spin, Float(1.3)), (r * 0.5, -spin * 1.6, Float(1))] {
-                let ring = (0..<4).map { k -> SIMD3<Float> in
-                    let a = turn + Float(k) * .pi / 2
-                    return at + SIMD3(radius * cos(a), 0, radius * sin(a))
-                }
-                let top = at + SIMD3(0, radius * 1.3, 0), bottom = at - SIMD3(0, radius * 1.3, 0)
-                for k in 0..<4 {
-                    ribbon(&f.ribbons, ring[k], ring[(k + 1) % 4], c, c, width: width)
-                    ribbon(&f.ribbons, ring[k], top, c, c, width: width)
-                    ribbon(&f.ribbons, ring[k], bottom, c, c, width: width)
-                }
+            // The box: a wireframe cube sized by confidence, a small light at its heart.
+            let c = SIMD4(b.rgb, 0.5 + 0.5 * b.confidence)
+            let corners = (0..<8).map { k in at + SIMD3(k & 1 == 0 ? -h : h, k & 2 == 0 ? -h : h, k & 4 == 0 ? -h : h) }
+            for (a, z) in [(0, 1), (2, 3), (4, 5), (6, 7), (0, 2), (1, 3), (4, 6), (5, 7), (0, 4), (1, 5), (2, 6), (3, 7)] {
+                ribbon(&f.ribbons, corners[a], corners[z], c, c, width: 0.9)
             }
-            let breath = 1 + 0.12 * sin(time * 2.2 + Float(SpeciesColor.hash(b.scientific) % 7))
-            sprite(&f.sprites, at, SIMD4(simd_mix(b.rgb, SIMD3(repeating: 1), SIMD3(repeating: 0.3)), 0.35 + 0.35 * b.confidence),
-                   radius: (5 + 11 * b.confidence) * breath)
-            // The ring round it, filled to the confidence.
-            let segments = 40
-            circle(&f.ribbons, center: at, radius: r * 2, segments: segments, width: 1.3) { s in
-                Float(s) / Float(segments) < b.confidence ? SIMD4(b.rgb, 0.8) : SIMD4(b.rgb, 0.1)
-            }
+            sprite(&f.sprites, at, SIMD4(b.rgb, 0.4 + 0.5 * b.confidence), radius: 2 + 3 * b.confidence)
         }
         return f
     }
@@ -256,14 +171,14 @@ nonisolated enum Scene3D {
                                        SIMD4(-simd_dot(s, eye), -simd_dot(u, eye), simd_dot(f, eye), 1)))
     }
 
-    /// The camera drifting round the tree (`yaw` adds the finger's turn), as one matrix: far enough back that the
-    /// whole canopy stays in view from every side (a narrow view moves it further back).
+    /// The camera drifting round the scene (`yaw` adds the finger's turn), as one matrix: far enough back that every
+    /// bird's box stays in view from every side (a narrow view moves it further back).
     static func viewProjection(aspect: Float, time: Float, yaw: Float, pitch: Float) -> simd_float4x4 {
-        let angle = time * 0.1 + yaw
-        let elevation = 0.4 + pitch
-        let distance = 5.9 * max(1, 1 / aspect)
-        let eye = SIMD3<Float>(distance * cos(angle) * cos(elevation), 0.25 + distance * sin(elevation), distance * sin(angle) * cos(elevation))
-        return perspective(fovY: 0.72, aspect: aspect, near: 0.1, far: 40) * lookAt(eye: eye, center: [0, 0.2, 0], up: [0, 1, 0])
+        let angle = time * 0.12 + yaw
+        let elevation = 0.35 + pitch
+        let distance = 5.4 * max(1, 1 / aspect)
+        let eye = SIMD3<Float>(distance * cos(angle) * cos(elevation), distance * sin(elevation), distance * sin(angle) * cos(elevation))
+        return perspective(fovY: 0.75, aspect: aspect, near: 0.1, far: 40) * lookAt(eye: eye, center: [0, 0.1, 0], up: [0, 1, 0])
     }
 
     /// Label boxes (centre, size) nudged down past any earlier one they would overlap, most confident first.

@@ -27,36 +27,49 @@ struct Scene3DTests {
         #expect(Scene3D.bandEnergies(columnDb: [], topDb: -70) == [Float](repeating: 0, count: 64))
     }
 
-    @Test func sceneHasTheBirdsAndTheirStrands() throws {
+    @Test func sceneHasTheBirdsAndTheirLines() throws {
         let e = try sampleEnergies()
         let f = Scene3D.build(energies: e, birds: birds, time: 3)
         #expect(f.anchors.map(\.name) == ["Redpoll", "Clay-colored Sparrow", "Hoary Redpoll"])
-        // Strips and sprites are two triangles each; every band has its light.
-        #expect(f.ribbons.count.isMultiple(of: 6) && f.sprites.count.isMultiple(of: 6) && f.sprites.count >= 64 * 6)
-        // Strands to the birds add to the scene, and trails add more.
-        #expect(f.ribbons.count > Scene3D.build(energies: e, birds: [], time: 3).ribbons.count)
-        let trail = [Scene3D.Snapshot(energies: e, time: 2.9)]
-        #expect(Scene3D.build(energies: e, birds: birds, time: 3, trail: trail).ribbons.count == f.ribbons.count + 63 * 6)
-        // A bird keeps its place (from its name), and a more confident one floats higher, above the trunk.
+        // Strips and lights are two triangles each: a light per band and one per bird.
+        #expect(f.ribbons.count.isMultiple(of: 6) && f.sprites.count == (64 + 3) * 6)
+        // Lines to the birds add to the web.
+        #expect(f.ribbons.count > Scene3D.build(energies: e, birds: [], time: 3).ribbons.count + 3 * 12 * 6)
+        // A bird keeps its place (from its name), and a more confident one floats higher.
         let a = Scene3D.birdPosition(scientific: "Acanthis flammea", confidence: 0.9, time: 0)
         #expect(a == Scene3D.birdPosition(scientific: "Acanthis flammea", confidence: 0.9, time: 0))
         #expect(a.y > Scene3D.birdPosition(scientific: "Acanthis flammea", confidence: 0.2, time: 0).y)
-        // A louder band stands further out from the trunk; low notes sit below high ones.
+        // A louder band stands further out; low notes sit below high ones.
         let quiet = Scene3D.bandPosition(10, energy: 0, time: 0), loud = Scene3D.bandPosition(10, energy: 1, time: 0)
         #expect(simd_length(SIMD2(loud.x, loud.z)) > simd_length(SIMD2(quiet.x, quiet.z)) && quiet.y == loud.y)
         #expect(Scene3D.bandPosition(0, energy: 0, time: 0).y < Scene3D.bandPosition(63, energy: 0, time: 0).y)
-        #expect(abs(Scene3D.ease(0, toward: 1, dt: 0.3) - 0.5) < 1e-6)
     }
 
-    /// The whole canopy stays in view from every side, on a wide view and a narrow one.
+    /// Quick with the sound, and smooth (#170): a band is nearly up within three frames and takes longer to fall;
+    /// confidences glide; the same result at 60 or 120 frames a second.
+    @Test func motionIsQuickAndSmooth() {
+        var up: Float = 0
+        for _ in 0..<3 { up = Scene3D.respond(up, to: 1, dt: 1 / 60) }
+        #expect(up > 0.85 && up < 1)
+        var down: Float = 1
+        for _ in 0..<3 { down = Scene3D.respond(down, to: 0, dt: 1 / 60) }
+        #expect(down > 0.55 && down < 0.7)
+        var fast: Float = 0
+        for _ in 0..<6 { fast = Scene3D.respond(fast, to: 1, dt: 1 / 120) }
+        #expect(abs(fast - up) < 1e-4)
+        #expect(Scene3D.punch(0) == 0 && Scene3D.punch(1) == 1 && Scene3D.punch(0.3) < 0.3 && Scene3D.punch(0.8) > 0.8)
+        #expect(abs(Scene3D.ease(0, toward: 1, dt: 0.175) - 0.5) < 1e-6)
+    }
+
+    /// Every bird's box stays in view from every side, on a wide view and a narrow one.
     @Test func birdsStayInView() {
         for aspect in [Float(341) / 320, 0.6] {
             for step in 0..<24 {
                 let vp = Scene3D.viewProjection(aspect: aspect, time: 0, yaw: Float(step) / 24 * 2 * .pi, pitch: 0)
                 for conf in [Float(0.05), 1] {
                     let at = Scene3D.birdPosition(scientific: "Acanthis flammea", confidence: conf, time: 0)
-                    let r = Scene3D.crystalRadius(conf) * 2
-                    for corner in [SIMD3<Float>(r, r, 0), SIMD3(-r, -r, 0), SIMD3(0, r, r), SIMD3(0, -r, -r)] {
+                    let r = Scene3D.boxHalf(conf)
+                    for corner in [SIMD3<Float>(r, r, r), SIMD3(-r, -r, -r), SIMD3(-r, r, r), SIMD3(r, -r, -r)] {
                         let p = Scene3D.project(at + corner, vp)
                         #expect(p != nil && (0...1).contains(p!.x) && (0...1).contains(p!.y), "aspect \(aspect) step \(step) conf \(conf)")
                     }
@@ -76,8 +89,7 @@ struct Scene3DTests {
     @Test func drawsOffscreen() throws {
         let renderer = try #require(Renderer3D())
         let e = try sampleEnergies()
-        let trail = (1...6).map { k in Scene3D.Snapshot(energies: e.map { $0 * (0.5 + 0.08 * Float(k)) }, time: 7 - Float(7 - k) * 0.08) }
-        let f = Scene3D.build(energies: e, birds: birds, time: 7, trail: trail)
+        let f = Scene3D.build(energies: e.map(Scene3D.punch), birds: birds, time: 7)
         let (w, h) = (1023, 960) // 341 × 320 points at 3×
         let vp = Scene3D.viewProjection(aspect: Float(w) / Float(h), time: 7, yaw: 0, pitch: 0)
         let image = try #require(renderer.image(f, viewProjection: vp, time: 7, width: w, height: h, scale: 3))
