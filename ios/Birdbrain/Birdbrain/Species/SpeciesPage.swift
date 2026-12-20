@@ -30,6 +30,13 @@ struct SpeciesPage: View {
                         Text(species.scientific).italic().foregroundStyle(.secondary)
                     }
                 }
+                if let rows = FriendsModel.shared.spotted[species.scientific], !rows.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(BirdList.describe(rows)).font(.subheadline)
+                        Text(rows.prefix(3).map { "\($0.name): \(BirdList.fmtDay($0.lastSeen))" }.joined(separator: " · "))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
                 if let last = sightings.first {
                     LabeledContent("Your sightings", value: "\(sightings.count)")
                     LabeledContent("Last heard", value: last.lastTime.formatted(date: .abbreviated, time: .shortened))

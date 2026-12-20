@@ -4196,3 +4196,28 @@ Dec 20, 2026. Sabih: "Start accounts". This step: signing in and Ask; friends, s
 - **Not yet tried with a real account** (that needs Sabih's sign-in on the phone). Tests: `AccountTests` (regions,
   nearby questions, the shaped request, both login answers, error words, the Keychain), the sign-in sheet in the
   screenshot test; 71 unit tests pass.
+
+## 160. Friends and the account's bird list on the iPhone
+
+Dec 20, 2026. Sabih: "Start friends".
+
+- **Bird list** (`BirdList`, `FriendsModel.sync`), as the web app's `SpeciesSharer` (#139): for an approved member,
+  this phone sends its whole set of birds to `/v1/me/birds/sync`: per bird only the scientific name and the local day
+  of its latest sighting (`buildSharedSpeciesList`: newest first, at most 2,000), with a random device id made once
+  (UserDefaults) and the label "iPhone · Birdbrain app". It replaces what the phone sent before; the account's list is
+  the union of its devices. Sent when the app starts or comes to the front and after each listening session (the web
+  app sends 5 s after each change); nothing is sent while signed out, waiting for approval or not a member. Sightings
+  imported from the web app's export count too (the browser already sent them; the union keeps one).
+- **Friends page** (Settings › Account › "Friends and sharing", approved members), as `friends-panel.ts` and
+  `devices-list.ts`: "Share my species list" (`/v1/me/sharing`) with the web app's status lines and its consent text
+  in "What friends see"; invites for you (Accept / Decline); your friends with "since", a "Share with <name>" switch each
+  (`/v1/friends/<id>/share`; the friend's own direction is theirs) and swipe to remove; "Add a friend" by email with the
+  web app's notes; Your devices with "Forget" (not for this phone). The server's own words come back as the message.
+- **Spotted by:** species pages show "Spotted by Bea, Alex, Sam and 1 more" and each friend's last day, from
+  `/v1/friends/species` (`indexFriendsSpecies`, `describeSpottedBy`, `fmtDay`), fetched with each sync. Signing out
+  clears it.
+- **Checked:** `scripts/export-ios-fixtures.mts` (run with `TZ=America/Chicago`) writes the web app's
+  `buildSharedSpeciesList` of 120 seeded sightings, with times either side of midnight, and its `indexFriendsSpecies` /
+  `describeSpottedBy` of four friends; `FriendsTests` requires the same list to the day and the same rows and words,
+  a device id the server's pattern accepts, and that nothing is sent without an approved account (75 tests pass).
+  Not yet tried with a real account and friend.

@@ -12,7 +12,8 @@
  * the eclipse switch's eclipseLook and eclipseEase over their range (src/ui/components/eclipse-toggle.ts, #156). And
  * web-export.csv / web-export.geojson / web-export-sightings.json: sightings written by the web app's own exporters
  * (src/export/csv.ts, geojson.ts) and the rows they came from, for the iPhone's import (#158). And ask-region.json:
- * regionFor and shapeAskRequest (src/geo/region.ts) on seeded points and sample questions (#159).
+ * regionFor and shapeAskRequest (src/geo/region.ts) on seeded points and sample questions (#159). And shared-list.json:
+ * buildSharedSpeciesList (src/species/sharing.ts) on seeded sightings, run with TZ=America/Chicago (#160).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -27,6 +28,8 @@ import { sightingsToCsv } from '../src/export/csv';
 import { sightingsToGeoJson } from '../src/export/geojson';
 import type { SightingRecord } from '../src/storage/types';
 import { isNearbyQuestion, regionFor, shapeAskRequest } from '../src/geo/region';
+import { buildSharedSpeciesList } from '../src/species/sharing';
+import { describeSpottedBy, indexFriendsSpecies } from '../src/species/friends';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'ios/Birdbrain/BirdbrainTests/Fixtures');
@@ -134,6 +137,33 @@ writeFileSync(
     nearby: questions.map((q) => [q, isNearbyQuestion(q)]),
     shaped: questions.slice(0, 4).map((q) => shapeAskRequest('Turdus migratorius', q, { lat: 41.6721, lon: -93.6983 })),
     shapedNoLocation: shapeAskRequest('Turdus migratorius', 'Is it common near me?', null),
+  }) + '\n',
+);
+
+// The day a bird was last seen is the phone's local day: written for America/Chicago (the script is run with that
+// TZ), with times on both sides of midnight there and in UTC.
+seed = 160;
+const sharedInput = Array.from({ length: 120 }, (_, i) => ({
+  scientific: birds[Math.floor(rand() * birds.length)] + (i % 7 === 0 ? '' : ` ${i % 13}`),
+  lastTime: 1_795_000_000_000 + Math.floor(rand() * 20 * 86_400_000),
+}));
+const friendsInput = [
+  { id: 'f1', displayName: 'Alex', species: [{ sci: 'Turdus migratorius', lastSeen: '2026-11-20' }, { sci: 'Spinus tristis', lastSeen: '2026-11-02' }, { sci: 'Turdus migratorius', lastSeen: '2026-11-01' }] },
+  { id: 'f2', displayName: 'Sam', species: [{ sci: 'Turdus migratorius', lastSeen: '2026-11-20' }] },
+  { id: 'f3', displayName: 'Bea', species: [{ sci: 'Turdus migratorius', lastSeen: '2026-11-21' }] },
+  { id: 'f4', displayName: 'Ann', species: [{ sci: 'Turdus migratorius', lastSeen: '2026-10-01' }] },
+];
+const index = indexFriendsSpecies(friendsInput);
+writeFileSync(
+  join(out, 'shared-list.json'),
+  JSON.stringify({
+    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    sightings: sharedInput,
+    list: buildSharedSpeciesList(sharedInput),
+    capped: buildSharedSpeciesList(sharedInput, 5),
+    friends: friendsInput,
+    spotted: Object.fromEntries(index),
+    described: [describeSpottedBy(index.get('Turdus migratorius') ?? []), describeSpottedBy(index.get('Spinus tristis') ?? [])],
   }) + '\n',
 );
 

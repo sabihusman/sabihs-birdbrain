@@ -252,6 +252,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               app), V2.4 names under V3.0's via v24-names.json, same id never twice (DECISIONS.md #158).
                               Accounts: Account/ (APIClient to bird-brain.duckdns.org with a bearer token in the Keychain,
                               sign-in with the emailed code, Ask about this bird with AskRegion = region.ts; #159).
+                              Friends: Friends/ (bird list sync per device, "Share my species list", invites, per-friend
+                              switches, devices, "Spotted by" on species pages; ports sharing.ts / friends.ts; #160).
 ```
 
 ## Run, test, deploy

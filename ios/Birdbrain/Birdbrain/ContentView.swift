@@ -33,7 +33,17 @@ struct ContentView: View {
         // Until a choice is stored, the app follows the phone's setting (#145); checked whenever the app comes back.
         .onChange(of: scenePhase) {
             if scenePhase == .active && storedTheme.isEmpty { eclipse.follow(dark: Self.systemScheme == .dark) }
+            if scenePhase == .active { Task { await syncBirdList() } }
         }
+        // After a listening session, this phone's set of birds goes to the account (members only; #160).
+        .onChange(of: listen.isActive) { if !listen.isActive { Task { await syncBirdList() } } }
+        .task { await syncBirdList() }
+    }
+
+    @MainActor private func syncBirdList() async {
+        let context = SightingStore.container.mainContext
+        await FriendsModel.shared.sync(context: context)
+        await FriendsModel.shared.refreshSpotted()
     }
 
     /// The phone's own light/dark setting (the screen's, which the app's own choice does not change).

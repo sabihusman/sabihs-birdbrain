@@ -145,7 +145,12 @@ struct AccountSection: View {
                     Text("Waiting for approval: member features unlock once Sabih approves your account.")
                         .font(.footnote).foregroundStyle(palette.muted)
                 }
-                Button("Sign out", role: .destructive) { Task { await account.signOut() } }
+                if account.isApproved {
+                    NavigationLink("Friends and sharing") { FriendsView() }
+                }
+                Button("Sign out", role: .destructive) {
+                    Task { await account.signOut(); FriendsModel.shared.signedOut() }
+                }
             } else {
                 Button("Sign in or create an account") { signingIn = true }
             }
