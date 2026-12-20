@@ -146,6 +146,9 @@ struct AccountSection: View {
                         .font(.footnote).foregroundStyle(palette.muted)
                 }
                 NavigationLink("My account") { MyAccountView(account: account) }
+                if user.role == "admin" && account.isApproved {
+                    NavigationLink("Manage users") { UserManagementView(account: account) }
+                }
                 if account.isApproved {
                     NavigationLink("Friends and sharing") { FriendsView() }
                 }

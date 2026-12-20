@@ -72,7 +72,9 @@ nonisolated enum API {
     /// One JSON call. `token`: the bearer token, when signed in.
     static func call<T: Decodable>(_ path: String, body: (any Encodable)? = nil, token: String?,
                                    session: URLSession = .shared) async throws -> T {
-        var request = URLRequest(url: baseURL.appendingPathComponent(path))
+        // From the plain string, so a query ("?range=7d") stays a query.
+        guard let url = URL(string: baseURL.absoluteString + path) else { throw Failure(status: 0, code: "invalid_request") }
+        var request = URLRequest(url: url)
         request.httpMethod = body == nil ? "GET" : "POST"
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         request.timeoutInterval = 45 // an AI answer can take a while

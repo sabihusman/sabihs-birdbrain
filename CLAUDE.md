@@ -256,6 +256,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               switches, devices, "Spotted by" on species pages; ports sharing.ts / friends.ts; #160).
                               My account: Account/MyAccountView.swift (name, password, sign out, delete with DELETE;
                               tests use FakeServer, never the real server; #161).
+                              Admin: Admin/ (User management from Settings › Account › Manage users, Ask costs, Usage;
+                              server tests live under ServerTests, serialized, FakeServer registered for the whole run; #163).
 ```
 
 ## Run, test, deploy

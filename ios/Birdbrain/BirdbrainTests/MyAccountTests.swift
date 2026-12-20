@@ -4,6 +4,10 @@ import Testing
 
 /// Answers for bird-brain.duckdns.org inside the tests, so they never reach the real server; records what was sent.
 final class FakeServer: URLProtocol, @unchecked Sendable {
+    /// Registered once and never removed: while tests run, nothing can reach the real server (an earlier version
+    /// unregistered it per test, and a parallel suite then let one request through; #163).
+    static let installed: Bool = { URLProtocol.registerClass(FakeServer.self); return true }()
+
     nonisolated(unsafe) static var replies: [String: (Int, String)] = [:]
     nonisolated(unsafe) static var sent: [(path: String, body: [String: Any], auth: String?)] = []
 
@@ -29,7 +33,11 @@ final class FakeServer: URLProtocol, @unchecked Sendable {
     override func stopLoading() {}
 }
 
+/// Every test that talks to "the server", one at a time, so they never share FakeServer's replies.
+@Suite(.serialized) struct ServerTests {}
+
 /// My account against the fake server (DECISIONS.md #161).
+extension ServerTests {
 @MainActor
 @Suite(.serialized)
 struct MyAccountTests {
@@ -44,9 +52,9 @@ struct MyAccountTests {
     }
 
     private func withFakeServer(_ body: () async throws -> Void) async throws {
+        _ = FakeServer.installed
         let before = SessionKeychain.load()
-        URLProtocol.registerClass(FakeServer.self)
-        defer { URLProtocol.unregisterClass(FakeServer.self); SessionKeychain.save(before) }
+        defer { SessionKeychain.save(before) }
         try await body()
     }
 
@@ -87,4 +95,5 @@ struct MyAccountTests {
             #expect(FakeServer.sent.last?.path == "/v1/me/delete" && FakeServer.sent.last?.body["confirm"] as? String == "DELETE")
         }
     }
+}
 }

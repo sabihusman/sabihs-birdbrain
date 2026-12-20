@@ -4255,3 +4255,30 @@ Dec 20, 2026. Sabih sent Listen from his iPhone 17 Pro (dark, a larger text size
   underlined link (design guide §5).
 - **Checked:** the screenshot test now also shows Listen at the XL and accessibility-medium text sizes in dark; the
   status word stays whole at both.
+
+## 163. The admin pages on the iPhone
+
+Dec 20, 2026. Sabih: "Do the admin pages next".
+
+- **User management** (Settings › Account › "Manage users", only for the approved admin, as the web app's only
+  entry): the accounts with email, status, name and sign-up date; per account the web app's buttons by status
+  (`userActions`: Approve, Reject, Disable, Send reset link, Delete; none on the admin), each asking first in the web
+  app's words (`confirmText`), Delete only once their email is typed again (case and outer spaces ignored), and the
+  result in plain words (`resultText`); a vanished account says "That account no longer exists." Links to Usage and Ask
+  costs, as on the web page.
+- **Ask costs:** the provider rows in the configured order (`providerRows`: Claude with its estimate or "?", Gemini
+  "below", Ollama "plan"), the monthly Gemini cap line, and per UTC day calls, cache hits, tokens and USD with a total
+  (`sumCostDays`, `fmtUsd`).
+- **Usage:** Today / 7 days / 30 days; the four tiles; listens per day as a line (Swift Charts); screens, layouts,
+  model back-ends, devices and time zones as bars with the web app's labels and "Other" folding (`groupCounts`,
+  `deviceLabel`, `timeZoneLabel`, …); errors; "Updated … (every 15 min)". It says the counts come from the web app only:
+  the iPhone app sends none.
+- **Fixed in passing:** `API.call` built URLs with `appendingPathComponent`, which would have encoded the `?` of
+  `?range=7d`; it now uses the path as written.
+- **A test reached the real server once:** two suites using FakeServer ran in parallel and one unregistered it while
+  the other ran, so one admin call ("send reset link" for a made-up id, with the made-up token "tok") went to
+  bird-brain.duckdns.org and was refused with 403 `forbidden`; nothing changed there. FakeServer is now registered for
+  the whole test run and never removed, and every suite that uses it sits under `ServerTests`, serialized.
+- **Tests:** `AdminTests` port the web app's cases from `admin-users.test.ts`, `admin-costs.test.ts` and
+  `usage-labels.test.ts`; `AdminCallTests` check the endpoints, the token and that a query stays a query (82 pass, twice).
+  Not yet tried with the real admin account.
