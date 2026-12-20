@@ -76,7 +76,6 @@ deep learning solution for avian diversity monitoring. Ecological Informatics,
 | Location model `BirdNET_GLOBAL_6K_V2.4_MData_Model_V2_FP16.tflite` (14,770,468 bytes) | same folder (git blob `f5c31526`) | MData V2 | CC BY-NC-SA 4.0 |
 | Species list | the web app's `public/models/birdnet-v2.4/labels.json`, copied | V2.4 | CC BY-NC-SA 4.0 |
 | LiteRT-Swift (`LiteRT` product) | Swift package `https://github.com/google-ai-edge/LiteRT-Swift` | 2.5.0 (revision `a561d36f`, pinned in `Package.resolved`) | Apache 2.0 |
-
 | BirdNET+ V3.0 `birdnet-v3.0-audio.onnx`, `birdnet-v3.0-geo.onnx`, `birdnet-v3.0-labels.json` | copies of the web app's `models/birdnet-v3.0/audio.onnx`, `geo.onnx` and `public/models/birdnet-v3.0/labels.json` (see the V3.0 table above) | 3.0.1, Geomodel V3.0.5 | Apache 2.0 |
 | ONNX Runtime for iOS (`onnxruntime.xcframework`, static, 1.31.1) | NuGet package `Microsoft.ML.OnnxRuntime` 1.31.1 (nuget.org, 159,626,394 bytes), `runtimes/ios/native/onnxruntime.xcframework.zip`; SHA-512 pinned in `ios/scripts/fetch-onnxruntime.sh`, equal to nuget.org's published hash | 1.31.1 (same as `onnxruntime-web`) | MIT |
 
