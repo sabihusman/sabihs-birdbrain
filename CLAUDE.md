@@ -239,6 +239,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               app's sighting and clip rules), Sightings tab (DECISIONS.md #152).
                               Bird found: Alerts/BirdAlert.swift (NewBirdTracker, vibration + chime as system sounds),
                               Settings tab with both switches (Settings/, UserDefaults; DECISIONS.md #153).
+                              Species page: Species/SpeciesPage.swift, Wiki/ (ports of wiki.ts, wiki-sections.ts,
+                              html-text.ts; cached in Caches/wiki; DECISIONS.md #154).
 ```
 
 ## Run, test, deploy

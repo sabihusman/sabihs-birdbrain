@@ -84,6 +84,9 @@ struct SightingDetailView: View {
                 LabeledContent("Confidence", value: "\(Int((sighting.peakConfidence * 100).rounded()))%")
                 LabeledContent("Heard", value: heardText)
                 if sighting.hits > 1 { LabeledContent("Windows", value: "\(sighting.hits)") }
+                NavigationLink("About this bird") {
+                    SpeciesPage(species: Species(index: -1, scientific: sighting.scientific, common: sighting.common, isBird: true))
+                }
                 if sighting.soundOnly {
                     // The web app's SOUND_ONLY_NOTE.
                     Text("Verified by sound only, not location: this bird isn’t usually here.")

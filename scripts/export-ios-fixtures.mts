@@ -6,12 +6,15 @@
  *
  * Writes ios/Birdbrain/BirdbrainTests/Fixtures/species-colors.tsv (every scientific name in V2.4's and V3.0's lists)
  * and birdnet-weeks.tsv (every day of 2024, a leap year, and 2026). Run it again whenever colors.ts or geo.ts change.
+ * Also wiki-extract-redpoll.json (the web app's own Wikipedia test fixture) and wiki-sections-redpoll.json: what
+ * wiki-sections.ts makes of it (DECISIONS.md #154).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hashString, speciesColor } from '../src/species/colors';
 import { weekOfYear48 } from '../src/model/geo';
+import { parseSections, pickSections, truncateAtSentence } from '../src/species/wiki-sections';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'ios/Birdbrain/BirdbrainTests/Fixtures');
@@ -36,5 +39,28 @@ for (const year of [2024, 2026]) {
   }
 }
 writeFileSync(join(out, 'birdnet-weeks.tsv'), ['# date\tweek', ...weekRows].join('\n') + '\n');
+
+const wikiFixture = readFileSync(join(root, 'tests/fixtures/wiki-extract-redpoll.json'), 'utf8');
+writeFileSync(join(out, 'wiki-extract-redpoll.json'), wikiFixture);
+const extract = (JSON.parse(wikiFixture) as { query: { pages: Array<{ extract: string }> } }).query.pages[0].extract;
+const pageUrl = 'https://en.wikipedia.org/wiki/Lesser_redpoll';
+const long = 'First sentence is here. Second sentence follows it. Third one is cut.';
+writeFileSync(
+  join(out, 'wiki-sections-redpoll.json'),
+  JSON.stringify(
+    {
+      pageUrl,
+      parsed: parseSections(extract),
+      picked: pickSections(parseSections(extract), pageUrl),
+      truncations: [
+        [long, 52, truncateAtSentence(long, 52)],
+        ['word '.repeat(40).trim(), 32, truncateAtSentence('word '.repeat(40).trim(), 32)],
+        ['A bird. Another bird.', 100, truncateAtSentence('A bird. Another bird.', 100)],
+      ],
+    },
+    null,
+    1,
+  ) + '\n',
+);
 
 console.log(`species-colors.tsv: ${colorRows.length} names; birdnet-weeks.tsv: ${weekRows.length} days`);

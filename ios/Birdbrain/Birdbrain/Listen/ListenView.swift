@@ -26,6 +26,7 @@ struct ListenView: View {
                 .padding()
             }
             .navigationTitle("Listen")
+            .navigationDestination(for: Species.self) { SpeciesPage(species: $0) }
         }
     }
 
@@ -78,7 +79,7 @@ struct ListenView: View {
                         Text(nowHint).font(.subheadline).foregroundStyle(.secondary)
                     } else {
                         ForEach(model.current) { d in
-                            BirdRow(species: d.species, confidence: d.confidence)
+                            NavigationLink(value: d.species) { BirdRow(species: d.species, confidence: d.confidence) }
                         }
                     }
                 }
@@ -87,8 +88,10 @@ struct ListenView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Heard since Start").font(.headline)
                     ForEach(model.heard) { bird in
-                        BirdRow(species: bird.species, confidence: bird.best,
-                                note: bird.windows == 1 ? "once" : "\(bird.windows) times")
+                        NavigationLink(value: bird.species) {
+                            BirdRow(species: bird.species, confidence: bird.best,
+                                    note: bird.windows == 1 ? "once" : "\(bird.windows) times")
+                        }
                     }
                 }
             }
@@ -97,8 +100,10 @@ struct ListenView: View {
                     Text(LocationBanner.notUsualSubtitle).font(.headline)
                     ForEach(model.notUsual) { bird in
                         HStack {
-                            BirdRow(species: bird.species, confidence: bird.best,
-                                    note: bird.windows == 1 ? "once" : "\(bird.windows) times")
+                            NavigationLink(value: bird.species) {
+                                BirdRow(species: bird.species, confidence: bird.best,
+                                        note: bird.windows == 1 ? "once" : "\(bird.windows) times")
+                            }
                             // The web app's KEEP_SIGHTING / KEPT_SIGHTING.
                             Button(bird.kept ? "Kept" : "Keep this sighting") { model.keep(bird) }
                                 .buttonStyle(.bordered)
@@ -139,6 +144,7 @@ struct ListenView: View {
         .font(.footnote)
         .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .buttonStyle(.plain) // bird rows open their species page but read as rows, not blue links
     }
 
     private var nowHint: String {
@@ -192,6 +198,7 @@ private struct BirdRow: View {
                 Text("\(Int((confidence * 100).rounded()))%").font(.body.monospacedDigit())
                 if let note { Text(note).font(.caption).foregroundStyle(.secondary) }
             }
+            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
         }
         .accessibilityElement(children: .combine)
     }

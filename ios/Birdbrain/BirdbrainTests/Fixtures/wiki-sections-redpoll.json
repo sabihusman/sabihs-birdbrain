@@ -1,0 +1,111 @@
+{
+ "pageUrl": "https://en.wikipedia.org/wiki/Lesser_redpoll",
+ "parsed": [
+  {
+   "heading": "Lead",
+   "level": 0,
+   "text": "The lesser redpoll (Acanthis cabaret) is a small passerine bird in the finch family. It is a common breeding bird of northern and western Europe."
+  },
+  {
+   "heading": "Taxonomy",
+   "level": 2,
+   "text": "The lesser redpoll was formally described in 1776. It was long treated as a subspecies of the common redpoll."
+  },
+  {
+   "heading": "Description",
+   "level": 2,
+   "text": "The lesser redpoll is the smallest of the redpolls, about 11.5 cm long. The upperparts are warm brown with dark streaks, and there is a small red patch on the forehead. The breast is buff with fine streaks and the bill is short and yellowish. Adult males show a pink flush on the breast in spring. Females lack the pink and are a little duller overall. Juveniles are heavily streaked and have no red on the forehead until their first autumn. The tail is notched and the wings show two pale bars. In flight the bird looks compact and bounds along in the manner of a siskin. Birds from the northern edge of the range average slightly larger and paler than those from the south-west, but the difference is slight. The call is the easiest way to tell it from the common redpoll in the field, as the plumage differences are subtle."
+  },
+  {
+   "heading": "Vocalisations",
+   "level": 3,
+   "text": "The flight call is a dry, metallic chattering, often written as \"chett-chett-chett\". The song is a mixture of the chattering call and a buzzing trill, given in a circling display flight. A plaintive, rising \"tsooee\" is used as a contact note."
+  },
+  {
+   "heading": "Distribution and habitat",
+   "level": 2,
+   "text": "It breeds in Britain, Ireland, the Alps and parts of the Low Countries, and has spread east in recent decades. Favoured habitats are young conifer plantations, birch scrub, alder carr and heathland edges."
+  },
+  {
+   "heading": "Breeding",
+   "level": 3,
+   "text": "The nest is a small cup placed in a bush or low tree. Four to six eggs are laid and incubated by the female."
+  },
+  {
+   "heading": "Diet",
+   "level": 3,
+   "text": "It feeds mainly on tiny seeds, especially of birch and alder, taken acrobatically from the catkins. In summer it also takes small insects for its young. Flocks visit garden feeders for nyjer seed in winter."
+  },
+  {
+   "heading": "Status",
+   "level": 2,
+   "text": "The population has fallen in Britain since the 1970s."
+  },
+  {
+   "heading": "References",
+   "level": 2,
+   "text": "Some reference."
+  },
+  {
+   "heading": "External links",
+   "level": 2,
+   "text": "Some link."
+  }
+ ],
+ "picked": [
+  {
+   "kind": "description",
+   "heading": "Description",
+   "text": "The lesser redpoll is the smallest of the redpolls, about 11.5 cm long. The upperparts are warm brown with dark streaks, and there is a small red patch on the forehead. The breast is buff with fine streaks and the bill is short and yellowish. Adult males show a pink flush on the breast in spring. Females lack the pink and are a little duller overall. Juveniles are heavily streaked and have no red on the forehead until their first autumn. The tail is notched and the wings show two pale bars. In flight the bird looks compact and bounds along in the manner of a siskin.",
+   "truncated": true,
+   "url": "https://en.wikipedia.org/wiki/Lesser_redpoll#Description"
+  },
+  {
+   "kind": "song",
+   "heading": "Vocalisations",
+   "text": "The flight call is a dry, metallic chattering, often written as \"chett-chett-chett\". The song is a mixture of the chattering call and a buzzing trill, given in a circling display flight. A plaintive, rising \"tsooee\" is used as a contact note.",
+   "truncated": false,
+   "url": "https://en.wikipedia.org/wiki/Lesser_redpoll#Vocalisations"
+  },
+  {
+   "kind": "habitat",
+   "heading": "Distribution and habitat",
+   "text": "It breeds in Britain, Ireland, the Alps and parts of the Low Countries, and has spread east in recent decades. Favoured habitats are young conifer plantations, birch scrub, alder carr and heathland edges.",
+   "truncated": false,
+   "url": "https://en.wikipedia.org/wiki/Lesser_redpoll#Distribution_and_habitat"
+  },
+  {
+   "kind": "diet",
+   "heading": "Diet",
+   "text": "It feeds mainly on tiny seeds, especially of birch and alder, taken acrobatically from the catkins. In summer it also takes small insects for its young. Flocks visit garden feeders for nyjer seed in winter.",
+   "truncated": false,
+   "url": "https://en.wikipedia.org/wiki/Lesser_redpoll#Diet"
+  }
+ ],
+ "truncations": [
+  [
+   "First sentence is here. Second sentence follows it. Third one is cut.",
+   52,
+   {
+    "text": "First sentence is here. Second sentence follows it.",
+    "truncated": true
+   }
+  ],
+  [
+   "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+   32,
+   {
+    "text": "word word word word word word […]",
+    "truncated": true
+   }
+  ],
+  [
+   "A bird. Another bird.",
+   100,
+   {
+    "text": "A bird. Another bird.",
+    "truncated": false
+   }
+  ]
+ ]
+}

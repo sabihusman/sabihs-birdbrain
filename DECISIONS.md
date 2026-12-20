@@ -4019,3 +4019,27 @@ the web app could not do on an iPhone (#134: Safari has no vibration for website
   locked in the background (the Settings text does not promise it until checked).
 - **Tests:** `BirdAlertTests.swift`: once while singing, again after 30.5 s, several birds in a window, a new session,
   the settings' defaults and memory, the chime's length and level (46 tests in all pass).
+
+## 154. Species pages on the iPhone, with the web app's Wikipedia code ported
+
+Dec 19, 2026. Sabih left the next step to me while the bird alert (#153) waits for a test on the phone; species pages
+were the most self-contained of the parity steps (look, species pages, map).
+
+- **Page:** `SpeciesPage` (opened from every bird row on Listen and "About this bird" on a sighting): colour and
+  names, your sightings of it (count, last heard), then "About this bird" as the web app's `about-bird.ts`: the
+  Wikipedia summary (picture with its Commons artist and licence, description, extract, link, "looked up by … name ·
+  text CC BY-SA 4.0 · saved …") and the Description / Song and calls / Habitat / Diet excerpts as folds. Pull down to
+  fetch again. Not done: the web app's species history map and clip player, the "Not usual here" card (#140), Ask.
+- **Code:** `Wiki/WikiText.swift` ports `html-text.ts` (`decodeEntities`, `htmlToText`) and `wiki-sections.ts`
+  (`parseSections`, `truncateAtSentence`, `pickSections`), working in UTF-16 units with NSRegularExpression so the cuts
+  land where JavaScript's do; `Wiki/WikiClient.swift` ports `getSpeciesSummary` and `getSpeciesSections`: scientific name
+  first, then common name; disambiguation pages skipped; offline falls back to the saved copy. Saved as JSON in
+  Caches/wiki (iOS may clear caches when space runs low; the page then fetches again). Requests name the app
+  ("SabihsBirdbrain-iOS/1.0 (https://sabihs-birdbrain.vercel.app/; on-device bird ID app)", as Wikipedia asks; the web
+  app sends its own `WIKI_USER_AGENT`) and carry only the bird's name. The browser-only `origin=*` is left out.
+- **Checked:** `scripts/export-ios-fixtures.mts` now also writes the web app's own Wikipedia fixture
+  (`tests/fixtures/wiki-extract-redpoll.json`) and what `wiki-sections.ts` makes of it; `WikiTests` requires the Swift
+  sections, picks and truncations to be equal to it, plus the web app's `html-text` cases, page and section URLs, the
+  Commons file name and the TextExtracts request. Live check from the Mac: both endpoints answer for *Acanthis flammea*
+  (summary "Redpoll" with a picture; the article's "Food and feeding" heading is picked as Diet). 50 tests pass.
+- **Not yet seen on the phone** (installed, not opened).
