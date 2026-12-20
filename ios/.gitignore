@@ -13,8 +13,6 @@ timeline.xctimeline
 playground.xcworkspace
 .build/
 .swiftpm/xcode/
-# Swift Package Manager checkouts (Package.resolved is committed)
-Packages/
 # Model weights are downloaded, never committed (as for the web app, DECISIONS.md #56, #133)
 *.tflite
 *.mlmodel
@@ -22,3 +20,7 @@ Packages/
 *.onnx
 # The BirdNET models and the copied species list: ios/scripts/fetch-models.sh puts them here (DECISIONS.md #149)
 Birdbrain/Birdbrain/Models/
+# ONNX Runtime for iOS from the NuGet package: ios/scripts/fetch-onnxruntime.sh puts it here (DECISIONS.md #151)
+Packages/OnnxRuntime/onnxruntime.xcframework/
+Packages/OnnxRuntime/.build/
+Packages/OnnxRuntime/.swiftpm/

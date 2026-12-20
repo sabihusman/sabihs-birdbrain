@@ -77,8 +77,14 @@ deep learning solution for avian diversity monitoring. Ecological Informatics,
 | Species list | the web app's `public/models/birdnet-v2.4/labels.json`, copied | V2.4 | CC BY-NC-SA 4.0 |
 | LiteRT-Swift (`LiteRT` product) | Swift package `https://github.com/google-ai-edge/LiteRT-Swift` | 2.5.0 (revision `a561d36f`, pinned in `Package.resolved`) | Apache 2.0 |
 
-The models are not in git: `ios/scripts/fetch-models.sh` downloads them into `ios/Birdbrain/Birdbrain/Models/` and
-checks `ios/scripts/models.sha256`. They ship inside the app.
+| BirdNET+ V3.0 `birdnet-v3.0-audio.onnx`, `birdnet-v3.0-geo.onnx`, `birdnet-v3.0-labels.json` | copies of the web app's `models/birdnet-v3.0/audio.onnx`, `geo.onnx` and `public/models/birdnet-v3.0/labels.json` (see the V3.0 table above) | 3.0.1, Geomodel V3.0.5 | Apache 2.0 |
+| ONNX Runtime for iOS (`onnxruntime.xcframework`, static, 1.31.1) | NuGet package `Microsoft.ML.OnnxRuntime` 1.31.1 (nuget.org, 159,626,394 bytes), `runtimes/ios/native/onnxruntime.xcframework.zip`; SHA-512 pinned in `ios/scripts/fetch-onnxruntime.sh`, equal to nuget.org's published hash | 1.31.1 (same as `onnxruntime-web`) | MIT |
+
+The models are not in git: `ios/scripts/fetch-models.sh` puts them into `ios/Birdbrain/Birdbrain/Models/` and checks
+`ios/scripts/models.sha256`; `ios/scripts/fetch-onnxruntime.sh` puts ONNX Runtime into `ios/Packages/OnnxRuntime/`.
+They ship inside the app (about 290 MB with both models). Microsoft's Swift package repository for ONNX Runtime
+(`microsoft/onnxruntime-swift-package-manager`) answered "not found" on 2026-12-19 and `download.onnxruntime.ai`
+failed its TLS certificate check, so neither is used; community mirrors of the package were not used either.
 
 ## BirdNET-Analyzer example soundscape (not shipped)
 

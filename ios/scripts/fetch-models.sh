@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-# Downloads the official BirdNET V2.4 TFLite models into the iPhone app (DECISIONS.md #149) and checks them.
-# They are not in git (CC BY-NC-SA 4.0 weights, 66 MB), as the web app's weights are not (#56).
+# Puts the bird models into the iPhone app and checks them (DECISIONS.md #149, #151). Not in git, as the web app's
+# weights are not (#56, #133):
+#   - BirdNET V2.4, the official TFLite models (CC BY-NC-SA 4.0, 66 MB), downloaded here;
+#   - BirdNET+ V3.0, the web app's own files in models/birdnet-v3.0 (Apache 2.0, 182 MB), fetched by the web app's
+#     scripts/fetch-model-v3.sh when they are not there yet, and copied under names that say which model they are.
 #
 #   bash ios/scripts/fetch-models.sh
 #
@@ -20,4 +23,10 @@ for f in BirdNET_GLOBAL_6K_V2.4_Model_FP32.tflite BirdNET_GLOBAL_6K_V2.4_MData_M
   fi
 done
 cp "$repo/public/models/birdnet-v2.4/labels.json" "$dest/labels.json"
+if [ ! -f "$repo/models/birdnet-v3.0/audio.onnx" ] || [ ! -f "$repo/models/birdnet-v3.0/geo.onnx" ]; then
+  bash "$repo/scripts/fetch-model-v3.sh"
+fi
+cp "$repo/models/birdnet-v3.0/audio.onnx" "$dest/birdnet-v3.0-audio.onnx"
+cp "$repo/models/birdnet-v3.0/geo.onnx" "$dest/birdnet-v3.0-geo.onnx"
+cp "$repo/public/models/birdnet-v3.0/labels.json" "$dest/birdnet-v3.0-labels.json"
 (cd "$dest" && shasum -a 256 -c "$here/models.sha256")

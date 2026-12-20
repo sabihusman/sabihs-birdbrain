@@ -138,7 +138,7 @@ struct ListenView: View {
             Text("3 s windows: \(model.windowCount), a new one every 1.5 s"
                  + (model.skipped > 0 ? " · \(model.skipped) skipped while busy" : ""))
             if let seconds = model.lastInferenceSeconds {
-                Text("BirdNET V2.4 took \(Int((seconds * 1000).rounded())) ms for the last window")
+                Text("\(model.modelName ?? "BirdNET") took \(Int((seconds * 1000).rounded())) ms for the last window")
             }
             if let rate = model.inputRate {
                 Text("Microphone: \(Int(rate / 1000)) kHz, converted to 48 kHz")

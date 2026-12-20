@@ -9,6 +9,10 @@
  *   birdnet-sample.wav        the web app's 3 s sample clip (public/samples), the audio the iPhone test feeds in
  *   web-sample-scores.tsv     index and confidence of all 6,522 classes for that clip
  *   web-geo-scores.tsv        lat, lon, week and the location model's 6,522 confidences, one line per place
+ * and for BirdNET+ V3.0 (DECISIONS.md #151; needs scripts/fetch-model-v3.sh first), through the web app's own V3Runner:
+ *   web-v3-resampled.f32      the clip after resample48to32: 96,000 float32 samples, little-endian
+ *   web-v3-sample-scores.tsv  index and confidence of all 11,725 classes for that clip
+ *   web-v3-geo-scores.tsv     the same places, the location model's confidences in the audio model's class order
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -17,6 +21,9 @@ import * as tf from '@tensorflow/tfjs';
 import { MelSpecLayerSimple, registerMelSpecLayer } from '../src/model/melspec-layer';
 import { decodeWav, toMono } from '../src/audio/wav';
 import { WINDOW_SAMPLES, SAMPLE_RATE } from '../src/model/constants';
+import { parseV3Labels } from '../src/model/labels';
+import { V3Runner } from '../src/model/v3-runner';
+import { resample48to32 } from '../src/audio/resample-32k';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const modelDir = path.join(root, 'models/birdnet-v2.4');
@@ -74,6 +81,32 @@ for (const [lat, lon, week] of GEO_PLACES) {
   geoLines.push(`${lat}\t${lon}\t${week}\t${Array.from(p, (v) => Number(v.toPrecision(6))).join(',')}`);
 }
 fs.writeFileSync(path.join(out, 'web-geo-scores.tsv'), geoLines.join('\n') + '\n');
+
+// BirdNET+ V3.0, as the web app's worker runs it (V3Runner: ONNX Runtime Web on WebAssembly).
+const v3Dir = path.join(root, 'models/birdnet-v3.0');
+const ortWasm = fs.readdirSync(v3Dir).find((f) => f.startsWith('ort-wasm-simd-threaded-') && f.endsWith('.wasm'));
+if (!ortWasm) throw new Error('models/birdnet-v3.0 has no ONNX Runtime engine: run scripts/fetch-model-v3.sh');
+const bytes = (f: string) => {
+  const b = fs.readFileSync(path.join(v3Dir, f));
+  return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+};
+const v3Labels = parseV3Labels(JSON.parse(fs.readFileSync(path.join(root, 'public/models/birdnet-v3.0/labels.json'), 'utf8')));
+const v3 = await V3Runner.create({ wasm: bytes(ortWasm), audioModel: bytes('audio.onnx'), geoModel: bytes('geo.onnx') }, v3Labels);
+const resampled = resample48to32(mono);
+fs.writeFileSync(path.join(out, 'web-v3-resampled.f32'), Buffer.from(resampled.buffer, resampled.byteOffset, resampled.byteLength));
+const v3Scores = await v3.acoustic(mono);
+fs.writeFileSync(
+  path.join(out, 'web-v3-sample-scores.tsv'),
+  ['# index\tconfidence (web app, BirdNET+ V3.0, ONNX Runtime Web, birdnet-sample.wav)', ...Array.from(v3Scores, (p, i) => `${i}\t${p}`)].join('\n') + '\n',
+);
+const v3Geo = await v3.geoRows(GEO_PLACES);
+fs.writeFileSync(
+  path.join(out, 'web-v3-geo-scores.tsv'),
+  ['# lat\tlon\tweek\tconfidences in the audio model\'s order (11,725, comma-separated)',
+    ...GEO_PLACES.map(([lat, lon, week], i) => `${lat}\t${lon}\t${week}\t${Array.from(v3Geo[i], (v) => Number(v.toPrecision(6))).join(',')}`)].join('\n') + '\n',
+);
+const v3Top = Array.from(v3Scores, (p, i) => [p, i] as const).sort((a, b) => b[0] - a[0]).slice(0, 3);
+console.log(`V3.0 sample: ${v3Top.map(([p, i]) => `${v3Labels.species[i].common}=${p.toFixed(3)}`).join(', ')}`);
 
 const top = Array.from(scores, (p, i) => [p, i] as const).sort((a, b) => b[0] - a[0]).slice(0, 3);
 console.log(`sample: ${top.map(([p, i]) => `${i}=${p.toFixed(3)}`).join(', ')}; geo: ${GEO_PLACES.length} places`);

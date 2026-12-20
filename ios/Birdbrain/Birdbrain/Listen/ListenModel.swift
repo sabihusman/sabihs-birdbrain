@@ -2,7 +2,7 @@ import AVFoundation
 import Observation
 import UIKit
 
-/// The Listen screen's state: microphone permission, start/stop, the live level, and BirdNET V2.4's verdict on each
+/// The Listen screen's state: microphone permission, start/stop, the live level, and BirdNET+ V3.0's verdict on each
 /// 3 s window (DECISIONS.md #148, #149), filtered by the location model for where the phone is this week (#150).
 @Observable
 final class ListenModel {
@@ -56,7 +56,9 @@ final class ListenModel {
 
     private let capture = MicrophoneCapture()
     private let modelQueue = DispatchQueue(label: "Birdbrain.BirdNET", qos: .userInitiated)
-    @ObservationIgnored private nonisolated(unsafe) var classifier: BirdNETClassifier?
+    @ObservationIgnored private nonisolated(unsafe) var classifier: (any BirdClassifier)?
+    /// The model's name once loaded ("BirdNET+ V3.0", as the web app for accounts; DECISIONS.md #151).
+    private(set) var modelName: String?
     private var busy = false
 
     init() {
@@ -108,10 +110,11 @@ final class ListenModel {
     /// Loads BirdNET once, off the main thread (compiling the models takes a moment).
     private func loadModel() async throws {
         if classifier != nil { return }
-        let loaded: BirdNETClassifier = try await withCheckedThrowingContinuation { done in
-            modelQueue.async { done.resume(with: Result { try BirdNETClassifier() }) }
+        let loaded: any BirdClassifier = try await withCheckedThrowingContinuation { done in
+            modelQueue.async { done.resume(with: Result { try BirdNETV3Classifier() as any BirdClassifier }) }
         }
         classifier = loaded
+        modelName = loaded.name
     }
 
     /// Finds the phone's position and runs the location model for this BirdNET week. Listening does not wait for it:

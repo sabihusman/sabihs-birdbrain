@@ -18,6 +18,10 @@
         "up-to-next-major-version": "2.5.0",
       },
     },
+    {
+      "kind": "local",
+      "path": "../Packages/OnnxRuntime",
+    },
   ],
   "files": [
     { "kind": "folder", "path": "Birdbrain", "target-membership": [ "Birdbrain" ] },
@@ -48,6 +52,11 @@
         {
           "package": "LiteRT-Swift",
           "product-name": "LiteRT",
+          "build-phase": { "build-phase": "frameworks" },
+        },
+        {
+          "package": "OnnxRuntime",
+          "product-name": "ONNXSession",
           "build-phase": { "build-phase": "frameworks" },
         },
       ],

@@ -10,7 +10,7 @@ import LiteRT
 /// - Location model: latitude, longitude, BirdNET week (or -1 for the whole year) → 6,522 confidences.
 ///
 /// Not thread-safe: call it from one queue (`ListenModel` does).
-nonisolated final class BirdNETClassifier: @unchecked Sendable {
+nonisolated final class BirdNETClassifier: BirdClassifier, @unchecked Sendable {
     static let audioModelName = "BirdNET_GLOBAL_6K_V2.4_Model_FP32"
     static let locationModelName = "BirdNET_GLOBAL_6K_V2.4_MData_Model_V2_FP16"
     static let classCount = 6_522
@@ -25,6 +25,7 @@ nonisolated final class BirdNETClassifier: @unchecked Sendable {
         }
     }
 
+    let name = "BirdNET V2.4"
     let species: [Species]
     private let environment: Environment
     private let audioModel: CompiledModel

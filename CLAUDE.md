@@ -232,6 +232,9 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               with the web app (`npx tsx scripts/export-ios-model-fixtures.mts`, DECISIONS.md #149).
                               Location filter: Location/ (Core Location, ~1 km, one fix per Start; the web app's
                               banner words), held-back birds under "Not usual here" (DECISIONS.md #150).
+                              Listen runs BirdNET+ V3.0 (Model/BirdNETV3Classifier.swift: the web app's ONNX files
+                              through ONNX Runtime 1.31.1 from Microsoft's NuGet package, ios/Packages/OnnxRuntime,
+                              `bash ios/scripts/fetch-onnxruntime.sh` before building; DECISIONS.md #151).
 ```
 
 ## Run, test, deploy

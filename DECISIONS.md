@@ -3933,3 +3933,35 @@ Dec 19, 2026. Fourth step of the iPhone app: the web app's location and season f
   Common Redpoll shown). My first guess (Lesser Redpoll expected in Berlin in October) was wrong: the web app's
   location model gives it 0.021 there too, so the test compares with the web app, not with a guess. Each test suite
   that runs BirdNET has its own classifier (one thread at a time).
+
+## 151. BirdNET+ V3.0 on the iPhone, through ONNX Runtime from Microsoft's NuGet package
+
+Dec 19, 2026. Sabih: the web app runs V3.0 (the default for accounts, #136), so the iPhone app does too.
+
+- **Runtime:** ONNX Runtime 1.31.1, the version the web app's `onnxruntime-web` pins. Microsoft's Swift package
+  repository answered "not found" and `download.onnxruntime.ai` failed its TLS check (both checked Dec 19); several
+  community mirrors exist but were not used (strangers' code, and they fetch from that host). Sabih chose option 1:
+  the iOS framework from the official NuGet package `Microsoft.ML.OnnxRuntime` 1.31.1, whose SHA-512 equals the hash
+  nuget.org publishes and is pinned in `ios/scripts/fetch-onnxruntime.sh`. The framework is a static library with no
+  module map; the script adds one. `ios/Packages/OnnxRuntime` is a local Swift package: the framework (not in git) and
+  `ONNXSession`, a small Swift layer over ONNX Runtime's C API (one float32 input, one named output; CPU by default,
+  Core ML optional). It links `c++`, `z`, `sqlite3` and Core ML. The Swift module is not called `OnnxRuntime`: on a
+  case-insensitive disk that clashes with Microsoft's `onnxruntime` module. The package was added to the Xcode 27
+  project file by hand (`"kind": "local"`), next to the LiteRT entry Xcode wrote.
+- **Model:** the web app's own files (`audio.onnx`, `geo.onnx`, V3.0 `labels.json`), copied into the app by
+  `ios/scripts/fetch-models.sh` (which runs the web app's `scripts/fetch-model-v3.sh` when they are missing) and checked
+  against `ios/scripts/models.sha256` (same hashes as `models/birdnet-v3.0/SHA256SUMS`). The app grows to about 290 MB
+  with V2.4 still inside; dropping V2.4, or downloading V3.0 on first use as the web app does, is for later.
+- **`BirdNETV3Classifier`** follows the web app's `V3Runner`: `Resample32k` (a port of `resample48to32`, same float32
+  taps and double sums) turns each 48 kHz window into 96,000 samples; `predictions` (sigmoid inside the model); the
+  location model's 14,057 outputs rearranged into the audio model's 11,725 with `geoToAudioOrder` (sounds never held
+  back, species it does not know not expected). Birds are taxon group Aves. Both classifiers share `BirdClassifier`;
+  Listen loads V3.0 and names it in the timing line. V2.4 stays in the app and its tests, with no switch on screen yet.
+- **Checked against the web app** (`scripts/export-ios-model-fixtures.mts` now also runs the web app's `V3Runner` in
+  Node): resampling identical in all 96,000 samples; on the sample clip the same top three (Redpoll 0.9343, Clay-colored
+  Sparrow 0.0206, White-crowned Sparrow 0.0046), largest difference over all 11,725 classes 0.000008 (the test allows
+  0.001); the location model's confidences within 0.000001 and the same birds in range at all three places (the test
+  allows 0.001 and no difference). 0.46 s per window in the simulator on the Mac.
+- **Not yet:** a model switch on the phone, Core ML / Neural Engine (measure on the phone first), the V2.4 → V3.0 name
+  mapping for saved birds (#136; nothing is saved on the phone yet), downloading the models instead of shipping them.
+- **Tests:** `BirdNETV3Tests.swift` (31 tests in all pass).
