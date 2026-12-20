@@ -80,6 +80,30 @@ final class Account {
         set(nil)
     }
 
+    /// The display name friends see (1–40 characters).
+    func setName(_ name: String) async throws {
+        struct Body: Encodable { let name: String }
+        struct Reply: Decodable { let ok: Bool; let user: API.User }
+        guard let s = session else { return }
+        let r: Reply = try await API.call("/v1/me/name", body: Body(name: name.trimmingCharacters(in: .whitespacesAndNewlines)), token: s.token)
+        set(API.Session(token: s.token, expiresAt: s.expiresAt, user: r.user))
+    }
+
+    /// Every other session ends; the server hands back a new token for this phone.
+    func changePassword(current: String, new: String) async throws {
+        struct Body: Encodable { let currentPassword: String; let newPassword: String }
+        set(try await API.call("/v1/me/password", body: Body(currentPassword: current, newPassword: new), token: session?.token))
+    }
+
+    /// Deletes the account and everything the server holds for it, at once and for good. `confirm` must be DELETE.
+    /// On a refusal (wrong password, wrong word, the admin account) the session stays.
+    func deleteAccount(password: String, confirm: String) async throws {
+        struct Body: Encodable { let password: String; let confirm: String }
+        struct Reply: Decodable { let ok: Bool? }
+        let _: Reply = try await API.call("/v1/me/delete", body: Body(password: password, confirm: confirm), token: session?.token)
+        set(nil)
+    }
+
     /// "Ask about this bird" (members only): the request is shaped on the phone (`AskRegion.shape`).
     func ask(_ request: AskRegion.Request) async throws -> API.Answer {
         do {

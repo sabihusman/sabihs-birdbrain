@@ -254,6 +254,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               sign-in with the emailed code, Ask about this bird with AskRegion = region.ts; #159).
                               Friends: Friends/ (bird list sync per device, "Share my species list", invites, per-friend
                               switches, devices, "Spotted by" on species pages; ports sharing.ts / friends.ts; #160).
+                              My account: Account/MyAccountView.swift (name, password, sign out, delete with DELETE;
+                              tests use FakeServer, never the real server; #161).
 ```
 
 ## Run, test, deploy

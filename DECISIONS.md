@@ -4221,3 +4221,23 @@ Dec 20, 2026. Sabih: "Start friends".
   `describeSpottedBy` of four friends; `FriendsTests` requires the same list to the day and the same rows and words,
   a device id the server's pattern accepts, and that nothing is sent without an approved account (75 tests pass).
   Not yet tried with a real account and friend.
+
+## 161. My account on the iPhone
+
+Dec 20, 2026. Sabih: "My account page".
+
+- **Page** (`MyAccountView`, Settings › Account › "My account"), as the web app's (`account.ts`, #79): the avatar
+  letter, name, email and the Admin / Member label with the web app's status line; "Display name" (tap to edit; 1–40
+  characters, what friends see; `/v1/me/name`); "Change password" (current, new twice, 8–128; `/v1/me/password`
+  ends every other session and its new token replaces this phone's); a link to Friends and sharing for members; Sign
+  out; "Delete my account" on its own screen.
+- **Delete** (`DeleteAccountView`): the web app's warning ("Deletes your account, friends, invites and shared list at
+  once. No undo…"), the password, and the word DELETE typed in capitals (checked on the phone first, then by the
+  server, `/v1/me/delete`). A refusal keeps the session; success signs the phone out and says the sightings and
+  recordings on this phone are kept. Not offered for the admin account ("not available for the admin account").
+- **Error words** added from `describeApiError`: wrong current password, wrong password, DELETE mismatch, admin
+  account.
+- **Tests:** `MyAccountTests` against `FakeServer`, a URLProtocol that answers for bird-brain.duckdns.org inside the
+  tests and records what was sent, so no test reaches the real server: the name trimmed and saved, the new token
+  after a password change, a refused change keeping the session, a refused delete keeping it, the right body and
+  path for a delete and the session gone after it (77 tests pass). Not yet tried with a real account.

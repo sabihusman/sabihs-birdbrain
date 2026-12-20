@@ -60,6 +60,10 @@ nonisolated enum API {
             case "unauthorized": "Please sign in again."
             case "payload_too_large": "That request is too large."
             case "invalid_request": "Not accepted. Check what you typed."
+            case "wrong_current_password": "Your current password is wrong. Nothing was changed."
+            case "wrong_password": "That password is wrong. Your account was not deleted."
+            case "confirm_mismatch": "Type DELETE in capitals to confirm. Your account was not deleted."
+            case "admin_account": "The admin account can’t be deleted here."
             default: "Something went wrong."
             }
         }
