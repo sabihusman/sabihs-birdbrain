@@ -13,16 +13,25 @@ struct ContentView: View {
 
     var body: some View {
         let palette = eclipse.showsDark ? Palette.dark : Palette.light
-        VStack(spacing: 0) {
-            AppHeader(listen: listen, eclipse: eclipse)
-            TabView {
-                Tab("Listen", systemImage: "mic") { ListenView(model: listen) }
-                Tab("Recordings", systemImage: "record.circle") { RecordingsView(listen: listen) }
-                Tab("Sightings", systemImage: "binoculars") { SightingsView() }
-                Tab("Map", systemImage: "map") { MapTabView() }
-                Tab("Settings", systemImage: "gearshape") { SettingsView() }
+        let flipped = Flip.shared.on
+        GeometryReader { geo in
+            let inset = geo.safeAreaInsets
+            VStack(spacing: 0) {
+                AppHeader(listen: listen, eclipse: eclipse)
+                TabView {
+                    Tab("Listen", systemImage: "mic") { ListenView(model: listen) }
+                    Tab("Recordings", systemImage: "record.circle") { RecordingsView(listen: listen) }
+                    Tab("Sightings", systemImage: "binoculars") { SightingsView() }
+                    Tab("Map", systemImage: "map") { MapTabView() }
+                    Tab("Settings", systemImage: "gearshape") { SettingsView() }
+                }
+                .overlay(EclipseVeil(eclipse: eclipse).ignoresSafeArea())
             }
-            .overlay(EclipseVeil(eclipse: eclipse).ignoresSafeArea())
+            // ⇅ Flip turns the whole picture (#174); the Dynamic Island and the home bar change ends, so the safe areas
+            // are swapped by hand: the phone still reports them for the screen the right way up.
+            .padding(.top, flipped ? inset.bottom : 0)
+            .padding(.bottom, flipped ? inset.top : 0)
+            .ignoresSafeArea(.container, edges: flipped ? .vertical : [])
         }
         .background(palette.page.ignoresSafeArea())
         .environment(\.palette, palette)
@@ -37,6 +46,8 @@ struct ContentView: View {
         }
         // After a listening session, this phone's set of birds goes to the account (members only; #160).
         .onChange(of: listen.isActive) { if !listen.isActive { Task { await syncBirdList() } } }
+        // ⇅ Flip lasts while listening, through a pause; stopping turns the screen back (#174).
+        .onChange(of: listen.state) { if !listen.isActive && listen.state != .paused { Flip.shared.set(false) } }
         .task { await syncBirdList() }
     }
 

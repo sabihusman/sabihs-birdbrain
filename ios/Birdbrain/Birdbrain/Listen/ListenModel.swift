@@ -169,6 +169,7 @@ final class ListenModel {
             startedAt = .now
             if !focusIntroDone() { firstStartDay = .now }
             state = .listening
+            Flip.shared.showHint() // once per fresh Start, not after a pause (#174)
             Task { await updateLocationFilter() }
         } catch {
             state = .failed(error.localizedDescription)

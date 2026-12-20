@@ -27,7 +27,7 @@ struct BirdAmpView<Trailing: View>: View {
                 if let note = model.recordingNote { lcdNote(note) }
                 if !windows.hidden.isEmpty { hiddenBar }
                 VStack(spacing: 0) {
-                    ForEach(windows.order.filter { windows[$0] != .closed }) { id in window(id) }
+                    ForEach(windows.order.filter { windows[$0] != .closed }) { id in window(id).zIndex(id == .player ? 1 : 0) }
                 }
                 if showNotUsual && !model.notUsual.isEmpty {
                     NotUsualList(model: model)
@@ -220,6 +220,12 @@ struct BirdAmpView<Trailing: View>: View {
                 .frame(height: 60)
                 .overlay(Rectangle().stroke(Amp.edge))
             transport
+                .overlay(alignment: .bottomTrailing) {
+                    if Flip.shared.hintShowing {
+                        FlipHint().fixedSize(horizontal: false, vertical: true).offset(y: 80).environment(\.palette, .light)
+                    }
+                }
+                .zIndex(1)
             areaLine
         }
     }
@@ -296,6 +302,8 @@ struct BirdAmpView<Trailing: View>: View {
                 selected = (selected - 1 + n) % n
             }
             recKey
+            key("arrow.up.arrow.down", Flip.shared.on ? "Back" : "Flip", Flip.labels(Flip.shared.on).accessibility,
+                lit: Flip.shared.on, disabled: !(model.isActive || model.state == .paused)) { Flip.shared.toggle() }
             HStack(spacing: 3) {
                 toggle("EQ", "Show or hide the Confidence window", on: windows[.confidence] == .open) { save(windows.toggled(.confidence)) }
                 toggle("PL", "Show or hide the Playlist window", on: windows[.library] == .open) { save(windows.toggled(.library)) }

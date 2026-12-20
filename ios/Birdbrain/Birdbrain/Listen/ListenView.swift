@@ -84,6 +84,8 @@ struct ListenView: View {
             VStack(alignment: .trailing, spacing: Metrics.s2) {
                 if showsLayoutButton { layoutButton.frame(maxWidth: .infinity, alignment: .trailing) }
                 if focusBar {
+                    // The 3 s bubble after Start, above Focus's low panel, pointing down at ⇅ Flip (#174).
+                    if model.isActive && Flip.shared.hintShowing { FlipHint(pointsUp: false).padding(.trailing, Metrics.s2) }
                     if model.isActive { listeningPanel } else { startBar }
                 }
             }
@@ -98,6 +100,13 @@ struct ListenView: View {
         let hasResults = model.isActive || !model.heard.isEmpty || !model.notUsual.isEmpty
         if model.isActive {
             listeningPanel.id("panel")
+                // The 3 s bubble after Start, under Consolidated's panel, pointing up (#174); it covers, never pushes.
+                .overlay(alignment: .bottomTrailing) {
+                    if Flip.shared.hintShowing {
+                        FlipHint().padding(.trailing, Metrics.s2).fixedSize(horizontal: false, vertical: true).offset(y: 70)
+                    }
+                }
+                .zIndex(1)
         } else {
             // With nothing else on screen the Ready card takes the room, its button in the middle (#162).
             readyCard(showsButton: true).frame(maxHeight: hasResults ? nil : .infinity).id("ready")
@@ -270,6 +279,7 @@ struct ListenView: View {
                     Text("Starting…")
                 }
                 Spacer()
+                FlipButton(tint: palette.onPanel)
             }
             .font(.title3)
             LevelMeter(value: model.meter, fill: palette.live, track: palette.onPanel.opacity(0.18))

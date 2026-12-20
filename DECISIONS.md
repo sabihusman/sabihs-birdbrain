@@ -4471,7 +4471,7 @@ Dec 20, 2026. Sabih, comparing the iPhone app with the web app: "Layouts seem to
   clock are kept (`elapsed(at:)` adds the stretches); Start carries on in the same session, the visuals' marks carry on
   from where they were (`segmentBase`); Stop ends it. The header says "Paused"; the other layouts' Ready card says so
   with "Carry on" and "Stop listening".
-- **Left out on the iPhone:** ⇅ Flip (● REC came next, #173), dragging windows by ⠿
+- **Left out on the iPhone:** (● REC came next, #173; ⇅ Flip, #174) dragging windows by ⠿
   (a menu moves them up or down: a drag fights the page's scrolling), the skinned header and tab bar, the town name in
   NEAR YOU's total and the marquee's place line.
 - **Debug only:** `-birdbrain.debugBirdAmp YES` offers BirdAmp without an account, for the simulator.
@@ -4502,3 +4502,24 @@ Dec 20, 2026. Sabih: "Start the record button".
   and the recording's time; names and times; no recording unless listening); 102 unit tests pass. In the simulator:
   Focus's "● Record" to "■ 0:06", saved with its note, "Not analysed yet" in Recordings, analysed on opening (Redpoll
   92%); BirdAmp's ● REC to 0:05, saved by ❚❚ Pause. Not yet on the phone.
+
+## 174. ⇅ Flip on the iPhone
+
+Dec 20, 2026. Sabih: "Start the Flip button".
+
+- **As the web app (#126):** while listening, "⇅ Flip" turns the whole app 180° for pointing the phone's bottom (and its
+  microphone) at a bird; pressed it reads "⇅ Flipped" and turns it back. It sits at the top right of the listening
+  panel (Consolidated, Focus; the web app has it next to Record, which the panel's narrow Stop row has no room for) and
+  after ● REC in BirdAmp ("Flip", lit "Back"). It lasts through BirdAmp's pause and turns back when listening stops.
+  After a fresh Start (not a carry-on) a bubble "Pointing the bottom at a bird? Tap ⇅ Flip to turn the screen." shows
+  for 3 s: above Focus's low panel pointing down, under Consolidated's panel and BirdAmp's keys pointing up; it takes no
+  taps and goes when the screen turns. No usage count: the iPhone app has none.
+- **How (`Listen/Flip.swift`):** iPhones with Face ID never turn an app to upside-down portrait, so, like the web app,
+  the app turns itself: the window's root view gets a 180° UIKit transform, so taps and scrolling follow the turned
+  picture (checked: Stop tapped on the turned screen). The safe areas are not swapped by iOS (the tab bar sat under the
+  Dynamic Island in the first try), so `ContentView` swaps them by hand while turned. Sheets and alerts are not
+  turned, as the web app's dialogs. The status bar stays where it is.
+- **Checked:** `ListenLayoutTests.flipWordsAndBubble`; 103 unit tests and the screen tests pass. In the simulator:
+  the bubble in Focus and BirdAmp, Focus turned with the header by the home bar's end and the tabs clear of the Dynamic
+  Island, Stop through the turned screen turning it back, BirdAmp turned and kept through Pause. Not yet on the phone,
+  where how it feels held upside down is the real test.

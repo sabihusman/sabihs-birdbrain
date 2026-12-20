@@ -270,6 +270,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               `-birdbrain.debugBirdAmp YES` in debug builds offers it without an account; DECISIONS.md #172).
                               ● Record / ● REC: ListenModel.toggleRecording (raw, 10 min cap, source "mic"); such a
                               recording is analysed when opened (Importer.analyseRecording, RecordingRecord.analyzedAt; #173).
+                              ⇅ Flip: Listen/Flip.swift turns the window's root view 180° while listening; ContentView swaps
+                              the safe areas by hand (#174).
                               Simulator: `-birdbrain.fakeMic <wav>` (debug builds) plays a file as the microphone (#169).
 ```
 

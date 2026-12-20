@@ -88,6 +88,22 @@ struct ListenLayoutTests {
         #expect(parsed[.library] == .min && parsed[.player] == .open)
     }
 
+    /// ⇅ Flip (#174): the web app's words; the bubble goes when the screen turns and never shows while turned.
+    @MainActor @Test func flipWordsAndBubble() {
+        #expect(Flip.labels(false) == ("⇅ Flip", "Turn the screen upside down, for pointing the phone at a bird"))
+        #expect(Flip.labels(true) == ("⇅ Flipped", "Turn the screen back"))
+        #expect(Flip.hintText == "Pointing the bottom at a bird? Tap ⇅ Flip to turn the screen.")
+        let flip = Flip()
+        flip.showHint()
+        #expect(flip.hintShowing)
+        flip.toggle()
+        #expect(flip.on && !flip.hintShowing)
+        flip.showHint()
+        #expect(!flip.hintShowing)
+        flip.set(false)
+        #expect(!flip.on)
+    }
+
     @MainActor @Test func pauseKeepsTheSessionClock() throws {
         let model = ListenModel(store: try SightingStore.inMemory())
         #expect(model.elapsed(at: .now) == 0)
