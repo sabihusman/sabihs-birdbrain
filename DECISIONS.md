@@ -4141,3 +4141,27 @@ Dec 20, 2026. Sabih: "Keep going"; Recordings is the web app's second tab and th
 - **Tests:** `RecordingsTests`: the web app's `planWindows` cases and the real sizes, decoding stereo 44.1 kHz to mono
   48 kHz and the 60 s cap, importing `birdnet-sample.wav` end to end (Redpoll above 0.8, an "import" recording of
   3 s), and deleting a clip keeping or removing its birds (62 tests pass). Recordings is in the screenshot test.
+
+## 158. Importing the web app's sighting exports on the iPhone
+
+Dec 20, 2026. Sabih: "Start the import" (the V2 plan in CLAUDE.md: "import the PWA's CSV/GeoJSON exports").
+
+- **What comes over:** the web app exports sightings, not windows (Settings › Export › "Export CSV", every sighting;
+  "Export GeoJSON", those with a position; `src/export/`). `WebImport` reads either, by content: RFC 4180 CSV with a
+  byte-order mark allowed, or a FeatureCollection of Points ([longitude, latitude]). Each becomes a `SightingRecord`
+  with its web id, times, names, peak confidence, windows, position and accuracy, source and "sound only"; no
+  detections (the export has none), no recording (the sounds stay in the browser), `sessionId` "web-import". Its page
+  says "Brought over from the web app; its sound stayed in the browser."
+- **Twice is once:** a sighting whose id is already on the phone is skipped, so the same file, or the CSV after the
+  GeoJSON, adds nothing twice ("Added 4 sightings; 3 already here").
+- **Names:** a V2.4 name V3.0 renamed or merged is stored under V3.0's (scientific and English, from the web app's
+  `v24-names.json` and V3.0's `labels.json`, now copied into the app by `fetch-models.sh`), which is how the web app
+  shows such rows (#136); the phone runs only V3.0. Unlike the web app, the stored name changes; the web id keeps the
+  link to the original row.
+- **Precision:** the CSV has 4 decimals of confidence and whole metres of accuracy (as `sightingsToCsv` writes them);
+  the GeoJSON keeps the accuracy as stored.
+- **Tests:** `scripts/export-ios-fixtures.mts` writes four awkward sightings (a comma and quotes in a name, no
+  position, sound only, a V2.4 name, an imported recording, a fractional accuracy) with the web app's own
+  `sightingsToCsv` and `sightingsToGeoJson`; `WebImportTests` reads both back against the originals, imports CSV then
+  GeoJSON (4 added, then 0 added and 3 skipped), checks the V3.0 name, and CSV edge cases and wrong files (66 tests
+  pass). Not yet tried with a real export from Sabih's web app.

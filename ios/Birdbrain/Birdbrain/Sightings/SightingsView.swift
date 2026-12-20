@@ -99,6 +99,10 @@ struct SightingDetailView: View {
                 NavigationLink("About this bird") {
                     SpeciesPage(species: Species(index: -1, scientific: sighting.scientific, common: sighting.common, isBird: true))
                 }
+                if sighting.fromWebApp {
+                    Text("Brought over from the web app; its sound stayed in the browser.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
                 if sighting.soundOnly {
                     // The web app's SOUND_ONLY_NOTE.
                     Text("Verified by sound only, not location: this bird isn’t usually here.")

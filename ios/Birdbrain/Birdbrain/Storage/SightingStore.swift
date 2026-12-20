@@ -144,6 +144,24 @@ final class SightingStore {
         try context.save()
     }
 
+    static let webImportSession = "web-import"
+
+    /// Adds sightings from the web app's export under V3.0's names, skipping any already here (same id), so the
+    /// same file can be imported twice. Returns how many were added and skipped.
+    @discardableResult
+    func importWebSightings(_ sightings: [WebImport.Sighting], names: WebImport.Names?) throws -> (added: Int, skipped: Int) {
+        let existing = Set(try context.fetch(FetchDescriptor<SightingRecord>()).map(\.id))
+        var added = 0, skipped = 0
+        var seen = existing
+        for s in sightings {
+            guard seen.insert(s.id).inserted else { skipped += 1; continue }
+            context.insert(SightingRecord(imported: names?.renamed(s) ?? s))
+            added += 1
+        }
+        try context.save()
+        return (added, skipped)
+    }
+
     /// Deletes a sighting with its windows, and any recording no other window still uses (its file too).
     func delete(_ sighting: SightingRecord) throws {
         let windows = try detections(of: sighting)

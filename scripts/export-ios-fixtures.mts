@@ -9,7 +9,9 @@
  * Also wiki-extract-redpoll.json (the web app's own Wikipedia test fixture) and wiki-sections-redpoll.json: what
  * wiki-sections.ts makes of it (DECISIONS.md #154). And map-areas.json: 300 seeded sightings and the 1 km areas
  * groupIntoAreas (src/geo/areas.ts) makes of them, with formatNear's titles (DECISIONS.md #155). And eclipse.json:
- * the eclipse switch's eclipseLook and eclipseEase over their range (src/ui/components/eclipse-toggle.ts, #156).
+ * the eclipse switch's eclipseLook and eclipseEase over their range (src/ui/components/eclipse-toggle.ts, #156). And
+ * web-export.csv / web-export.geojson / web-export-sightings.json: sightings written by the web app's own exporters
+ * (src/export/csv.ts, geojson.ts) and the rows they came from, for the iPhone's import (#158).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -20,6 +22,9 @@ import { parseSections, pickSections, truncateAtSentence } from '../src/species/
 import { groupIntoAreas, haversine } from '../src/geo/areas';
 import { formatNear } from '../src/geo/geocode';
 import { eclipseEase, eclipseLook } from '../src/ui/components/eclipse-toggle';
+import { sightingsToCsv } from '../src/export/csv';
+import { sightingsToGeoJson } from '../src/export/geojson';
+import type { SightingRecord } from '../src/storage/types';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'ios/Birdbrain/BirdbrainTests/Fixtures');
@@ -97,5 +102,18 @@ console.log(`map-areas.json: ${points.length} sightings in ${areas.length} areas
 
 const steps = Array.from({ length: 101 }, (_, i) => i / 100);
 writeFileSync(join(out, 'eclipse.json'), JSON.stringify({ looks: steps.map((p) => eclipseLook(p)), ease: steps.map((u) => [u, eclipseEase(u)]) }) + '\n');
+
+// Sightings as the web app stores them, with the awkward cases: a comma and quotes in a name, no position, sound only,
+// a V2.4 name V3.0 renamed, an imported recording, a fractional accuracy.
+const base = { label: '', recordingId: null, offsetSec: null, sessionId: 'web', peakDetectionId: 'd', fixTime: null };
+const webSightings: SightingRecord[] = [
+  { ...base, id: 'w1', scientific: 'Catharus ustulatus', common: "Swainson's Thrush, \"olive\"", firstTime: 1_795_000_000_000, lastTime: 1_795_000_045_500, peakConfidence: 0.91234, hits: 7, lat: 41.6721, lon: -93.6983, accuracy: 12.6, source: 'live' },
+  { ...base, id: 'w2', scientific: 'Acanthis cabaret', common: 'Lesser Redpoll', firstTime: 1_795_100_000_000, lastTime: 1_795_100_000_000, peakConfidence: 0.7, hits: 1, lat: null, lon: null, accuracy: null, source: 'live' },
+  { ...base, id: 'w3', scientific: 'Turdus merula', common: 'Eurasian Blackbird', firstTime: 1_795_200_000_000, lastTime: 1_795_200_003_000, peakConfidence: 0.66, hits: 2, lat: 52.52, lon: 13.405, accuracy: 900, source: 'live', soundOnly: true },
+  { ...base, id: 'w4', scientific: 'Cardinalis cardinalis', common: 'Northern Cardinal', firstTime: 1_795_300_000_000, lastTime: 1_795_300_001_500, peakConfidence: 0.8, hits: 2, lat: 41.7, lon: -93.6, accuracy: null, source: 'import', recordingId: 'rec-9', offsetSec: 1.5 },
+];
+writeFileSync(join(out, 'web-export.csv'), sightingsToCsv(webSightings));
+writeFileSync(join(out, 'web-export.geojson'), JSON.stringify(sightingsToGeoJson(webSightings), null, 2) + '\n');
+writeFileSync(join(out, 'web-export-sightings.json'), JSON.stringify(webSightings, null, 1) + '\n');
 
 console.log(`species-colors.tsv: ${colorRows.length} names; birdnet-weeks.tsv: ${weekRows.length} days`);

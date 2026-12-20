@@ -1,0 +1,5 @@
+id,first_time_iso,last_time_iso,scientific_name,common_name,peak_confidence,hits,latitude,longitude,accuracy_m,recording_id,offset_sec,source,location_check
+w1,2026-11-18T11:06:40.000Z,2026-11-18T11:07:25.500Z,Catharus ustulatus,"Swainson's Thrush, ""olive""",0.9123,7,41.6721,-93.6983,13,,,live,
+w2,2026-11-19T14:53:20.000Z,2026-11-19T14:53:20.000Z,Acanthis cabaret,Lesser Redpoll,0.7000,1,,,,,,live,
+w3,2026-11-20T18:40:00.000Z,2026-11-20T18:40:03.000Z,Turdus merula,Eurasian Blackbird,0.6600,2,52.52,13.405,900,,,live,sound only
+w4,2026-11-21T22:26:40.000Z,2026-11-21T22:26:41.500Z,Cardinalis cardinalis,Northern Cardinal,0.8000,2,41.7,-93.6,,rec-9,1.5,import,

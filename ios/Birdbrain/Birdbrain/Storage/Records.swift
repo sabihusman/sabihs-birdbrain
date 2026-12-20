@@ -99,7 +99,30 @@ final class SightingRecord {
         soundOnly = d.soundOnly
     }
 
+    /// A sighting from the web app's export (#158): its own id, no windows or sound on this phone.
+    init(imported s: WebImport.Sighting) {
+        id = s.id
+        scientific = s.scientific
+        common = s.common
+        firstTime = s.firstTime
+        lastTime = s.lastTime
+        peakConfidence = s.peakConfidence
+        hits = s.hits
+        latitude = s.latitude
+        longitude = s.longitude
+        accuracy = s.accuracy
+        fixTime = nil
+        recordingId = nil // the sound stayed in the browser
+        offsetSec = nil
+        source = s.source
+        sessionId = SightingStore.webImportSession
+        peakDetectionId = ""
+        soundOnly = s.soundOnly
+    }
+
     var hasPosition: Bool { latitude != nil && longitude != nil }
+    /// Brought over from the web app's export.
+    var fromWebApp: Bool { sessionId == SightingStore.webImportSession }
 
     /// Starts again from the first of `windows` (time order) and folds in the rest, keeping its id: what is left of a
     /// sighting after some of its windows were deleted.

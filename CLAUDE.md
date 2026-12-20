@@ -248,6 +248,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               BirdbrainUITests with TEST_RUNNER_SCREENSHOT_DIR (DECISIONS.md #156).
                               Recordings tab: Recordings/ (Importer, list, detail, delete keeping or removing birds),
                               Audio/FileImport.swift (planWindows, 60 s cap); one model for all: BirdModelHost (#157).
+                              Web exports: Storage/WebImport.swift reads the CSV / GeoJSON (Settings › From the web
+                              app), V2.4 names under V3.0's via v24-names.json, same id never twice (DECISIONS.md #158).
 ```
 
 ## Run, test, deploy

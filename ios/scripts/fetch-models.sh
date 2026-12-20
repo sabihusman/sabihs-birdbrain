@@ -29,4 +29,5 @@ fi
 cp "$repo/models/birdnet-v3.0/audio.onnx" "$dest/birdnet-v3.0-audio.onnx"
 cp "$repo/models/birdnet-v3.0/geo.onnx" "$dest/birdnet-v3.0-geo.onnx"
 cp "$repo/public/models/birdnet-v3.0/labels.json" "$dest/birdnet-v3.0-labels.json"
+cp "$repo/public/models/birdnet-v3.0/v24-names.json" "$dest/birdnet-v3.0-v24-names.json" # for importing web exports (#158)
 (cd "$dest" && shasum -a 256 -c "$here/models.sha256")
