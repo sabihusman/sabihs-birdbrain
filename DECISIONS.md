@@ -3798,3 +3798,24 @@ phone said since the theme was added).
 - **Tests:** `tests/theme.test.ts`; e2e "theme: follows the phone until a choice is made, …" (light phone, dark
   phone, a live change, a choice that then wins). `playwright.config.ts` sets `colorScheme: 'dark'`, so every other
   test keeps the dark theme it was written against.
+
+## 146. The native iPhone app lives in `ios/`, apart from the web app's checks
+
+Dec 19, 2026. Sabih started the V2 plan (CLAUDE.md, "V2 plan: native iOS app") on the branch `feature/ios-app`.
+
+- **Project:** `ios/Birdbrain/` made in Xcode 27.3 (iOS › App, SwiftUI, Swift, Swift Testing, Storage none), bundle id
+  `com.sabihusman.Birdbrain`, Sabih's Personal Team. Xcode 27 saves the project as text (`project.xcproj`). Xcode made
+  its own Git repository inside the folder although the option was greyed out; it held only Xcode's "Initial Commit"
+  and was moved to the Trash, so the main repository tracks the files.
+- **Kept apart from the web app:** `ci.yml` has `paths-ignore: ['ios/**']` on push and pull request (`main` has no
+  branch protection, so a skipped run blocks nothing); `vercel.json`'s `ignoreCommand` skips a deploy when nothing
+  outside `ios/` changed since `VERCEL_GIT_PREVIOUS_SHA` (else the previous commit), and builds when `git diff` fails;
+  `.sonarcloud.properties` sets `sonar.exclusions=ios/**` (SonarCloud runs as automatic analysis, with no other
+  config in the repository). `server-image.yml` already runs only for its own paths.
+- **`ios/.gitignore`:** Xcode's per-user state and build output, and model files (`.tflite`, `.mlmodel`,
+  `.mlpackage`, `.onnx`), which stay out of git as the web app's weights do (#56, #133).
+- **Next (proposed, not built):** the species colour (FNV-1a over UTF-16 code units, golden angle, OKLCH 0.64/0.15)
+  and week formula (#4, #10) ported to Swift and checked against values exported from the TypeScript; microphone
+  capture with AVAudioEngine at 48 kHz in 3 s windows; BirdNET V2.4 from the official TFLite model first, passing
+  when it matches the web app on `public/samples`, Core ML after; V3.0 later (ONNX, through ONNX Runtime's iOS
+  package or a Core ML conversion, with the same check).

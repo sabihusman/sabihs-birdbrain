@@ -220,6 +220,8 @@ scripts/                      validate-model.ts (Node check of the model), make-
                               (the model eval lives in server/scripts/eval-models.ts: `cd server && npm run eval`)
 scripts/server/               update-planner.sh, backup-restore-test.sh (run by hand on the host, read-only; test.sh; docs/SERVER_RUNBOOK.md)
 docs/                         BUILD_SPEC.md (original brief), SOURCES.md, screenshots/
+ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusman.Birdbrain; DECISIONS.md #146).
+                              CI, Vercel and SonarCloud skip changes that only touch ios/.
 ```
 
 ## Run, test, deploy
