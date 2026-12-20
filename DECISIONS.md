@@ -3999,3 +3999,23 @@ Dec 19, 2026. Fifth step of the iPhone app (Sabih chose it before matching the w
 - **Tests:** `SightingStoreTests.swift` (in-memory store): merging within 30 s, a new sighting after 31 s, one live
   stream across sessions, one sighting per species, peak position and recording, a missing position filled, sound only,
   delete with windows and file; `shouldAutoSaveClip`; the WAV header and sample rounding (41 tests in all pass).
+
+## 153. "A bird is found" on the iPhone: a vibration and a sound, each with a switch
+
+Dec 19, 2026. Sabih: vibrate when a bird is detected, and let sounds and vibration be switched off in Settings. What
+the web app could not do on an iPhone (#134: Safari has no vibration for websites).
+
+- **When:** the web app's rule, ported (`NewBirdTracker`): a bird is found the first time it is heard in a session
+  and again after 30 s without it; one alert per window however many birds are new. Birds shown in "Now" count, and
+  birds kept with "Keep this sighting" when heard again; birds held back as not usual here do not.
+- **Vibration:** `kSystemSoundID_Vibrate`, the system's own buzz (it cannot be shortened to the web app's 120 ms).
+- **Sound:** a two-note chime (E6 then A6, 90 ms each, soft edges, a quarter of full scale), made by the app as a WAV
+  and played as a system sound, so the silent switch mutes it. Short and quiet because the microphone hears it too.
+- **While recording:** iOS mutes haptics and system sounds during recording unless the app asks;
+  `MicrophoneCapture` sets `setAllowHapticsAndSystemSoundsDuringRecording(true)`.
+- **Settings:** a new Settings tab, "When a bird is found": "Vibrate" and "Play a sound" (both on by default, kept in
+  UserDefaults by `AppSettings`) and "Try it". No visual flash yet (the web app's other half of #134).
+- **Not yet checked on an iPhone:** whether the buzz and the chime come through while recording, and with the screen
+  locked in the background (the Settings text does not promise it until checked).
+- **Tests:** `BirdAlertTests.swift`: once while singing, again after 30.5 s, several birds in a window, a new session,
+  the settings' defaults and memory, the chime's length and level (46 tests in all pass).

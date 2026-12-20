@@ -67,6 +67,9 @@ final class ListenModel {
     private var sessionId = UUID().uuidString
     /// The phone's fix used for this session's detections (the web app stamps each window with the newest fix).
     private var position: Position?
+    /// Which birds count as newly found, for the vibration and sound (#153).
+    private var newBirds = NewBirdTracker()
+    @ObservationIgnored private let alerter = BirdAlerter.shared
     /// Each bird's last auto-saved clip this session (`lastAutoClip`).
     private var lastAutoClip: [String: (time: Date, confidence: Double)] = [:]
 
@@ -109,6 +112,7 @@ final class ListenModel {
             sessionId = UUID().uuidString
             position = nil
             lastAutoClip = [:]
+            newBirds.reset()
             savedCount = 0
             saveError = nil
             try capture.start()
@@ -205,6 +209,8 @@ final class ListenModel {
                 }
             }
             let kept = Set(notUsual.filter(\.kept).map(\.species))
+            let found = newBirds.check((current + held.filter { kept.contains($0.species) }).map(\.species.scientific), at: time)
+            if !found.isEmpty { alerter.birdFound() }
             save(current, keptAgain: held.filter { kept.contains($0.species) }, time: time, raw: raw)
         case .failure(let error):
             modelError = error.localizedDescription

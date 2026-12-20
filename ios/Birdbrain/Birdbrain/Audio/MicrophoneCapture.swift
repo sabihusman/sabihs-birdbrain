@@ -62,6 +62,8 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
             guard !running else { return }
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.record, mode: .measurement, options: [])
+            // iOS mutes vibration and system sounds while recording unless asked: the bird alert needs them (#153).
+            try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
             try? session.setPreferredSampleRate(Double(BirdNETAudio.sampleRate))
             try session.setActive(true)
             windower.reset()

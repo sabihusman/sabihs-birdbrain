@@ -13,6 +13,7 @@ struct ContentView: View {
         TabView {
             Tab("Listen", systemImage: "waveform") { ListenView() }
             Tab("Sightings", systemImage: "binoculars") { SightingsView() }
+            Tab("Settings", systemImage: "gear") { SettingsView() }
         }
         .modelContainer(SightingStore.container)
     }
