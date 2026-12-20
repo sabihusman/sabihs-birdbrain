@@ -14,6 +14,8 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
     enum Event: Sendable {
         /// RMS level of the latest buffer, 0–1.
         case level(Float)
+        /// The raw sound of the latest buffer, mono 48 kHz (for the live visuals, #164).
+        case samples([Float])
         /// A window for the model (low-cut) and the same 3 s of raw sound, for saving (the web app saves raw audio).
         case window(Windower.Window, raw: [Float])
         /// The hardware's own rate (before conversion to 48 kHz), each time capture (re)starts.
@@ -114,6 +116,7 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
         var sum: Float = 0
         for s in samples { sum += s * s }
         onEvent?(.level((sum / Float(samples.count)).squareRoot()))
+        onEvent?(.samples(samples))
         let raw = rawWindower.push(samples)
         for (i, window) in windower.push(lowCut.process(samples)).enumerated() {
             onEvent?(.window(window, raw: raw[i].samples))

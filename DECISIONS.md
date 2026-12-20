@@ -4282,3 +4282,28 @@ Dec 20, 2026. Sabih: "Do the admin pages next".
 - **Tests:** `AdminTests` port the web app's cases from `admin-users.test.ts`, `admin-costs.test.ts` and
   `usage-labels.test.ts`; `AdminCallTests` check the endpoints, the token and that a query stays a query (82 pass, twice).
   Not yet tried with the real admin account.
+
+## 164. The web app's live visuals on the iPhone
+
+Dec 20, 2026. Sabih: "Port web visuals first" (before a custom 3D view; see the next entry when it comes).
+
+- **What:** under "How BirdNET decides" on Listen (open for the session once opened, as on the web), the web app's
+  three live views: the waveform (last 3 s, 100 columns a second, min/max per column, auto-scaled with "×N"), the
+  spectrogram (last 10 s, 1,024-point FFT every 960 samples = 50 columns a second, 0–15 kHz in 256 rows, the
+  Inferno colour map, the colour window following the loudest recent bin with 60 dB below it), with the dashed box
+  for the 3 s being analysed and a bar in each bird's colour under every window that found one, and the confidence
+  per bird over the last 60 windows (at most 6 birds, threshold dashed, a legend naming each). The web app's
+  captions behind an ⓘ. Before any listening it says where they will appear.
+- **How:** `VizMath` ports `colormap.ts` (the table rounded half to even, as a `Uint8ClampedArray` stores it),
+  `autoscale.ts` (`PeakFollower`, `gainForPeak`, `AdaptiveDbRange`, `columnDb`) and the periodic Hann window, with the
+  FFT from Accelerate (`vDSP_fft_zripD`, halved to the usual scale). `LiveVisuals` is fed the raw 48 kHz sound by a new
+  `MicrophoneCapture` event and each window's result by `ListenModel`; it keeps the spectrogram as a ring of columns
+  and builds the image when drawn. It also keeps the newest column's dB per row, the data a custom visualization can
+  read.
+- **Checked:** `scripts/export-ios-model-fixtures.mts` now writes `viz.json` from the web app's own code: the colour
+  table, three spectrogram columns of the sample clip, the adaptive range and the waveform gain on input sequences.
+  `VizTests`: the table and both scalers identical, the columns within 0.01 dB. `LiveVisualsRenderTests` feeds 9 s of
+  the sample clip and five results without a microphone and draws the view (checked by eye; first my test expected
+  two marks and a gain above 1, but three windows were over 60% and the clip is near full scale). 86 tests pass.
+- **Not done:** the web app's numbered pipeline steps and its chip strip (the steps line stays as text), "Why this ID"
+  on recordings.

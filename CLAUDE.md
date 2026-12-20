@@ -258,6 +258,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               tests use FakeServer, never the real server; #161).
                               Admin: Admin/ (User management from Settings › Account › Manage users, Ask costs, Usage;
                               server tests live under ServerTests, serialized, FakeServer registered for the whole run; #163).
+                              Live visuals: Viz/ (VizMath ports colormap.ts / autoscale.ts with vDSP; LiveVisuals keeps the
+                              waveform, spectrogram, timeline; shown under "How BirdNET decides"; #164).
 ```
 
 ## Run, test, deploy

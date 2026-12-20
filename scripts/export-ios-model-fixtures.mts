@@ -13,6 +13,9 @@
  *   web-v3-resampled.f32      the clip after resample48to32: 96,000 float32 samples, little-endian
  *   web-v3-sample-scores.tsv  index and confidence of all 11,725 classes for that clip
  *   web-v3-geo-scores.tsv     the same places, the location model's confidences in the audio model's class order
+ * and for the live visuals (src/ui/viz/, DECISIONS.md #164):
+ *   viz.json                  the Inferno table, three spectrogram columns of the clip (dB per row), and the
+ *                             adaptive range and waveform gain on a sequence of inputs
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -24,6 +27,10 @@ import { WINDOW_SAMPLES, SAMPLE_RATE } from '../src/model/constants';
 import { parseV3Labels } from '../src/model/labels';
 import { V3Runner } from '../src/model/v3-runner';
 import { resample48to32 } from '../src/audio/resample-32k';
+import { FFT, hannWindow } from '../src/audio/fft';
+import { INFERNO } from '../src/ui/viz/colormap';
+import { SPEC_FFT, SPEC_MAG_SCALE, SPEC_MAX_BIN } from '../src/ui/viz/static-spectrogram';
+import { AdaptiveDbRange, columnDb, gainForPeak, PeakFollower } from '../src/ui/viz/autoscale';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const modelDir = path.join(root, 'models/birdnet-v2.4');
@@ -107,6 +114,22 @@ fs.writeFileSync(
 );
 const v3Top = Array.from(v3Scores, (p, i) => [p, i] as const).sort((a, b) => b[0] - a[0]).slice(0, 3);
 console.log(`V3.0 sample: ${v3Top.map(([p, i]) => `${v3Labels.species[i].common}=${p.toFixed(3)}`).join(', ')}`);
+
+// The live visuals' maths on the same clip.
+const fft = new FFT(SPEC_FFT);
+const hann = hannWindow(SPEC_FFT);
+const columns = [0, 960, 48_000].map((offset) => {
+  const re = new Float64Array(SPEC_FFT);
+  const im = new Float64Array(SPEC_FFT);
+  for (let i = 0; i < SPEC_FFT; i++) re[i] = mono[offset + i] * hann[i];
+  fft.forward(re, im);
+  return { offset, db: Array.from(columnDb(re, im, 256, SPEC_MAX_BIN, SPEC_MAG_SCALE)) };
+});
+const range = new AdaptiveDbRange();
+const rangeSteps = [-90, -40, -45, -20, -60, -60, -60].map((d) => ({ input: d, top: range.update(d), index: range.index(-50) }));
+const follower = new PeakFollower(0.92);
+const gainSteps = [0.02, 0.01, 0.004, 0.5, 0, 0.0001].map((p) => ({ input: p, peak: follower.update(p), gain: gainForPeak(follower.current) }));
+fs.writeFileSync(path.join(out, 'viz.json'), JSON.stringify({ maxBin: SPEC_MAX_BIN, inferno: Array.from(INFERNO), columns, rangeSteps, gainSteps }) + '\n');
 
 const top = Array.from(scores, (p, i) => [p, i] as const).sort((a, b) => b[0] - a[0]).slice(0, 3);
 console.log(`sample: ${top.map(([p, i]) => `${i}=${p.toFixed(3)}`).join(', ')}; geo: ${GEO_PLACES.length} places`);

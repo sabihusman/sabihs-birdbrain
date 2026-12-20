@@ -5,6 +5,8 @@ import SwiftUI
 struct ListenView: View {
     let model: ListenModel
     @State private var showNotUsual = false
+    /// Stays open for the session once opened, as on the web app.
+    @State private var howOpen = false
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -224,7 +226,13 @@ struct ListenView: View {
 
     /// The technical details, collapsed, as the web app keeps them behind "How BirdNET decides".
     private var howItWorks: some View {
-        DisclosureGroup("How BirdNET decides") {
+        DisclosureGroup("How BirdNET decides", isExpanded: $howOpen) {
+            if model.isActive || !model.visuals.points.isEmpty {
+                LiveVisualsView(visuals: model.visuals, threshold: model.threshold).padding(.top, Metrics.s2)
+            } else {
+                Text("Start listening to see the live waveform, spectrogram and confidence here.")
+                    .font(.footnote).foregroundStyle(palette.muted).padding(.top, Metrics.s2)
+            }
             VStack(alignment: .leading, spacing: 6) {
                 Text("Microphone › 48 kHz › 3 s windows › \(model.modelName ?? "BirdNET") › location filter › result")
                 Text("3 s windows: \(model.windowCount), a new one every 1.5 s" + (model.skipped > 0 ? " · \(model.skipped) skipped while busy" : ""))

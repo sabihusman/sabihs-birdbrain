@@ -74,6 +74,8 @@ final class ListenModel {
     private var lastAutoClip: [String: (time: Date, confidence: Double)] = [:]
 
     let threshold = Detections.defaultThreshold
+    /// The live waveform, spectrogram and confidence timeline (#164).
+    let visuals = LiveVisuals()
 
     private let capture = MicrophoneCapture()
     @ObservationIgnored private let host = BirdModelHost.shared
@@ -114,6 +116,7 @@ final class ListenModel {
             position = nil
             lastAutoClip = [:]
             newBirds.reset()
+            visuals.reset()
             savedCount = 0
             saveError = nil
             try capture.start()
@@ -187,6 +190,7 @@ final class ListenModel {
             modelError = nil
             let ranked = Detections.ranked(confidences, species: species, location: locationConfidences)
             current = Detections.selected(ranked, threshold: threshold)
+            visuals.addResult(startSec: Double(window.offsetSamples) / Double(BirdNETAudio.sampleRate), ranked: ranked, found: current)
             bestGuess = ranked.first { $0.species.isBird && $0.inRange }
             let held = Detections.selected(ranked, threshold: threshold, applyLocation: false).filter { !$0.inRange }
             let now = Date.now
@@ -271,6 +275,8 @@ final class ListenModel {
             let target = min(1, max(0, (db + 60) / 60))
             // Rise fast, fall slowly, like a level meter.
             meter = target > meter ? target : meter * 0.85 + target * 0.15
+        case .samples(let samples):
+            visuals.push(samples)
         case .window(let window, let raw):
             windowCount += 1
             analyse(window, raw: raw)
