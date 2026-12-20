@@ -241,6 +241,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               Settings tab with both switches (Settings/, UserDefaults; DECISIONS.md #153).
                               Species page: Species/SpeciesPage.swift, Wiki/ (ports of wiki.ts, wiki-sections.ts,
                               html-text.ts; cached in Caches/wiki; DECISIONS.md #154).
+                              Map tab: Map/ (Apple Maps, Birds | Places; Areas.swift ports areas.ts, place names from
+                              Apple's reverse geocoder on the rounded centre; DECISIONS.md #155).
 ```
 
 ## Run, test, deploy

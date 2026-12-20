@@ -4043,3 +4043,32 @@ were the most self-contained of the parity steps (look, species pages, map).
   Commons file name and the TextExtracts request. Live check from the Mac: both endpoints answer for *Acanthis flammea*
   (summary "Redpoll" with a picture; the article's "Food and feeding" heading is picked as Diet). 50 tests pass.
 - **Not yet seen on the phone** (installed, not opened).
+
+## 155. The Map tab on the iPhone: Apple Maps, the web app's 1 km places, names from Apple
+
+Dec 19, 2026. Sabih: "Start the map tab".
+
+- **What it shows** (`ios/Birdbrain/Birdbrain/Map/MapTabView.swift`), as the web app's Map tab (#72, #73): a map with
+  every located sighting as a dot in its bird's colour (tap: its sighting page), the line "Dots are sightings in each
+  bird's colour…", a Birds | Places switch (remembered), and cards. Birds: one card per bird, most sightings first,
+  with count and last date. Places: one card per 1 km area, with its name (or "Near 41.672, −93.698" and "Looking up the
+  name…" until one arrives), sightings and birds, and up to six colour dots. Tapping a card zooms to its sightings and
+  fades the other dots; a place also gets its dashed 500 m circle; tapping it again lets go. Not done: the web app's
+  marker clustering, the compact card with the bird's photo, copy / Google Maps links.
+- **Map:** Apple Maps (MapKit), points of interest hidden. The web app uses OpenStreetMap tiles through Leaflet; on the
+  phone MapKit needs no key, works with the system's privacy settings and draws offline what it has cached.
+- **Places:** `Areas.swift` ports `src/geo/areas.ts` (leader clustering oldest first, the 500 m–1 km edge rule, centres
+  never moving, `roundCell`, `haversine`, `speciesOrder`) and `formatNear`, with stable sorts and JavaScript's rounding.
+  `scripts/export-ios-fixtures.mts` now writes 300 seeded sightings round Johnston, Iowa and the web app's own grouping
+  of them (37 areas); `AreasTests` requires the same areas, centres, keys, members in order, bird order and titles,
+  plus centres at least 1 km apart and the edge rule.
+- **Names:** Apple's reverse geocoder (`MKReverseGeocodingRequest`, iOS 26+) instead of OpenStreetMap's Nominatim:
+  the map already comes from Apple, and Nominatim's policy allows one request a second for all users of an app. It is
+  sent only what the web app sends Nominatim: the area's centre rounded to 3 decimals (about 100 m), one at a time,
+  only while Places is shown, stopping at the first failure; names are kept on the phone for 180 days. Apple's answers
+  seen live (Dec 19, from the simulator, on the web app's test places): "6150 Merle Hay Rd" / "Johnston, IA"; a bare
+  postcode "50109" for a spot between roads; "296–298 Sapsucker Woods Rd" / "Ithaca, NY"; "Spandauer Straße" /
+  "Berlin, Germany"; "North Pacific Ocean". So `PlaceNames.label` drops a leading house number (digits, one letter, or a
+  range, so "1st Avenue" stays), uses the town when the name is only a postcode, and puts "town, state" on the second
+  line without repeating the title (the region field alone is the country).
+- **Tests:** 54 pass. **Not yet seen on the phone** (installed, not opened).

@@ -7,7 +7,8 @@
  * Writes ios/Birdbrain/BirdbrainTests/Fixtures/species-colors.tsv (every scientific name in V2.4's and V3.0's lists)
  * and birdnet-weeks.tsv (every day of 2024, a leap year, and 2026). Run it again whenever colors.ts or geo.ts change.
  * Also wiki-extract-redpoll.json (the web app's own Wikipedia test fixture) and wiki-sections-redpoll.json: what
- * wiki-sections.ts makes of it (DECISIONS.md #154).
+ * wiki-sections.ts makes of it (DECISIONS.md #154). And map-areas.json: 300 seeded sightings and the 1 km areas
+ * groupIntoAreas (src/geo/areas.ts) makes of them, with formatNear's titles (DECISIONS.md #155).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -15,6 +16,8 @@ import { fileURLToPath } from 'node:url';
 import { hashString, speciesColor } from '../src/species/colors';
 import { weekOfYear48 } from '../src/model/geo';
 import { parseSections, pickSections, truncateAtSentence } from '../src/species/wiki-sections';
+import { groupIntoAreas, haversine } from '../src/geo/areas';
+import { formatNear } from '../src/geo/geocode';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'ios/Birdbrain/BirdbrainTests/Fixtures');
@@ -62,5 +65,32 @@ writeFileSync(
     1,
   ) + '\n',
 );
+
+// Seeded points within about 4 km of Johnston, Iowa (the web app's own test place), some without a position.
+let seed = 147;
+const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+const birds = ['Turdus migratorius', 'Cardinalis cardinalis', 'Spinus tristis', 'Zenaida macroura', 'Melospiza melodia'];
+const points = Array.from({ length: 300 }, (_, i) => {
+  const t = 1_790_000_000_000 + Math.floor(rand() * 60 * 86_400_000);
+  const noPosition = rand() < 0.05;
+  return {
+    id: `s${i}`,
+    scientific: birds[Math.floor(rand() * birds.length)],
+    lat: noPosition ? null : 41.68 + (rand() - 0.5) * 0.07,
+    lon: noPosition ? null : -93.7 + (rand() - 0.5) * 0.09,
+    firstTime: t,
+    lastTime: t + Math.floor(rand() * 600_000),
+  };
+});
+const areas = groupIntoAreas(points);
+writeFileSync(
+  join(out, 'map-areas.json'),
+  JSON.stringify({
+    points,
+    areas: areas.map((a) => ({ key: a.key, lat: a.lat, lon: a.lon, near: formatNear(a.cell), ids: a.sightings.map((s) => s.id), species: a.species })),
+    distances: [[41.672, -93.698, 41.681, -93.698, haversine(41.672, -93.698, 41.681, -93.698)], [0, 0, 0, 1, haversine(0, 0, 0, 1)]],
+  }) + '\n',
+);
+console.log(`map-areas.json: ${points.length} sightings in ${areas.length} areas`);
 
 console.log(`species-colors.tsv: ${colorRows.length} names; birdnet-weeks.tsv: ${weekRows.length} days`);
