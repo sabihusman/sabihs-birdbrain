@@ -246,6 +246,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               Look: Theme/ (the two palettes as tokens, cards, EclipseSwitch ports eclipse-toggle.ts),
                               AppHeader on every screen; icon from `npx tsx scripts/make-ios-icon.mts`; screenshots:
                               BirdbrainUITests with TEST_RUNNER_SCREENSHOT_DIR (DECISIONS.md #156).
+                              Recordings tab: Recordings/ (Importer, list, detail, delete keeping or removing birds),
+                              Audio/FileImport.swift (planWindows, 60 s cap); one model for all: BirdModelHost (#157).
 ```
 
 ## Run, test, deploy

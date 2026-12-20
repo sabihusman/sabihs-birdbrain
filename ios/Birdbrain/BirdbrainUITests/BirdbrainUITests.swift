@@ -22,7 +22,7 @@ struct BirdbrainUITests {
         #expect(app.staticTexts["Sabih’s Birdbrain"].waitForExistence(timeout: 10))
         #expect(app.buttons["Start listening"].exists)
         shoot("listen-\(theme)")
-        for tab in ["Sightings", "Map", "Settings"] {
+        for tab in ["Recordings", "Sightings", "Map", "Settings"] {
             app.tabBars.buttons[tab].tap()
             shoot("\(tab.lowercased())-\(theme)")
         }

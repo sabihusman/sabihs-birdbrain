@@ -45,10 +45,20 @@ final class SightingStore {
         if let clip {
             recordingId = try? saveRecording(clip.samples, name: clip.name, time: time, position: position).id
         }
+        return try saveDetections(birds, time: time, position: position, sessionId: sessionId, model: model,
+                                  source: "live", recordingId: recordingId, offsetSec: recordingId == nil ? nil : 0)
+    }
+
+    /// Saves one window's birds as detections and folds them into sightings: the common part of listening and of
+    /// analysing a recording (source "import": the recording is its own stream, `sessionId` is its id).
+    @discardableResult
+    func saveDetections(_ birds: [Heard], time: Date, position: Position?, sessionId: String, model: String,
+                        source: String, recordingId: String?, offsetSec: Double?) throws -> [DetectionRecord] {
+        guard !birds.isEmpty else { return [] }
         let saved = birds.map { bird in
             DetectionRecord(time: time, scientific: bird.species.scientific, common: bird.species.common,
                             confidence: bird.confidence, position: position, recordingId: recordingId,
-                            offsetSec: recordingId == nil ? nil : 0, sessionId: sessionId, soundOnly: bird.soundOnly,
+                            offsetSec: offsetSec, source: source, sessionId: sessionId, soundOnly: bird.soundOnly,
                             model: model)
         }
         for d in saved {
@@ -77,11 +87,12 @@ final class SightingStore {
     }
 
     /// Writes a raw window as a 16-bit WAV and records it.
-    func saveRecording(_ samples: [Float], name: String, time: Date, position: Position?) throws -> RecordingRecord {
+    func saveRecording(_ samples: [Float], name: String, time: Date, position: Position?,
+                       source: String = "autoclip") throws -> RecordingRecord {
         let data = WAV.encode(mono: samples, sampleRate: BirdNETAudio.sampleRate)
         let record = RecordingRecord(createdAt: time, name: name,
                                      durationSec: Double(samples.count) / Double(BirdNETAudio.sampleRate),
-                                     sampleRate: BirdNETAudio.sampleRate, bytes: data.count, source: "autoclip",
+                                     sampleRate: BirdNETAudio.sampleRate, bytes: data.count, source: source,
                                      position: position)
         try FileManager.default.createDirectory(at: RecordingRecord.folder, withIntermediateDirectories: true)
         try data.write(to: record.fileURL, options: .completeFileProtectionUntilFirstUserAuthentication)
@@ -98,6 +109,39 @@ final class SightingStore {
         let id: String? = sighting.id
         return try context.fetch(FetchDescriptor<DetectionRecord>(
             predicate: #Predicate { $0.sightingId == id }, sortBy: [SortDescriptor(\.time)]))
+    }
+
+    func detections(of recording: RecordingRecord) throws -> [DetectionRecord] {
+        let id: String? = recording.id
+        return try context.fetch(FetchDescriptor<DetectionRecord>(
+            predicate: #Predicate { $0.recordingId == id }, sortBy: [SortDescriptor(\.time)]))
+    }
+
+    /// Deletes a recording's sound. `keepBirds`: its windows stay as sightings, only without sound; otherwise they go
+    /// too, and a sighting with windows left is rebuilt from them, never left pointing at nothing (the web app's
+    /// recording Delete sheet, #138).
+    func delete(_ recording: RecordingRecord, keepBirds: Bool) throws {
+        let windows = try detections(of: recording)
+        let rid: String? = recording.id
+        let touched = try context.fetch(FetchDescriptor<SightingRecord>(predicate: #Predicate { $0.recordingId == rid }))
+        if keepBirds {
+            for d in windows { d.recordingId = nil; d.offsetSec = nil }
+            for s in touched { s.recordingId = nil; s.offsetSec = nil }
+        } else {
+            let sightingIds = Set(windows.compactMap(\.sightingId))
+            windows.forEach(context.delete)
+            try context.save()
+            for sid in sightingIds {
+                let id: String? = sid
+                guard let s = try context.fetch(FetchDescriptor<SightingRecord>(predicate: #Predicate { $0.id == sid })).first else { continue }
+                let left = try context.fetch(FetchDescriptor<DetectionRecord>(predicate: #Predicate { $0.sightingId == id },
+                                                                              sortBy: [SortDescriptor(\.time)]))
+                if left.isEmpty { context.delete(s) } else { s.rebuild(from: left) }
+            }
+        }
+        try? FileManager.default.removeItem(at: recording.fileURL)
+        context.delete(recording)
+        try context.save()
     }
 
     /// Deletes a sighting with its windows, and any recording no other window still uses (its file too).

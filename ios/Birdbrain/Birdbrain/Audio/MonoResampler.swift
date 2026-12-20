@@ -37,4 +37,22 @@ nonisolated final class MonoResampler {
         guard status != .error, let data = out.floatChannelData else { return [] }
         return Array(UnsafeBufferPointer(start: data[0], count: Int(out.frameLength)))
     }
+
+    /// At the end of a finite stream (a file): what the converter still holds back (its filter's delay).
+    func finish() -> [Float] {
+        var out: [Float] = []
+        while true {
+            guard let buffer = AVAudioPCMBuffer(pcmFormat: Self.outputFormat, frameCapacity: 4096) else { break }
+            var error: NSError?
+            let status = converter.convert(to: buffer, error: &error) { _, inputStatus in
+                inputStatus.pointee = .endOfStream
+                return nil
+            }
+            if let data = buffer.floatChannelData, buffer.frameLength > 0 {
+                out += UnsafeBufferPointer(start: data[0], count: Int(buffer.frameLength))
+            }
+            if status != .haveData || buffer.frameLength == 0 { break }
+        }
+        return out
+    }
 }

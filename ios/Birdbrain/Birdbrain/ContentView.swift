@@ -17,6 +17,7 @@ struct ContentView: View {
             AppHeader(listen: listen, eclipse: eclipse)
             TabView {
                 Tab("Listen", systemImage: "mic") { ListenView(model: listen) }
+                Tab("Recordings", systemImage: "record.circle") { RecordingsView(listen: listen) }
                 Tab("Sightings", systemImage: "binoculars") { SightingsView() }
                 Tab("Map", systemImage: "map") { MapTabView() }
                 Tab("Settings", systemImage: "gearshape") { SettingsView() }

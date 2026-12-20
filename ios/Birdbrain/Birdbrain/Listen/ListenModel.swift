@@ -76,10 +76,11 @@ final class ListenModel {
     let threshold = Detections.defaultThreshold
 
     private let capture = MicrophoneCapture()
-    private let modelQueue = DispatchQueue(label: "Birdbrain.BirdNET", qos: .userInitiated)
-    @ObservationIgnored private nonisolated(unsafe) var classifier: (any BirdClassifier)?
+    @ObservationIgnored private let host = BirdModelHost.shared
+    private var modelQueue: DispatchQueue { host.queue }
+    private var classifier: (any BirdClassifier)? { host.classifier }
     /// The model's name once loaded ("BirdNET+ V3.0", as the web app for accounts; DECISIONS.md #151).
-    private(set) var modelName: String?
+    var modelName: String? { host.name }
     private var busy = false
 
     init(store: SightingStore? = nil) {
@@ -135,15 +136,7 @@ final class ListenModel {
         if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
     }
 
-    /// Loads BirdNET once, off the main thread (compiling the models takes a moment).
-    private func loadModel() async throws {
-        if classifier != nil { return }
-        let loaded: any BirdClassifier = try await withCheckedThrowingContinuation { done in
-            modelQueue.async { done.resume(with: Result { try BirdNETV3Classifier() as any BirdClassifier }) }
-        }
-        classifier = loaded
-        modelName = loaded.name
-    }
+    private func loadModel() async throws { try await host.load() }
 
     /// Finds the phone's position and runs the location model for this BirdNET week. Listening does not wait for it:
     /// until it is ready (or if location is refused) every species can show, as the banner says.
@@ -239,7 +232,7 @@ final class ListenModel {
         }
     }
 
-    private var modelTag: String { modelName == "BirdNET V2.4" ? "v2.4" : "v3.0" }
+    private var modelTag: String { host.tag }
 
     /// "Keep this sighting": saves a held-back bird's best window as a sighting verified by sound only (#93).
     func keep(_ bird: HeardBird) {

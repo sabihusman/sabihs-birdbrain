@@ -4111,3 +4111,33 @@ Dec 19, 2026. Sabih: "Start the look".
 - **Checked:** `ThemeTests` (eclipse values, ease, the theme rule, a tap's glide swapping at half-way, reduced
   motion); `BirdbrainUITests` takes screenshots of Listen, Sightings, Map, Settings and the eclipse at totality in both
   themes (seen on the simulator; 58 unit tests pass). Not yet seen on the phone (installed, not opened).
+
+## 157. The Recordings tab on the iPhone: saved windows, imported files analysed on the phone
+
+Dec 20, 2026. Sabih: "Keep going"; Recordings is the web app's second tab and the phone already saved windows.
+
+- **One model:** `BirdModelHost` loads BirdNET+ V3.0 once and runs every call on one serial queue; Listen and imports
+  share it, so a classifier is never used from two threads (the web app's worker serialises jobs the same way).
+- **Import** (`Importer`, `Audio/FileImport.swift`), as the web app's "Import audio file" (#18): any audio file iOS can
+  read, copied out of the picker first, decoded with `AVAudioFile` and `MonoResampler` to mono 48 kHz, cut to 60 s
+  (`MAX_IMPORT_SECONDS`), saved as a recording (source "import", 16-bit WAV, raw), then analysed in `planWindows`
+  windows (3 s, a new one every 1.5 s, a last piece of 1 s or more padded with silence) after the 150 Hz low-cut, as
+  `prepareForAnalysis` does. Birds at or above 60% are saved as detections of the recording (source "import",
+  `sessionId` = the recording's id, `offsetSec` = the window's start), so each file is its own stream of sightings;
+  the location filter from Listen applies when Listen has worked one out, else none. No position is stored for an
+  imported file. Progress shows "window 3 of 39".
+- **Found while testing:** a file ends, so the sample-rate converter's delay (about 0.08 s at 44.1 kHz) was lost
+  at the end; `MonoResampler.finish()` drains it at the end of a file (5 s at 44.1 kHz now gives exactly 240,000
+  samples). Live listening never ends a stream, so it is unchanged. I also first expected the wrong last window for
+  10 s (432,000); the web app's own `planWindows` gives 360,000 padded, as the port does.
+- **Screens:** Recordings (page title, the import card with "Recordings are 16-bit WAV at 48 kHz, kept on this phone
+  only…", then a card per recording newest first: its top bird or name, "date · 0:03 · 281 KB · import · 95%", up to
+  three birds as colour bars, "Also: …"); a recording's page (play, the birds found with the times in the file, each
+  opening its species page, delete). Delete offers the web app's two choices (#138): "Delete the sound, keep the
+  birds" (they stay in Sightings without sound) or "Delete the sound and its birds" (a sighting with windows left is
+  rebuilt from them in place, keeping its id; one with none left goes).
+- **Not done:** the web app's "Tap Record while listening" (a long recording of a session), re-analysing a recording,
+  "Why this ID".
+- **Tests:** `RecordingsTests`: the web app's `planWindows` cases and the real sizes, decoding stereo 44.1 kHz to mono
+  48 kHz and the 60 s cap, importing `birdnet-sample.wav` end to end (Redpoll above 0.8, an "import" recording of
+  3 s), and deleting a clip keeping or removing its birds (62 tests pass). Recordings is in the screenshot test.

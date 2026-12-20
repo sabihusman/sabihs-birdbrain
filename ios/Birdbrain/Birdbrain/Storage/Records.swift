@@ -100,6 +100,16 @@ final class SightingRecord {
     }
 
     var hasPosition: Bool { latitude != nil && longitude != nil }
+
+    /// Starts again from the first of `windows` (time order) and folds in the rest, keeping its id: what is left of a
+    /// sighting after some of its windows were deleted.
+    func rebuild(from windows: [DetectionRecord]) {
+        guard let d = windows.first else { return }
+        firstTime = d.time; lastTime = d.time; peakConfidence = d.confidence; hits = 1
+        latitude = d.latitude; longitude = d.longitude; accuracy = d.accuracy; fixTime = d.fixTime
+        recordingId = d.recordingId; offsetSec = d.offsetSec; peakDetectionId = d.id; soundOnly = d.soundOnly
+        for w in windows.dropFirst() { SightingRules.apply(w, to: self) }
+    }
 }
 
 /// A saved sound: for now the auto-saved 3 s windows ("Detection window: <bird>"), raw (no low-cut), 16-bit WAV at

@@ -1,0 +1,230 @@
+import SwiftData
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// The Recordings tab, as the web app's (`src/ui/views/recordings.ts`; DECISIONS.md #157): "Import audio file", then a
+/// card per saved sound (the windows Listen kept and imported files), newest first, with the birds found in it.
+struct RecordingsView: View {
+    let listen: ListenModel
+    @Query(sort: \RecordingRecord.createdAt, order: .reverse) private var recordings: [RecordingRecord]
+    @Query private var detections: [DetectionRecord]
+    @Environment(\.modelContext) private var context
+    @Environment(\.palette) private var palette
+    @State private var importer = Importer()
+    @State private var picking = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Metrics.s3) {
+                    PageTitle("Recordings")
+                    importCard
+                    if recordings.isEmpty {
+                        Text("No recordings yet. Windows with a bird are kept while you listen, or import a file.")
+                            .foregroundStyle(palette.muted)
+                    }
+                    ForEach(recordings) { r in
+                        NavigationLink(value: r.id) { RecordingCard(recording: r, birds: birds(in: r)) }
+                            .buttonStyle(.plain)
+                    }
+                }
+                .padding(Metrics.s3)
+            }
+            .background(palette.page)
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: String.self) { id in
+                if let r = recordings.first(where: { $0.id == id }) { RecordingDetailView(recording: r, birds: birds(in: r)) }
+            }
+            .navigationDestination(for: Species.self) { SpeciesPage(species: $0) }
+            .fileImporter(isPresented: $picking, allowedContentTypes: [.audio]) { result in
+                if case .success(let url) = result {
+                    Task { await importer.importFile(url, store: SightingStore(context: context), location: listen.locationConfidences) }
+                }
+            }
+        }
+    }
+
+    private var importCard: some View {
+        VStack(alignment: .leading, spacing: Metrics.s2) {
+            Button("Import audio file") { picking = true }
+                .buttonStyle(SecondaryButtonStyle())
+                .disabled(importer.busy)
+            Group {
+                switch importer.state {
+                case .idle:
+                    EmptyView()
+                case .reading(let name):
+                    Label("Reading “\(name)”…", systemImage: "hourglass")
+                case .analysing(let name, let done, let total):
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Analysing “\(name)”: window \(done + 1) of \(total)")
+                        ProgressView(value: Double(done), total: Double(max(1, total))).tint(palette.accent)
+                    }
+                case .finished(let name, let birds, let capped):
+                    Text("“\(name)”: \(birds == 0 ? "no bird found" : "\(birds) bird window\(birds == 1 ? "" : "s") found")"
+                         + (capped ? " in its first 60 seconds." : "."))
+                case .failed(let message):
+                    Text(message).foregroundStyle(palette.error)
+                }
+            }
+            .font(.subheadline)
+            .foregroundStyle(palette.text)
+            Text("Recordings are 16-bit WAV at 48 kHz, kept on this phone only. Imported files are analysed here and cut to 60 seconds."
+                 + (listen.locationConfidences == nil ? "" : " The location filter from Listen applies."))
+                .font(.footnote).foregroundStyle(palette.muted)
+        }
+        .card(padding: Metrics.s4)
+    }
+
+    /// The birds found in a recording: one entry per bird, most confident first.
+    private func birds(in r: RecordingRecord) -> [RecordingBird] {
+        let mine = detections.filter { $0.recordingId == r.id }
+        return Dictionary(grouping: mine, by: \.scientific).map { sci, ds in
+            RecordingBird(species: Species(index: -1, scientific: sci, common: ds[0].common, isBird: true),
+                          best: ds.map(\.confidence).max() ?? 0, windows: ds.count,
+                          offsets: ds.compactMap(\.offsetSec).sorted())
+        }
+        .sorted { $0.best > $1.best }
+    }
+}
+
+struct RecordingBird: Identifiable {
+    let species: Species
+    let best: Double
+    let windows: Int
+    let offsets: [Double]
+    var id: String { species.scientific }
+}
+
+/// One recording: its top bird (or name), when, how long, size, source, and its birds as bars (the web app's card).
+private struct RecordingCard: View {
+    let recording: RecordingRecord
+    let birds: [RecordingBird]
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Metrics.s2) {
+            Text(birds.first?.species.common ?? recording.name).font(.title3.weight(.semibold)).foregroundStyle(palette.text)
+            Text(RecordingDetailView.subtitle(recording, top: birds.first)).font(.subheadline).foregroundStyle(palette.muted)
+            if birds.isEmpty {
+                Text("No bird found").font(.subheadline).foregroundStyle(palette.muted)
+            }
+            ForEach(birds.prefix(3)) { b in BirdBar(bird: b) }
+            if birds.count > 3 {
+                Text("Also: \(birds.dropFirst(3).map(\.species.common).joined(separator: ", "))")
+                    .font(.footnote).foregroundStyle(palette.muted)
+            }
+        }
+        .card()
+    }
+}
+
+/// A bird found in a recording: colour, names, and its best confidence as a bar and a number.
+private struct BirdBar: View {
+    let bird: RecordingBird
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        HStack(spacing: 12) {
+            RoundedRectangle(cornerRadius: 4).fill(bird.species.color.color).frame(width: 16, height: 16)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(bird.species.common).foregroundStyle(palette.text)
+                Text(bird.species.scientific).font(.caption).italic().foregroundStyle(palette.muted)
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 4) {
+                GeometryReader { g in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(palette.line)
+                        Capsule().fill(bird.species.color.color).frame(width: g.size.width * bird.best)
+                    }
+                }
+                .frame(width: 80, height: 6)
+                Text("\(Int((bird.best * 100).rounded()))%").monospacedDigit().foregroundStyle(palette.text)
+            }
+        }
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: Metrics.controlRadius).fill(palette.surface2))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A recording's page: play it, its birds (each opening its species page), and delete with the web app's two choices.
+struct RecordingDetailView: View {
+    let recording: RecordingRecord
+    let birds: [RecordingBird]
+    @Environment(\.modelContext) private var context
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.palette) private var palette
+    @State private var player = ClipPlayer()
+    @State private var confirmDelete = false
+
+    var body: some View {
+        List {
+            Group {
+                Section {
+                    Text(recording.name).font(.headline)
+                    Text(Self.subtitle(recording, top: nil)).font(.subheadline).foregroundStyle(palette.muted)
+                    Button {
+                        player.toggle(recording.fileURL)
+                    } label: {
+                        Label(player.playing == recording.fileURL ? "Stop" : "Play", systemImage: player.playing == recording.fileURL ? "stop.fill" : "play.fill")
+                    }
+                    if let m = player.message { Text(m).font(.footnote).foregroundStyle(palette.muted) }
+                }
+                Section(birds.isEmpty ? "No bird found" : "Birds found") {
+                    ForEach(birds) { b in
+                        NavigationLink(value: b.species) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack {
+                                    Circle().fill(b.species.color.color).frame(width: 12, height: 12)
+                                    Text(b.species.common)
+                                    Spacer()
+                                    Text("\(Int((b.best * 100).rounded()))%").monospacedDigit()
+                                }
+                                if !b.offsets.isEmpty {
+                                    Text("At " + b.offsets.prefix(8).map { String(format: "%d:%02d", Int($0) / 60, Int($0) % 60) }.joined(separator: ", ")
+                                         + (b.offsets.count > 8 ? "…" : ""))
+                                        .font(.caption).foregroundStyle(palette.muted).monospacedDigit()
+                                }
+                            }
+                        }
+                    }
+                }
+                Section {
+                    Button("Delete this recording", role: .destructive) { confirmDelete = true }
+                }
+            }
+            .cardRows()
+        }
+        .themedList()
+        .navigationTitle(birds.first?.species.common ?? recording.name)
+        .navigationBarTitleDisplayMode(.inline)
+        .confirmationDialog("Delete this recording?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete the sound, keep the birds", role: .destructive) { delete(keepBirds: true) }
+            if !birds.isEmpty {
+                Button("Delete the sound and its birds", role: .destructive) { delete(keepBirds: false) }
+            }
+        } message: {
+            Text(birds.isEmpty ? "The sound file is deleted from this phone."
+                               : "Keep the birds: they stay in Sightings without this sound. Or remove them with it.")
+        }
+        .onDisappear { player.stop() }
+    }
+
+    private func delete(keepBirds: Bool) {
+        player.stop()
+        try? SightingStore(context: context).delete(recording, keepBirds: keepBirds)
+        dismiss()
+    }
+
+    /// "Dec 20, 2026, 9:12 AM · 0:03 · 281 KB · import · 95%", as the web app's.
+    static func subtitle(_ r: RecordingRecord, top: RecordingBird?) -> String {
+        var parts = [r.createdAt.formatted(date: .abbreviated, time: .shortened),
+                     String(format: "%d:%02d", Int(r.durationSec) / 60, Int(r.durationSec.rounded()) % 60),
+                     ByteCountFormatter.string(fromByteCount: Int64(r.bytes), countStyle: .file),
+                     r.source == "autoclip" ? "kept while listening" : r.source]
+        if let top { parts.append("\(Int((top.best * 100).rounded()))%") }
+        return parts.joined(separator: " · ")
+    }
+}
