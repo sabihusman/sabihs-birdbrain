@@ -68,7 +68,8 @@ struct AskSheet: View {
         HStack(spacing: Metrics.s2) {
             BirdPicture(species: species).frame(width: 44, height: 44).clipShape(Circle())
             VStack(alignment: .leading, spacing: 1) {
-                Text("Ask about the \(species.common)").font(.headline).foregroundStyle(palette.text).lineLimit(1)
+                Text("Ask about the \(species.common)").font(.headline).foregroundStyle(palette.text)
+                    .lineLimit(2).minimumScaleFactor(0.85).fixedSize(horizontal: false, vertical: true)
                 Text(species.scientific).font(.caption).italic().foregroundStyle(palette.muted)
             }
             Spacer()

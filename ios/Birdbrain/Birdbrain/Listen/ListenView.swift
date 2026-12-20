@@ -52,6 +52,9 @@ struct ListenView: View {
             .navigationDestination(for: Species.self) { SpeciesPage(species: $0) }
             .sheet(item: $asking) { bird in
                 AskSheet(species: bird)
+                    // Flipped, the app stands upright while Ask is open: iOS cannot turn the sheet or the keyboard.
+                    .onAppear { Flip.shared.holdUpright(true) }
+                    .onDisappear { Flip.shared.holdUpright(false) }
                     .presentationDetents([.medium, .large])
                     .presentationDragIndicator(.visible)
             }

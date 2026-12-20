@@ -13,7 +13,7 @@ struct ContentView: View {
 
     var body: some View {
         let palette = eclipse.showsDark ? Palette.dark : Palette.light
-        let flipped = Flip.shared.on
+        let flipped = Flip.shared.turned
         GeometryReader { geo in
             let inset = geo.safeAreaInsets
             VStack(spacing: 0) {

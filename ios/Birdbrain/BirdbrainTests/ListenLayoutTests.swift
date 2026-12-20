@@ -104,6 +104,21 @@ struct ListenLayoutTests {
         #expect(!flip.on)
     }
 
+    /// Ask's sheet holds the picture upright while it is open (iOS cannot turn the sheet or the keyboard).
+    @MainActor @Test func aSheetHoldsTheScreenUpright() {
+        let flip = Flip()
+        flip.set(true)
+        #expect(flip.turned)
+        flip.holdUpright(true)
+        #expect(flip.on && !flip.turned)
+        flip.holdUpright(false)
+        #expect(flip.turned)
+        flip.holdUpright(true)
+        flip.set(false) // listening stopped with the sheet open
+        flip.holdUpright(false)
+        #expect(!flip.on && !flip.turned)
+    }
+
     @MainActor @Test func pauseKeepsTheSessionClock() throws {
         let model = ListenModel(store: try SightingStore.inMemory())
         #expect(model.elapsed(at: .now) == 0)

@@ -4543,3 +4543,8 @@ sample and relevant questions is a good touch because it orients the user on how
   the sheet can be seen in the simulator without an account.
 - **Checked:** `AccountTests.askSheetSuggestionsAndSample`; 104 unit tests and the screen tests pass. In the simulator:
   the pill on Focus's card, the sheet, a tapped question and its (sample) answer. On the phone it asks the real server.
+- **Flipped (Dec 20, Sabih's screenshot from his phone):** with ⇅ Flip on, the Ask sheet came up the normal way, so
+  upside down for him: sheets are not part of the turned picture, and iOS cannot turn the keyboard either. Now, while
+  Ask is open, the app stands upright (`Flip.holdUpright`, `turned` = on and not held), and it turns again when the
+  sheet closes; stopping with the sheet open leaves it upright. Long names ("Ask about the Red-winged Blackbird") wrap
+  to two lines instead of being cut. Checked in the simulator; `aSheetHoldsTheScreenUpright`; 105 unit tests pass.

@@ -12,6 +12,11 @@ final class Flip {
     static let shared = Flip()
 
     private(set) var on = false
+    /// A sheet that needs the keyboard (Ask, #175) is open: the picture stands upright until it closes, because iOS
+    /// cannot turn the keyboard or the sheet (seen on Sabih's phone: the sheet came up upside down for him).
+    private(set) var paused = false
+    /// Whether the picture is turned right now: Flip on and no sheet holding it upright.
+    var turned: Bool { on && !paused }
     /// The 3 s bubble after a fresh Start that points at the button.
     private(set) var hintShowing = false
     @ObservationIgnored private var hintTask: Task<Void, Never>?
@@ -31,6 +36,13 @@ final class Flip {
         guard value != on else { return }
         on = value
         apply()
+    }
+
+    /// Hold the picture upright while a sheet is open (`true`), and turn it again after (`false`).
+    func holdUpright(_ hold: Bool) {
+        guard hold != paused else { return }
+        paused = hold
+        if on { apply() }
     }
 
     /// Once per fresh Start (not after a pause): the bubble for 3 seconds, unless already flipped.
@@ -53,7 +65,7 @@ final class Flip {
 
     /// Turns the app's root view in every window of the app.
     private func apply() {
-        let turn = on ? CGAffineTransform(rotationAngle: .pi) : .identity
+        let turn = turned ? CGAffineTransform(rotationAngle: .pi) : .identity
         let reduce = UIAccessibility.isReduceMotionEnabled
         for scene in UIApplication.shared.connectedScenes {
             guard let windows = (scene as? UIWindowScene)?.windows else { continue }
