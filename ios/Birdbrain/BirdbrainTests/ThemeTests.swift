@@ -52,19 +52,19 @@ struct ThemeTests {
         eclipse.onChoose = { chosen = $0 }
         eclipse.toggle(reduceMotion: false)
         #expect(chosen == true && eclipse.target == 1)
-        // Wall-clock checks fail when other tests keep the main thread busy: wait for the glide to start, then check
-        // that dark shows from halfway and not before, at every step until it ends.
-        var sawBefore = false, sawAfter = false
-        for _ in 0..<400 where eclipse.p < 1 {
-            try await Task.sleep(for: .milliseconds(10))
-            if eclipse.p > 0 && eclipse.p < 1 {
-                #expect(eclipse.showsDark == (eclipse.p >= 0.5), "p \(eclipse.p)")
-                if eclipse.p < 0.5 { sawBefore = true } else { sawAfter = true }
-            }
-        }
-        #expect(sawBefore && sawAfter) // it glided, not jumped
+        // Nothing here samples the glide part-way: with other tests keeping the main thread busy, its steps cannot
+        // be caught reliably (two earlier versions of this test failed that way, #168).
+        #expect(eclipse.p == 0 && !eclipse.showsDark) // a glide, not an instant switch: nothing has moved yet
+        for _ in 0..<1000 where eclipse.p < 1 { try await Task.sleep(for: .milliseconds(10)) }
         #expect(eclipse.p == 1 && eclipse.showsDark)
         eclipse.toggle(reduceMotion: true) // reduced motion: an instant switch
         #expect(eclipse.p == 0 && !eclipse.showsDark)
+        // The swap at halfway, exactly, by dragging the thumb along a 100-point track.
+        eclipse.drag(along: 49, travel: 100)
+        #expect(eclipse.p == 0.49 && !eclipse.showsDark)
+        eclipse.drag(along: 50, travel: 100)
+        #expect(eclipse.p == 0.5 && eclipse.showsDark)
+        eclipse.endDrag(reduceMotion: true, along: 50)
+        #expect(eclipse.p == 1 && eclipse.showsDark && chosen == true)
     }
 }

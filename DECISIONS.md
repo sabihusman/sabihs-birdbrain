@@ -4371,3 +4371,6 @@ clearing out a day of testing the app.
 - **Checked:** `deletingADayLeavesOtherDays` (two days and a sighting across midnight, a fixed UTC calendar), and by
   hand in the simulator with seeded sightings: the counts in the question, the day gone from both tabs, the other
   day left. 91 tests.
+- **Test:** the eclipse test (#166) failed once more in a full run: its polling missed the glide's first half. It no
+  longer samples the glide at all: nothing has moved right after the tap, it ends dark, and the swap at halfway is
+  checked exactly by dragging the thumb. Three full runs passed.
