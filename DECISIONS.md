@@ -3924,6 +3924,7 @@ Dec 19, 2026. Fourth step of the iPhone app: the web app's location and season f
 - **Location line:** `LocationBanner`, the web app's `locationBanner` words: "Birds not usual here are held back",
   "Not usual here: 2 · show", "Finding your location…", "No location: every species can show" (refused or not
   found; with "Allow in Settings" when refused). The footer names the BirdNET week in use.
+- **Checked on Sabih's iPhone 17 Pro, Dec 19:** the location line shows and a far-away bird is held back.
 - **Not done:** a typed or picked place (the web app's Species tab box), "Keep this sighting" for a held-back bird
   (needs saving, next), refreshing the fix during a long session or across midnight into a new week.
 - **Tests:** `LocationTests.swift`: the banner and toggle words; held back versus shown; the sample clip with the
