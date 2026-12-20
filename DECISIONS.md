@@ -3865,8 +3865,11 @@ Dec 19, 2026. Second step of the iPhone app: sound in, cut the way the web app c
 - **Listen screen (first version):** Start/Stop, a -60…0 dBFS level meter, elapsed time, the number of windows and
   the newest window's peak, the microphone's own rate. Permission refused → "Allow it in Settings".
 - **Not yet:** the web app's 150 Hz low-cut on the analysis path (#25, with the model, as it only matters for
-  inference), saving raw audio, and a live check on an iPhone (the simulator panel's access request was not answered
-  this session).
+  inference) and saving raw audio.
+- **Checked on Sabih's iPhone 17 Pro (iOS 27.2.1), Dec 19:** Start, the microphone prompt, the meter, windows every
+  1.5 s, and capture carrying on while the phone was locked for 20 s all work. The phone was on 27.2.1, so the
+  deployment target went from Xcode's default 27.3 to 27.0 (nothing used needs more; `AVAudioApplication` and
+  Observation need iOS 17).
 - **Tests:** `AudioTests.swift`: the web app's windowing case, several windows from one chunk, reset, invalid hops, the
   hop for 0, 1.5, 2.5 s and out-of-range overlaps; the resampler keeps a second of a 1 kHz tone at about 48,000
   samples and 1 kHz from 44.1, 48 and 16 kHz, and folds stereo into one channel at the same level.
