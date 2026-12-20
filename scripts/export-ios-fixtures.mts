@@ -37,7 +37,10 @@ mkdirSync(out, { recursive: true });
 
 const v24 = JSON.parse(readFileSync(join(root, 'public/models/birdnet-v2.4/labels.json'), 'utf8')) as string[];
 const v30 = JSON.parse(readFileSync(join(root, 'public/models/birdnet-v3.0/labels.json'), 'utf8')) as { classes: [string, ...unknown[]][] };
-const names = [...new Set([...v24.map((l) => l.slice(0, l.indexOf('_'))), ...v30.classes.map((c) => c[0])])].sort();
+// Code-unit order, the same as a bare sort(), spelled out: fixed whatever the machine's locale, so the file is the same
+// everywhere (localeCompare would depend on the locale).
+const byCodeUnit = (a: string, b: string) => (a < b ? -1 : Number(a > b));
+const names = [...new Set([...v24.map((l) => l.slice(0, l.indexOf('_'))), ...v30.classes.map((c) => c[0])])].sort(byCodeUnit);
 
 const colorRows = names.map((name) => {
   const c = speciesColor(name);
@@ -80,7 +83,10 @@ writeFileSync(
 
 // Seeded points within about 4 km of Johnston, Iowa (the web app's own test place), some without a position.
 let seed = 147;
-const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+const rand = () => {
+  seed = (seed * 1103515245 + 12345) % 2147483648;
+  return seed / 2147483648;
+};
 const birds = ['Turdus migratorius', 'Cardinalis cardinalis', 'Spinus tristis', 'Zenaida macroura', 'Melospiza melodia'];
 const points = Array.from({ length: 300 }, (_, i) => {
   const t = 1_790_000_000_000 + Math.floor(rand() * 60 * 86_400_000);

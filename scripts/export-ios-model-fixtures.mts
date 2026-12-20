@@ -46,12 +46,12 @@ export const GEO_PLACES: Array<[number, number, number]> = [
 
 function fileHandler(modelJsonPath: string): tf.io.IOHandler {
   return {
-    load: async () => {
+    load: () => {
       const dir = path.dirname(modelJsonPath);
       const json = JSON.parse(fs.readFileSync(modelJsonPath, 'utf8'));
       const manifest = json.weightsManifest as Array<{ paths: string[]; weights: tf.io.WeightsManifestEntry[] }>;
       const all = Buffer.concat(manifest.flatMap((g) => g.paths.map((p) => fs.readFileSync(path.join(dir, p)))));
-      return {
+      return Promise.resolve({
         modelTopology: json.modelTopology,
         weightSpecs: manifest.flatMap((g) => g.weights),
         weightData: all.buffer.slice(all.byteOffset, all.byteOffset + all.byteLength),
@@ -59,7 +59,7 @@ function fileHandler(modelJsonPath: string): tf.io.IOHandler {
         generatedBy: json.generatedBy,
         convertedBy: json.convertedBy,
         signature: json.signature,
-      };
+      });
     },
   };
 }
@@ -113,7 +113,8 @@ fs.writeFileSync(
     ...GEO_PLACES.map(([lat, lon, week], i) => `${lat}\t${lon}\t${week}\t${Array.from(v3Geo[i], (v) => Number(v.toPrecision(6))).join(',')}`)].join('\n') + '\n',
 );
 const v3Top = Array.from(v3Scores, (p, i) => [p, i] as const).sort((a, b) => b[0] - a[0]).slice(0, 3);
-console.log(`V3.0 sample: ${v3Top.map(([p, i]) => `${v3Labels.species[i].common}=${p.toFixed(3)}`).join(', ')}`);
+const v3TopText = v3Top.map(([p, i]) => v3Labels.species[i].common + '=' + p.toFixed(3)).join(', ');
+console.log(`V3.0 sample: ${v3TopText}`);
 
 // The live visuals' maths on the same clip.
 const fft = new FFT(SPEC_FFT);
@@ -132,4 +133,5 @@ const gainSteps = [0.02, 0.01, 0.004, 0.5, 0, 0.0001].map((p) => ({ input: p, pe
 fs.writeFileSync(path.join(out, 'viz.json'), JSON.stringify({ maxBin: SPEC_MAX_BIN, inferno: Array.from(INFERNO), columns, rangeSteps, gainSteps }) + '\n');
 
 const top = Array.from(scores, (p, i) => [p, i] as const).sort((a, b) => b[0] - a[0]).slice(0, 3);
-console.log(`sample: ${top.map(([p, i]) => `${i}=${p.toFixed(3)}`).join(', ')}; geo: ${GEO_PLACES.length} places`);
+const topText = top.map(([p, i]) => i + '=' + p.toFixed(3)).join(', ');
+console.log(`sample: ${topText}; geo: ${GEO_PLACES.length} places`);
