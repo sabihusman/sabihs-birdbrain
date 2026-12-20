@@ -27,24 +27,44 @@ struct Scene3DTests {
         #expect(Scene3D.bandEnergies(columnDb: [], topDb: -70) == [Float](repeating: 0, count: 64))
     }
 
-    @Test func sceneHasTheBirdsAndTheirLines() throws {
-        let f = Scene3D.build(energies: try sampleEnergies(), birds: birds, time: 3)
+    @Test func sceneHasTheBirdsAndTheirStrands() throws {
+        let e = try sampleEnergies()
+        let f = Scene3D.build(energies: e, birds: birds, time: 3)
         #expect(f.anchors.map(\.name) == ["Redpoll", "Clay-colored Sparrow", "Hoary Redpoll"])
-        #expect(f.points.count == 64 && f.lines.count.isMultiple(of: 2) && f.lines.count > 200)
-        // A bird keeps its place (from its name), and a more confident one floats higher.
+        // Strips and sprites are two triangles each; every band has its light.
+        #expect(f.ribbons.count.isMultiple(of: 6) && f.sprites.count.isMultiple(of: 6) && f.sprites.count >= 64 * 6)
+        // Strands to the birds add to the scene, and trails add more.
+        #expect(f.ribbons.count > Scene3D.build(energies: e, birds: [], time: 3).ribbons.count)
+        let trail = [Scene3D.Snapshot(energies: e, time: 2.9)]
+        #expect(Scene3D.build(energies: e, birds: birds, time: 3, trail: trail).ribbons.count == f.ribbons.count + 63 * 6)
+        // A bird keeps its place (from its name), and a more confident one floats higher, above the trunk.
         let a = Scene3D.birdPosition(scientific: "Acanthis flammea", confidence: 0.9, time: 0)
         #expect(a == Scene3D.birdPosition(scientific: "Acanthis flammea", confidence: 0.9, time: 0))
         #expect(a.y > Scene3D.birdPosition(scientific: "Acanthis flammea", confidence: 0.2, time: 0).y)
+        // A louder band stands further out from the trunk; low notes sit below high ones.
+        let quiet = Scene3D.bandPosition(10, energy: 0, time: 0), loud = Scene3D.bandPosition(10, energy: 1, time: 0)
+        #expect(simd_length(SIMD2(loud.x, loud.z)) > simd_length(SIMD2(quiet.x, quiet.z)) && quiet.y == loud.y)
+        #expect(Scene3D.bandPosition(0, energy: 0, time: 0).y < Scene3D.bandPosition(63, energy: 0, time: 0).y)
         #expect(abs(Scene3D.ease(0, toward: 1, dt: 0.3) - 0.5) < 1e-6)
     }
 
-    @Test func labelsLandOnScreen() throws {
-        let f = Scene3D.build(energies: try sampleEnergies(), birds: birds, time: 3)
-        let vp = Scene3D.viewProjection(aspect: 370 / 300, time: 3, yaw: 0, pitch: 0)
-        for a in f.anchors {
-            let p = try #require(Scene3D.project(a.position, vp))
-            #expect((0...1).contains(p.x) && (0...1).contains(p.y), "\(a.name) at \(p)")
+    /// The whole canopy stays in view from every side, on a wide view and a narrow one.
+    @Test func birdsStayInView() {
+        for aspect in [Float(341) / 320, 0.6] {
+            for step in 0..<24 {
+                let vp = Scene3D.viewProjection(aspect: aspect, time: 0, yaw: Float(step) / 24 * 2 * .pi, pitch: 0)
+                for conf in [Float(0.05), 1] {
+                    let at = Scene3D.birdPosition(scientific: "Acanthis flammea", confidence: conf, time: 0)
+                    let r = Scene3D.crystalRadius(conf) * 2
+                    for corner in [SIMD3<Float>(r, r, 0), SIMD3(-r, -r, 0), SIMD3(0, r, r), SIMD3(0, -r, -r)] {
+                        let p = Scene3D.project(at + corner, vp)
+                        #expect(p != nil && (0...1).contains(p!.x) && (0...1).contains(p!.y), "aspect \(aspect) step \(step) conf \(conf)")
+                    }
+                }
+            }
         }
+        let c = Scene3D.keepInside(CGPoint(x: 330, y: -5), size: CGSize(width: 100, height: 14), view: CGSize(width: 341, height: 320))
+        #expect(c == CGPoint(x: 287, y: 11))
     }
 
     @Test func labelsNeverOverlap() {
@@ -55,18 +75,23 @@ struct Scene3DTests {
 
     @Test func drawsOffscreen() throws {
         let renderer = try #require(Renderer3D())
-        let f = Scene3D.build(energies: try sampleEnergies(), birds: birds, time: 3)
-        let (w, h) = (1110, 900)
-        let vp = Scene3D.viewProjection(aspect: Float(w) / Float(h), time: 3, yaw: 0, pitch: 0)
-        let image = try #require(renderer.image(f, viewProjection: vp, width: w, height: h))
+        let e = try sampleEnergies()
+        let trail = (1...6).map { k in Scene3D.Snapshot(energies: e.map { $0 * (0.5 + 0.08 * Float(k)) }, time: 7 - Float(7 - k) * 0.08) }
+        let f = Scene3D.build(energies: e, birds: birds, time: 7, trail: trail)
+        let (w, h) = (1023, 960) // 341 × 320 points at 3×
+        let vp = Scene3D.viewProjection(aspect: Float(w) / Float(h), time: 7, yaw: 0, pitch: 0)
+        let image = try #require(renderer.image(f, viewProjection: vp, time: 7, width: w, height: h, scale: 3))
         // With the labels drawn as the view draws them, for checking by eye.
-        let out = UIGraphicsImageRenderer(size: CGSize(width: w, height: h)).image { ctx in
+        let out = UIGraphicsImageRenderer(size: CGSize(width: w, height: h), format: { let f = UIGraphicsImageRendererFormat(); f.scale = 1; return f }()).image { _ in
             UIImage(cgImage: image).draw(at: .zero)
-            let font = UIFont.monospacedDigitSystemFont(ofSize: 30, weight: .medium)
+            let font = UIFont.monospacedDigitSystemFont(ofSize: 33, weight: .medium)
             let items = f.anchors.compactMap { a -> (Scene3D.Anchor, NSString, CGPoint, CGSize)? in
-                guard let p = Scene3D.project(a.position + SIMD3(0, 0.05 + 0.13 * a.confidence, 0), vp) else { return nil }
+                guard let p = Scene3D.project(a.position, vp) else { return nil }
                 let text = "\(a.name) \(String(format: "%.2f", a.confidence))" as NSString
-                return (a, text, CGPoint(x: CGFloat(p.x) * CGFloat(w), y: CGFloat(p.y) * CGFloat(h) - 30), text.size(withAttributes: [.font: font]))
+                let size = text.size(withAttributes: [.font: font])
+                let at = Scene3D.keepInside(CGPoint(x: CGFloat(p.x) * CGFloat(w), y: CGFloat(p.y) * CGFloat(h) - 30), size: size,
+                                            view: CGSize(width: w, height: h))
+                return (a, text, at, size)
             }
             for ((a, text, _, size), c) in zip(items, Scene3D.unclutter(items.map { ($0.2, $0.3) })) {
                 text.draw(at: CGPoint(x: c.x - size.width / 2, y: c.y - size.height / 2),

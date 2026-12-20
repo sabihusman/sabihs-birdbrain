@@ -7,8 +7,10 @@ struct ListenView: View {
     @State private var showNotUsual = false
     /// Stays open for the session once opened, as on the web app.
     @State private var howOpen = false
-    /// The section on screen, kept in place when a new bird card grows the list above it (#166).
-    @State private var anchor: String?
+    /// While the visuals are open and on screen, a new bird card above them must not move them (#169): the page is
+    /// scrolled by exactly the height that was added. (#166's `scrollPosition(id:)` pulled the page back every window.)
+    @State private var scroll = ScrollPosition()
+    @State private var offsetY: CGFloat = 0
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -29,16 +31,22 @@ struct ListenView: View {
                             Spacer(minLength: 0)
                         }
                         howItWorks.id("how")
+                            .onGeometryChange(for: CGFloat.self, of: { $0.frame(in: .named("listen")).minY }) { old, new in
+                                let delta = new - old
+                                // Only while listening with the visuals open and in view; closed, a new card shows as before.
+                                guard howOpen, model.isActive, abs(delta) > 0.5, old - offsetY < geo.size.height else { return }
+                                scroll.scrollTo(y: max(0, offsetY + delta))
+                            }
                         credit.id("credit")
                     }
-                    .scrollTargetLayout()
+                    .coordinateSpace(.named("listen"))
                     .padding(Metrics.s3)
                     .frame(maxWidth: 560)
                     .frame(minHeight: geo.size.height)
                     .frame(maxWidth: .infinity)
                 }
-                // Hold whatever section is mid-screen where it is when a detection adds a card above it.
-                .scrollPosition(id: $anchor, anchor: .center)
+                .scrollPosition($scroll)
+                .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentOffset.y }) { _, y in offsetY = y }
             }
             .background(palette.page)
             .toolbar(.hidden, for: .navigationBar)

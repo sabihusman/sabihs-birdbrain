@@ -51,6 +51,12 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
     private var resampler: MonoResampler?
     private var running = false
     private var observers: [NSObjectProtocol] = []
+    #if DEBUG
+    /// Debug builds only: `-birdbrain.fakeMic <file>` plays a sound file, looped, in place of the microphone (the web
+    /// app's e2e fake microphone; for trying Listen in the simulator, #169).
+    static var fakeFile: String? { UserDefaults.standard.string(forKey: "birdbrain.fakeMic") }
+    private var fakeTimer: DispatchSourceTimer?
+    #endif
 
     init(overlapSeconds: Double = BirdNETAudio.defaultOverlapSeconds) {
         windower = Windower(windowSamples: BirdNETAudio.windowSamples,
@@ -62,6 +68,26 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
     func start() throws {
         try queue.sync {
             guard !running else { return }
+            #if DEBUG
+            if let path = Self.fakeFile {
+                let clip = try FileImport.decode(URL(fileURLWithPath: path)).samples
+                guard !clip.isEmpty else { throw CaptureError.noMicrophone }
+                windower.reset(); rawWindower.reset(); lowCut.reset()
+                running = true
+                onEvent?(.inputRate(Double(BirdNETAudio.sampleRate)))
+                var at = 0
+                let timer = DispatchSource.makeTimerSource(queue: queue)
+                timer.schedule(deadline: .now(), repeating: .milliseconds(85)) // 4,080 samples every 85 ms = 48 kHz
+                timer.setEventHandler { [weak self] in
+                    let chunk = (0..<4080).map { clip[(at + $0) % clip.count] }
+                    at = (at + 4080) % clip.count
+                    self?.feed(chunk)
+                }
+                timer.resume()
+                fakeTimer = timer
+                return
+            }
+            #endif
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.record, mode: .measurement, options: [])
             // iOS mutes vibration and system sounds while recording unless asked: the bird alert needs them (#153).
@@ -81,6 +107,13 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
         queue.sync {
             guard running else { return }
             running = false
+            #if DEBUG
+            if let fakeTimer {
+                fakeTimer.cancel()
+                self.fakeTimer = nil
+                return
+            }
+            #endif
             removeObservers()
             engine.inputNode.removeTap(onBus: 0)
             engine.stop()
@@ -111,8 +144,12 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
 
     private func process(_ buffer: AVAudioPCMBuffer) {
         guard running, let resampler, buffer.format == resampler.inputFormat else { return }
-        let samples = resampler.convert(buffer)
-        guard !samples.isEmpty else { return }
+        feed(resampler.convert(buffer))
+    }
+
+    /// Mono 48 kHz sound into the level, the visuals and the windows.
+    private func feed(_ samples: [Float]) {
+        guard running, !samples.isEmpty else { return }
         var sum: Float = 0
         for s in samples { sum += s * s }
         onEvent?(.level((sum / Float(samples.count)).squareRoot()))

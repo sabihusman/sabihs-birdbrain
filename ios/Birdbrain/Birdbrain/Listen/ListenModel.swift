@@ -100,7 +100,12 @@ final class ListenModel {
 
     func start() async {
         state = .starting
-        guard await AVAudioApplication.requestRecordPermission() else {
+        var allowed = false
+        #if DEBUG
+        allowed = MicrophoneCapture.fakeFile != nil // a sound file stands in for the microphone
+        #endif
+        if !allowed { allowed = await AVAudioApplication.requestRecordPermission() }
+        guard allowed else {
             state = .denied
             return
         }

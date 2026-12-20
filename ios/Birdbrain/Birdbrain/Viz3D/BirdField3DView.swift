@@ -42,6 +42,8 @@ struct BirdField3DView: UIViewRepresentable {
         private var shown: [String: Float] = [:]
         private var yaw: Float = 0, pitch: Float = 0
         private var labels: [String: UILabel] = [:]
+        /// The spectrum a moment ago, several times over, oldest first: the trunk's trails.
+        private var trail: [Scene3D.Snapshot] = []
 
         init(visuals: LiveVisuals) { self.visuals = visuals }
 
@@ -79,14 +81,19 @@ struct BirdField3DView: UIViewRepresentable {
             }
             shown = shown.filter { keep.contains($0.key) }
 
-            let frame = Scene3D.build(energies: energies, birds: birds, time: time)
+            let frame = Scene3D.build(energies: energies, birds: birds, time: time, trail: trail)
+            if time - (trail.last?.time ?? -1) > 0.07 {
+                trail.append(.init(energies: energies, time: time))
+                if trail.count > 6 { trail.removeFirst() }
+            }
             let size = view.drawableSize
             let vp = Scene3D.viewProjection(aspect: Float(size.width / max(1, size.height)), time: time, yaw: yaw, pitch: pitch)
-            renderer.draw(frame, viewProjection: vp, pass: pass, drawable: drawable, scale: Float(view.contentScaleFactor))
+            renderer.draw(frame, viewProjection: vp, time: time, size: SIMD2(Float(size.width), Float(size.height)),
+                          scale: Float(view.contentScaleFactor), pass: pass, drawable: drawable)
             placeLabels(frame.anchors, vp: vp, in: view)
         }
 
-        /// "Redpoll 0.93" next to each box, in the bird's colour, following it as the camera moves.
+        /// "Redpoll 0.93" above each crystal, in the bird's colour, following it as the camera moves.
         private func placeLabels(_ anchors: [Scene3D.Anchor], vp: simd_float4x4, in view: MTKView) {
             var used = Set<String>()
             var wanted: [(UILabel, CGPoint)] = []
@@ -102,7 +109,7 @@ struct BirdField3DView: UIViewRepresentable {
                 label.text = "\(a.name) \(String(format: "%.2f", a.confidence))"
                 label.textColor = UIColor(red: CGFloat(a.rgb.x), green: CGFloat(a.rgb.y), blue: CGFloat(a.rgb.z), alpha: 1)
                 label.sizeToFit()
-                if let p = Scene3D.project(a.position + SIMD3(0, 0.05 + 0.13 * a.confidence, 0), vp) {
+                if let p = Scene3D.project(a.position, vp) {
                     label.isHidden = false
                     wanted.append((label, CGPoint(x: CGFloat(p.x) * view.bounds.width, y: CGFloat(p.y) * view.bounds.height - 10)))
                 } else {
@@ -110,7 +117,8 @@ struct BirdField3DView: UIViewRepresentable {
                 }
             }
             // No label on top of another (birds come most confident first).
-            for ((label, _), c) in zip(wanted, Scene3D.unclutter(wanted.map { ($0.1, $0.0.bounds.size) })) { label.center = c }
+            let inside = wanted.map { (Scene3D.keepInside($0.1, size: $0.0.bounds.size, view: view.bounds.size), $0.0.bounds.size) }
+            for ((label, _), c) in zip(wanted, Scene3D.unclutter(inside)) { label.center = c }
             for (name, l) in labels where !used.contains(name) {
                 l.removeFromSuperview()
                 labels[name] = nil

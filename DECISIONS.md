@@ -4374,3 +4374,29 @@ clearing out a day of testing the app.
 - **Test:** the eclipse test (#166) failed once more in a full run: its polling missed the glide's first half. It no
   longer samples the glide at all: nothing has moved right after the tap, it ends dark, and the swap at halfway is
   checked exactly by dragging the thumb. Three full runs passed.
+
+## 169. The 3D view as a sound tree; the visuals hold still; a fake microphone (iPhone)
+
+Dec 20, 2026. Sabih: "make the 3d visualization higher fidelity and more visually distinctive", and the screen still
+jumped to the newest bird card: he likes that, but wants it off while the visuals are open.
+
+- **The jump, found:** #166's `scrollPosition(id:anchor: .center)` was itself pulling the page back to the bird card
+  on every window (seen in the simulator: scrolled down, back up within 2 s; gone with the modifier off). I had
+  shipped it untested on real detections. What was left is the plain effect: a new card (half a screen with its
+  photo) pushes everything below it down. Now, while listening with "How BirdNET decides" open and on screen, the page
+  is scrolled by exactly the height added above the visuals (`onGeometryChange` on the card's top in the content,
+  `onScrollGeometryChange` for the offset, `ScrollPosition.scrollTo(y:)`). Closed, a new card shows as before.
+  Checked in the simulator: the 3D view's top edge at the same y before and after the first bird card.
+- **Fake microphone (debug builds only):** `-birdbrain.fakeMic <file>` plays a sound file, looped, in place of the
+  microphone and skips the permission question (`MicrophoneCapture.fakeFile`), as the web app's e2e fake microphone.
+  With `public/samples/birdnet-sample.wav`, Listen can be tried in the simulator; that is how the jump was found.
+- **The 3D view, redrawn** (`Scene3D`, `Renderer3D`): a tree. Truth: the trunk is the live spectrum wound four turns
+  up a spiral, each band pushed out and lit by its energy; each bird is a crystal in the canopy, sized and raised by
+  its confidence, with a ring round it filled to the confidence and its label. Art: the colour of pitch (amber, pink,
+  violet, blue), fading trails of the spiral (six earlier moments), curved strands from the 14 loudest bands up to
+  each bird with light running along them, a radar floor rippling with loudness, dust. Every line is now a
+  camera-facing strip with a bright core and a soft halo, every point a soft round light (two pipelines, one 64-byte
+  vertex, buffers reused); the first version's 1-pixel lines are gone. The first render was washed out to white;
+  the alphas were cut until the pitch colours survive. The camera sits further back and higher so the whole canopy
+  is in view from every side (`birdsStayInView` checks 24 directions, wide and narrow); labels are kept inside the
+  frame (`keepInside`). Before, a bird's box could leave the frame (seen in the simulator).
