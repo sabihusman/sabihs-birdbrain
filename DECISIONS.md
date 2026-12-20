@@ -4304,6 +4304,6 @@ Dec 20, 2026. Sabih: "Port web visuals first" (before a custom 3D view; see the 
   table, three spectrogram columns of the sample clip, the adaptive range and the waveform gain on input sequences.
   `VizTests`: the table and both scalers identical, the columns within 0.01 dB. `LiveVisualsRenderTests` feeds 9 s of
   the sample clip and five results without a microphone and draws the view (checked by eye; first my test expected
-  two marks and a gain above 1, but three windows were over 60% and the clip is near full scale). 86 tests pass.
+  two marks and a gain above 1, but three windows were over 60% and the clip is near full scale). 85 tests pass.
 - **Not done:** the web app's numbered pipeline steps and its chip strip (the steps line stays as text), "Why this ID"
   on recordings.
