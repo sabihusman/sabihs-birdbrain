@@ -23,12 +23,12 @@ struct AppHeader: View {
                     .fixedSize()
                     .layoutPriority(1)
             }
-            // The header dims with the page during the eclipse; the switch itself stays lit.
-            .overlay(Color(hex: 0x070403).opacity(eclipse.look.veil).allowsHitTesting(false))
             EclipseSwitch(eclipse: eclipse)
         }
         .padding(.horizontal, Metrics.s3)
         .padding(.vertical, Metrics.s2)
+        // The header dims with the page during the eclipse, through its background only: a second veil over the title
+        // and pill drew a darker box around them (seen on Sabih's phone, #167). The switch draws over it, lit.
         .background(palette.card.overlay(Color(hex: 0x070403).opacity(eclipse.look.veil)).ignoresSafeArea(edges: .top))
         .overlay(alignment: .bottom) { palette.line.frame(height: 1) }
     }

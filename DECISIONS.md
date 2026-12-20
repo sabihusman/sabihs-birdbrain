@@ -4348,3 +4348,9 @@ chart's place, its text kept under it.
   spectrogram first; `LiveVisuals` still keeps the waveform's columns and gain (tested, cheap), unused on screen.
 - **Test:** the eclipse test no longer checks the glide at fixed times (it failed when other tests kept the main
   thread busy); it waits for the glide and checks at every step that dark shows from halfway and not before.
+
+## 167. No box round the header title during the eclipse (iPhone)
+
+Dec 20, 2026. Sabih's screenshot: switching light/dark, "a box artifact shows around the heading text". The header's
+icon, title and pill had their own veil on top of the header background's veil, so mid-eclipse they sat in a darker
+rectangle. The veil is now on the background only; the switch still draws over it, lit.
