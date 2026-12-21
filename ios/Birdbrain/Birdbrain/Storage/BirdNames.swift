@@ -12,13 +12,16 @@ nonisolated enum BirdNames {
 
     /// `species` under V3.0's name; unchanged when V3.0 did not rename it.
     static func v3(_ species: Species, names: WebImport.Names? = shared) -> Species {
-        guard let names, let now = names.v24ToV3[species.scientific] else { return species }
-        return Species(index: species.index, scientific: now, common: names.v3Common[now] ?? species.common,
-                       isBird: species.isBird, group: species.group)
+        guard let names else { return species }
+        // A bird V3.0 kept the scientific name of can still have another English one ("Common Redpoll" → "Redpoll").
+        let now = names.v24ToV3[species.scientific] ?? species.scientific
+        let common = names.v3Common[now] ?? species.common
+        guard now != species.scientific || common != species.common else { return species }
+        return Species(index: species.index, scientific: now, common: common, isBird: species.isBird, group: species.group)
     }
 
-    /// Set once every bird saved before #193 has been renamed.
-    static let renamedKey = "birdbrain.names.v3.done"
+    /// Set once every bird saved before has been renamed ("…done.2": English names too, #197).
+    static let renamedKey = "birdbrain.names.v3.done.2"
 }
 
 extension SightingStore {
@@ -33,19 +36,27 @@ extension SightingStore {
             guard old.contains(scientific), let now = names.v24ToV3[scientific] else { return nil }
             return (now, names.v3Common[now] ?? "")
         }
+        /// Same scientific name, V2.4’s English one ("Common Redpoll"): V3.0’s instead ("Redpoll").
+        func newCommon(_ scientific: String, _ common: String) -> String? {
+            guard !old.contains(scientific), let now = names.v3Common[scientific], now != common else { return nil }
+            return now
+        }
         for d in try context.fetch(FetchDescriptor<DetectionRecord>()) {
+            if let common = newCommon(d.scientific, d.common) { d.common = common; changed += 1; continue }
             guard let (now, common) = newName(d.scientific) else { continue }
             d.scientific = now
             if !common.isEmpty { d.common = common }
             changed += 1
         }
         for s in try context.fetch(FetchDescriptor<SightingRecord>()) {
+            if let common = newCommon(s.scientific, s.common) { s.common = common; changed += 1; continue }
             guard let (now, common) = newName(s.scientific) else { continue }
             s.scientific = now
             if !common.isEmpty { s.common = common }
             changed += 1
         }
         let clips = try context.fetch(FetchDescriptor<SpeciesClipRecord>())
+        for c in clips { if let common = newCommon(c.scientific, c.common) { c.common = common; changed += 1 } }
         var kept = Dictionary(clips.filter { !old.contains($0.scientific) }.map { ($0.scientific, $0) }, uniquingKeysWith: { a, _ in a })
         for c in clips.filter({ old.contains($0.scientific) }).sorted(by: { $0.confidence > $1.confidence }) {
             guard let (now, common) = newName(c.scientific) else { continue }

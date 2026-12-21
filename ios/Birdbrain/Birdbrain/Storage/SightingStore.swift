@@ -129,19 +129,27 @@ final class SightingStore {
             for d in windows { d.recordingId = nil; d.offsetSec = nil }
             for s in touched { s.recordingId = nil; s.offsetSec = nil }
         } else {
-            let sightingIds = Set(windows.compactMap(\.sightingId))
-            windows.forEach(context.delete)
-            try context.save()
-            for sid in sightingIds {
-                let id: String? = sid
-                guard let s = try context.fetch(FetchDescriptor<SightingRecord>(predicate: #Predicate { $0.id == sid })).first else { continue }
-                let left = try context.fetch(FetchDescriptor<DetectionRecord>(predicate: #Predicate { $0.sightingId == id },
-                                                                              sortBy: [SortDescriptor(\.time)]))
-                if left.isEmpty { context.delete(s) } else { s.rebuild(from: left) }
-            }
+            try clearBirds(of: recording)
         }
         try? FileManager.default.removeItem(at: recording.fileURL)
         context.delete(recording)
+        try context.save()
+    }
+
+    /// Takes a recording's birds away and keeps the recording (before it is analysed again, #197; the web app's
+    /// `deleteDetectionsForRecording`): a sighting with windows left is rebuilt from them, one with none goes.
+    func clearBirds(of recording: RecordingRecord) throws {
+        let windows = try detections(of: recording)
+        let sightingIds = Set(windows.compactMap(\.sightingId))
+        windows.forEach(context.delete)
+        try context.save()
+        for sid in sightingIds {
+            let id: String? = sid
+            guard let s = try context.fetch(FetchDescriptor<SightingRecord>(predicate: #Predicate { $0.id == sid })).first else { continue }
+            let left = try context.fetch(FetchDescriptor<DetectionRecord>(predicate: #Predicate { $0.sightingId == id },
+                                                                          sortBy: [SortDescriptor(\.time)]))
+            if left.isEmpty { context.delete(s) } else { s.rebuild(from: left) }
+        }
         try context.save()
     }
 

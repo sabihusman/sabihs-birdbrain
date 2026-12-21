@@ -30,6 +30,26 @@ struct BirdNamesTests {
         #expect(d.first?.model == "v2.4")
     }
 
+    /// Same scientific name, another English one in V3.0 (#197): saved and renamed under V3.0's.
+    @Test func englishNamesFollowV3() throws {
+        let redpollV24 = Species(index: 8, scientific: "Acanthis flammea", common: "Common Redpoll")
+        #expect(BirdNames.v3(redpollV24).common == "Redpoll")
+        #expect(BirdNames.v3(redpollV24).scientific == "Acanthis flammea")
+        let store = try SightingStore.inMemory()
+        try store.saveLive([.init(species: redpollV24, confidence: 0.8)], time: t0, position: nil, sessionId: "a", model: "v2.4")
+        #expect(try store.context.fetch(FetchDescriptor<SightingRecord>()).map(\.common) == ["Redpoll"])
+        let d = DetectionRecord(time: t0 + 600, scientific: "Acanthis flammea", common: "Common Redpoll", confidence: 0.8,
+                                position: nil, recordingId: nil, offsetSec: nil, source: "live", sessionId: "b",
+                                soundOnly: false, model: "v2.4")
+        store.context.insert(d)
+        store.context.insert(SightingRecord(from: d))
+        try store.context.save()
+        #expect(try store.renameToV3() == 2)
+        #expect(try store.context.fetch(FetchDescriptor<DetectionRecord>()).allSatisfy { $0.common == "Redpoll" })
+        #expect(try store.context.fetch(FetchDescriptor<SightingRecord>()).allSatisfy { $0.common == "Redpoll" })
+        #expect(try store.renameToV3() == 0)
+    }
+
     @Test func mergedBirdsAreOneSighting() throws {
         let store = try SightingStore.inMemory()
         try store.saveLive([.init(species: lesserRedpoll, confidence: 0.7)], time: t0, position: nil, sessionId: "a", model: "v2.4")

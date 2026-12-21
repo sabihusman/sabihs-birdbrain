@@ -5027,3 +5027,25 @@ Dec 21, 2026. Sabih: "Start it" (saving or sharing a recording's sound, the last
   `Transferable` for `ShareLink`).
 - **Checked:** `RecordingExportTests` (names against the web app's code, the copy; 160 tests pass); in the
   simulator the share sheet showed the WAV under its name with Save to Files.
+
+## 197. Re-analyse a recording on the iPhone
+
+Dec 21, 2026. Sabih: "Start Re-analyse" (the first of the gaps listed after #196).
+
+- **What it does (as the web app's "Re-analyse"):** an analysed recording's page has "Re-analyse" under Export WAV. It
+  runs every window again with the model, minimum, overlap, low-cut and non-bird settings in use now, then shows
+  "Analysed again with BirdNET V2.4 at your minimum of 60%." While it runs, the progress section reads "Analysing
+  again".
+- **Replaced, never added:** every window is analysed first; only then are the recording's old birds taken away
+  (`SightingStore.clearBirds`, the web app's `deleteDetectionsForRecording`: a sighting with windows left is rebuilt)
+  and the new ones saved, so a failed run keeps the old birds, as the web app's `persist`. Import and "● Record"
+  analysis use the same path. A kept-while-listening clip analysed again becomes its own stream (source "recording",
+  session = the recording), as on the web, so it leaves the live sighting.
+- **Found with it (#193 slip):** a V2.4 bird whose scientific name V3.0 kept was saved with V2.4's English name
+  ("Common Redpoll" where V3.0 says "Redpoll"). `BirdNames.v3` now takes V3.0's English name too, and the one-time
+  rename runs again under a new key (`birdbrain.names.v3.done.2`) to fix saved records; on the simulator 26 windows
+  moved from "Common Redpoll" to "Redpoll".
+- **Checked:** `reanalysingReplacesTheBirds` (the sample clip kept while listening: analysed, then at 99.9 % with no
+  bird and no sighting left, then again with the same birds and no duplicates) and `englishNamesFollowV3` (162 tests
+  pass); in the simulator a 16 s "● Record" recording analysed again with V2.4 went from one window at 62% to the
+  Redpoll in nearly every window at 97%.

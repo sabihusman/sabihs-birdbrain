@@ -5,6 +5,12 @@ nonisolated enum RecordingText {
     static let caption = "Close to what the model sees. Colour strips: species per window. Tap to seek."
 
     /// "About this bird" before a bird is known: the web app's recording page words (#194).
+    static let reanalyse = "Re-analyse"
+    static let analysingAgain = "Analysing again"
+    /// After a Re-analyse: what it used.
+    static func reanalysed(model: String, threshold: Float) -> String {
+        "Analysed again with \(model) at your minimum of \(Occlusion.percent(threshold))."
+    }
     static let analyseToLookUp = "Analyse to see which bird this is."
     static let noBirdToLookUp = "No bird matched confidently, so there’s nothing to look up."
 

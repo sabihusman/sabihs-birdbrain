@@ -91,6 +91,41 @@ struct RecordingsTests {
         try? FileManager.default.removeItem(at: rec.fileURL)
     }
 
+    /// Re-analyse (#197): the birds are replaced, never added twice; a kept-while-listening clip becomes its own
+    /// stream ("recording") and leaves the live sighting; a higher minimum can leave no bird.
+    @Test func reanalysingReplacesTheBirds() async throws {
+        BirdModelHost.shared.use(.v3) // the names below are V3.0's, whatever Settings holds on this simulator
+        let store = try SightingStore.inMemory()
+        let sample = try #require(Bundle(for: Fixture.Token.self).url(forResource: "birdnet-sample", withExtension: "wav"))
+        let samples = try FileImport.decode(sample).samples
+        let when = Date(timeIntervalSince1970: 1_766_000_000)
+        let redpoll = Species(index: 0, scientific: "Acanthis flammea", common: "Redpoll")
+        try store.saveLive([.init(species: redpoll, confidence: 0.8)], time: when, position: nil, sessionId: "listen", model: "v3.0",
+                           clip: (samples, "Detection window: Redpoll"))
+        let rec = try #require(try store.context.fetch(FetchDescriptor<RecordingRecord>()).first)
+        #expect(rec.source == "autoclip")
+        let importer = Importer()
+
+        await importer.analyseRecording(rec, store: store, location: nil)
+        let first = try store.detections(of: rec)
+        #expect(!first.isEmpty && first.allSatisfy { $0.source == "recording" && $0.sessionId == rec.id })
+        #expect(try store.context.fetch(FetchDescriptor<DetectionRecord>()).allSatisfy { $0.source != "live" })
+        let sightings = try store.context.fetch(FetchDescriptor<SightingRecord>())
+        #expect(sightings.count == Set(first.map(\.scientific)).count)
+
+        await importer.analyseRecording(rec, store: store, location: nil, threshold: 0.999)
+        #expect(try store.detections(of: rec).isEmpty)
+        #expect(try store.context.fetchCount(FetchDescriptor<SightingRecord>()) == 0)
+        #expect(!rec.notAnalysed)
+
+        await importer.analyseRecording(rec, store: store, location: nil)
+        let again = try store.detections(of: rec)
+        #expect(again.map(\.scientific) == first.map(\.scientific))
+        #expect(try store.context.fetchCount(FetchDescriptor<DetectionRecord>()) == first.count)
+        #expect(RecordingText.reanalysed(model: "BirdNET+ V3.0", threshold: 0.6) == "Analysed again with BirdNET+ V3.0 at your minimum of 60%.")
+        try? FileManager.default.removeItem(at: rec.fileURL)
+    }
+
     @Test func recordingNamesAndTimesReadAsTheWebApps() {
         #expect(ListenModel.recordingName(.now).hasPrefix("Recording "))
         #expect(ListenModel.duration(12.9) == "0:12")

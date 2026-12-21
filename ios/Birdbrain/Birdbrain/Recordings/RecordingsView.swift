@@ -205,6 +205,14 @@ struct RecordingDetailView: View {
                               preview: SharePreview(RecordingExport.fileName(recording.name))) {
                         Label(RecordingExport.button, systemImage: "square.and.arrow.up")
                     }
+                    // Again with the model and settings in use now (the web app's "Re-analyse", #197).
+                    if !recording.notAnalysed && !analyser.busy {
+                        Button { analyse() } label: { Label(RecordingText.reanalyse, systemImage: "arrow.clockwise") }
+                        if case .finished = analyser.state {
+                            Text(RecordingText.reanalysed(model: BirdModelHost.shared.name ?? "BirdNET", threshold: AppSettings.shared.threshold))
+                                .font(.footnote).foregroundStyle(palette.muted)
+                        }
+                    }
                 }
                 Section("Spectrogram") {
                     RecordingSpectrogram(url: recording.fileURL, durationSec: recording.durationSec, marks: marks, player: player)
@@ -225,7 +233,7 @@ struct RecordingDetailView: View {
                     }
                 }
                 if recording.notAnalysed || analyser.busy {
-                    Section("Not analysed yet") {
+                    Section(recording.notAnalysed ? "Not analysed yet" : RecordingText.analysingAgain) {
                         if case .analysing(_, let done, let total) = analyser.state {
                             ProgressView(value: Double(done), total: Double(max(1, total))) {
                                 Text("Analysing window \(done + 1) of \(total)…")

@@ -59,8 +59,10 @@ final class Importer {
         do {
             let url = recording.fileURL
             let decoded = try await Task.detached { try FileImport.decode(url, maxSeconds: ListenModel.maxRecordingSeconds) }.value
+            // A kept-while-listening clip analysed again becomes its own stream, as the web app's "recording".
+            let source = recording.source == "autoclip" ? "recording" : recording.source
             let birds = try await analyse(recording, samples: decoded.samples, store: store, location: location,
-                                          threshold: threshold ?? AppSettings.shared.threshold, source: recording.source)
+                                          threshold: threshold ?? AppSettings.shared.threshold, source: source)
             state = .finished(name: recording.name, birds: birds, capped: false)
         } catch {
             state = .failed(error.localizedDescription)
@@ -80,18 +82,24 @@ final class Importer {
         var birds = 0
         /// Each bird's windows, for its species clip (#187).
         var heard: [String: (species: Species, windows: [(offsetSec: Double, confidence: Double)])] = [:]
+        var found: [(offset: Double, birds: [SightingStore.Heard])] = []
         for (i, w) in plan.enumerated() {
             state = .analysing(name: recording.name, done: i, total: plan.count)
             let window = FileImport.extractWindow(analysis, offset: w.offsetSamples)
             let (confidences, species) = try await host.run { c in (try c.confidences(for: window), c.species) }
             let ranked = Detections.ranked(confidences, species: species, location: location)
-            let found = Detections.selected(ranked, threshold: threshold, includeNonBird: AppSettings.shared.includeNonBird)
+            let selected = Detections.selected(ranked, threshold: threshold, includeNonBird: AppSettings.shared.includeNonBird)
             let offset = Double(w.offsetSamples) / Double(BirdNETAudio.sampleRate)
-            for f in found { heard[f.species.scientific, default: (f.species, [])].windows.append((offset, Double(f.confidence))) }
-            birds += try store.saveDetections(found.map { SightingStore.Heard(species: $0.species, confidence: Double($0.confidence)) },
-                                              time: recording.createdAt.addingTimeInterval(offset), position: position,
+            for f in selected { heard[f.species.scientific, default: (f.species, [])].windows.append((offset, Double(f.confidence))) }
+            found.append((offset, selected.map { SightingStore.Heard(species: $0.species, confidence: Double($0.confidence)) }))
+        }
+        // Saved once every window is through, in place of what was there (Re-analyse, #197): a failed run keeps the
+        // old birds, as the web app's `persist`.
+        try store.clearBirds(of: recording)
+        for f in found {
+            birds += try store.saveDetections(f.birds, time: recording.createdAt.addingTimeInterval(f.offset), position: position,
                                               sessionId: recording.id, model: host.tag, source: source,
-                                              recordingId: recording.id, offsetSec: offset).count
+                                              recordingId: recording.id, offsetSec: f.offset).count
         }
         recording.analyzedAt = .now
         try store.context.save()
