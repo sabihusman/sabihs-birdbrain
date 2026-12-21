@@ -4958,3 +4958,23 @@ from the widget (an `AudioRecordingIntent` with a Live Activity).
 - **Tests:** `WidgetTests` (the link is known and nothing else is, the app declares the scheme, the widget is inside the
   app). Checked in the simulator: the widget in the gallery and on the Home Screen, and a tap on it opening Birdbrain
   already listening.
+
+## 193. One name per bird on the iPhone: V3.0's
+
+Dec 21, 2026. Asked which missing feature to do first, Sabih: "go with V3.0 bird names."
+
+- **Problem:** the iPhone saved each bird under the name of the model that heard it. BirdNET+ V3.0 renamed or merged
+  297 of V2.4's birds ("Accipiter cooperii" is "Astur cooperii"; Lesser and Hoary Redpoll are one "Redpoll"), so after
+  listening with both models one bird could show twice, under two names. Only web imports were brought under V3.0's
+  names (#158).
+- **Now:** every detection, sighting and species clip is saved under V3.0's name whichever model heard it
+  (`BirdNames.v3`, in `saveDetections` and `SpeciesClipRecord`), and birds saved earlier under V2.4 names are renamed
+  once on launch (`SightingStore.renameToV3Once`, `birdbrain.names.v3.done`). When two clips meet under one name the
+  more confident is kept. The detection keeps which model heard it (`model`).
+- **Unlike the web app** (#136), which keeps what was stored and shows it under the running model's name, the iPhone
+  rewrites the name: the iPhone always shows V3.0's names, even with V2.4 running. V2.4's separate species that V3.0
+  merged (the redpolls) are no longer told apart once saved. Listen's live results still show the running model's
+  own names.
+- **Code:** `Storage/BirdNames.swift`; the table is the web app's `v24-names.json` (`WebImport.Names`).
+- **Tests:** `BirdNamesTests` (the table, saving under V3.0's name, the redpolls as one sighting, old records renamed
+  once, merged clips keep the more confident). `SightingStoreTests`' wren now uses V3.0's name.

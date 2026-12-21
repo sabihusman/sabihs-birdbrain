@@ -55,10 +55,11 @@ final class SightingStore {
     func saveDetections(_ birds: [Heard], time: Date, position: Position?, sessionId: String, model: String,
                         source: String, recordingId: String?, offsetSec: Double?) throws -> [DetectionRecord] {
         guard !birds.isEmpty else { return [] }
-        let saved = birds.map { bird in
-            DetectionRecord(time: time, scientific: bird.species.scientific, common: bird.species.common,
-                            confidence: bird.confidence, position: position, recordingId: recordingId,
-                            offsetSec: offsetSec, source: source, sessionId: sessionId, soundOnly: bird.soundOnly,
+        let saved = birds.map { heard in
+            let bird = BirdNames.v3(heard.species) // Saved under V3.0's name whichever model heard it (#193).
+            return DetectionRecord(time: time, scientific: bird.scientific, common: bird.common,
+                            confidence: heard.confidence, position: position, recordingId: recordingId,
+                            offsetSec: offsetSec, source: source, sessionId: sessionId, soundOnly: heard.soundOnly,
                             model: model)
         }
         for d in saved {

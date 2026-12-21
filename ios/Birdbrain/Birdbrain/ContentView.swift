@@ -52,7 +52,10 @@ struct ContentView: View {
         .onChange(of: listen.isActive) { if !listen.isActive { Task { await syncBirdList() } } }
         // ⇅ Flip lasts while listening, through a pause; stopping turns the screen back (#174).
         .onChange(of: listen.state) { if !listen.isActive && listen.state != .paused { Flip.shared.set(false) } }
-        .task { await syncBirdList() }
+        .task {
+            SightingStore(context: SightingStore.container.mainContext).renameToV3Once() // Birds saved under V2.4 names (#193).
+            await syncBirdList()
+        }
         // The widgets and the Control Center button open birdbrain://listen: Listen comes to the front and starts.
         .onOpenURL { url in
             guard WidgetLink.isListen(url) else { return }

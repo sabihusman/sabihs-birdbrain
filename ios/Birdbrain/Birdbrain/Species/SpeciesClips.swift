@@ -130,8 +130,9 @@ final class SpeciesClipRecord {
     var fileName: String
 
     init(_ c: Clips.Candidate, fileName: String) {
-        scientific = c.species.scientific
-        common = c.species.common
+        let bird = BirdNames.v3(c.species) // Under V3.0's name (#193).
+        scientific = bird.scientific
+        common = bird.common
         confidence = c.confidence
         time = c.time
         savedAt = .now
@@ -162,7 +163,7 @@ extension SightingStore {
     @discardableResult
     func offerClip(_ c: Clips.Candidate) throws -> Bool {
         guard !c.samples.isEmpty else { return false }
-        let existing = clip(for: c.species.scientific)
+        let existing = clip(for: BirdNames.v3(c.species).scientific)
         guard Clips.shouldReplace(existing: existing?.confidence, candidate: c.confidence) else { return false }
         let fileName = "\(UUID().uuidString).wav"
         try FileManager.default.createDirectory(at: SpeciesClipRecord.folder, withIntermediateDirectories: true)

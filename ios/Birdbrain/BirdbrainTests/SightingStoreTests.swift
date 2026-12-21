@@ -7,7 +7,7 @@ import Testing
 @MainActor
 struct SightingStoreTests {
     private let robin = Species(index: 1, scientific: "Erithacus rubecula", common: "European Robin")
-    private let wren = Species(index: 2, scientific: "Troglodytes troglodytes", common: "Eurasian Wren")
+    private let wren = Species(index: 2, scientific: "Nannus troglodytes", common: "Eurasian Wren")
     private let t0 = Date(timeIntervalSince1970: 1_800_000_000)
     private let here = Position(latitude: 52.5, longitude: 13.4, accuracy: 900, fixTime: Date(timeIntervalSince1970: 1_799_999_990))
 
