@@ -102,6 +102,11 @@ struct ClipCard: View {
                     ctx.stroke(Path(rect), with: .color(species.color.color), lineWidth: 2)
                     ctx.draw(Text(o.label).font(.caption2.bold()).foregroundStyle(.white), at: CGPoint(x: rect.minX + 4, y: rect.minY + 4), anchor: .topLeading)
                 }
+                // "Why this ID" on the clip itself, over its window, as the web app's clip card (#201).
+                if let shot = why.shot {
+                    WhyOverlay.draw(&ctx, shot, x0: shot.offsetSec / d * size.width,
+                                    x1: (shot.offsetSec + Clips.windowSeconds) / d * size.width, height: size.height)
+                }
             }
         }
         .frame(height: 140)
@@ -112,10 +117,7 @@ struct ClipCard: View {
 
     @ViewBuilder private func whyPart(_ best: (offsetSec: Double, confidence: Double, known: Bool)) -> some View {
         if let shot = why.shot {
-            WhySpectrogram(shot: shot)
-            let lines = Occlusion.explanation(common: shot.common, result: shot.result, offsetSec: shot.offsetSec)
-            Text(lines[0]).font(.footnote)
-            ForEach(lines.dropFirst(), id: \.self) { Text($0).font(.caption).foregroundStyle(palette.muted) }
+            Text(Occlusion.clipLine(result: shot.result, offsetSec: shot.offsetSec)).font(.footnote)
         }
         if why.running != nil {
             ProgressView(value: Double(why.done), total: Double(max(1, why.total))) {

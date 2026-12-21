@@ -95,3 +95,15 @@ struct WhyOnRecordingTests {
         #expect(web.contains("specBox.scrollIntoView("))
     }
 }
+
+/// "Why this ID" on a member's species clip (#201): the web app's one line under the clip card.
+struct WhyOnClipTests {
+    @Test func theClipCardsLine() throws {
+        let r = Occlusion.Result(grid: .medium, baseline: 0.954, map: [0.01, 0.04, 0.02], edges: [])
+        #expect(Occlusion.clipLine(result: r, offsetSec: 3) == "95% on 0:03–0:06. Muting the outlined part drops it by 4%. 8×6 grid.")
+        let web = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../src/ui/components/clip-card.ts").standardized, encoding: .utf8)
+        #expect(web.contains("Muting the outlined part drops it by ${pct(maxDrop)}. ${res.timeSteps}×${res.freqBands} grid."))
+        #expect(web.contains("spectrogram.setHeatmap({"))
+    }
+}

@@ -5112,3 +5112,15 @@ Dec 21, 2026. Sabih: "Start Why this ID on whole recordings" (#178 left it as "N
   simulator, a 20 s ● Record recording of the sample: "Why Redpoll?" (49 passes) scrolled to the spectrogram and drew
   the explanation over 0:18–0:21 at the right-hand end, cut at the edge, with the close-up and the web app's three
   lines in the card.
+
+## 201. "Why this ID" on a member's species clip, drawn on the clip (iPhone)
+
+Dec 21, 2026. Sabih: "Start Why this ID on species clips".
+
+- **Already there:** the species ID card's clip has run "Why this ID? (window at 0:00)" on its best window since #187;
+  #178's "Not done" note was out of date. What differed from the web app (`clip-card.ts`) was how the result shows.
+- **Now as the web app:** the result is drawn on the clip's own spectrogram over its window (with the clip's window
+  outlines kept; `WhyOverlay` from #200), and one line replaces the separate picture and three lines: "94% on
+  0:00–0:03. Muting the outlined part drops it by 4%. 8×6 grid." (`Occlusion.clipLine`).
+- **Checked:** `WhyOnClipTests` (the line, and the web app's code; 171 tests pass); on the iPhone Air simulator, the
+  Redpoll's 7 s clip: 49 passes, the outline and darkening over 0:00–0:03 on the clip, and the line.

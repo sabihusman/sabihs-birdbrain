@@ -232,6 +232,13 @@ nonisolated enum Occlusion {
     static func percent(_ p: Float) -> String { "\(Int((Double(p) * 100).rounded()))%" }
 
     /// The three lines under a result: what was found, how to read it, which grid.
+    /// The species clip card's one line (the web app's `clip-card.ts`, #201): "95% on 0:03–0:06. Muting the outlined
+    /// part drops it by 4%. 8×6 grid."
+    static func clipLine(result r: Result, offsetSec: Double) -> String {
+        "\(percent(r.baseline)) on \(clock(offsetSec))–\(clock(offsetSec + 3)). Muting the outlined part drops it by "
+            + "\(percent(r.maxDrop)). \(r.grid.timeSteps)×\(r.grid.freqBands) grid."
+    }
+
     static func explanation(common: String, result r: Result, offsetSec: Double, settingsPlace: String = "Settings › Detection") -> [String] {
         let span = "\(clock(offsetSec))–\(clock(offsetSec + 3))"
         return [

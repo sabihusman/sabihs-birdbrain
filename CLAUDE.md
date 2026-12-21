@@ -280,7 +280,7 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               Storage/WebExport.swift writes the web app's CSV / GeoJSON; SightingStore.deleteAll.
                               Why this ID: Model/Occlusion.swift (ports occlusion.ts, why-overlay.ts, why-text.ts; tests
                               against occlusion.json) and Recordings/WhyThisID.swift (runner, picture, card; #178); drawn on the
-                              whole recording's spectrogram too (WhyOverlay, #200).
+                              whole recording's spectrogram too (WhyOverlay, #200) and on a member's species clip (#201).
                               Remove from my birds: SightingStore.removeSpecies, Storage/RemoveBirds.swift (#179).
                               Not usual here: Species/NotUsualCard.swift, pushed as NotUsualBird from Listen (#180).
                               Sighting history (members): Species/SpeciesHistory.swift, list + pins/heat map;
