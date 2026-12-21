@@ -140,6 +140,55 @@ struct SightingStoreTests {
         #expect(RemoveBirds.listNames(["a", "b", "c"]) == "a, b and c")
     }
 
+    /// Deleting a recording with "the rest of that listen's birds" (#195): the same birds' other windows in that listen
+    /// go, with auto-saved clips left empty; another bird's clip, another listen and a "● Record" recording stay.
+    @Test func deletingTheRestOfAListen() throws {
+        let store = try SightingStore.inMemory()
+        let clip = ([Float](repeating: 0, count: 4_800), "Detection window: European Robin")
+        try store.saveLive([.init(species: robin, confidence: 0.9)], time: t0, position: here, sessionId: "a", model: "v3.0", clip: clip)
+        try store.saveLive([.init(species: robin, confidence: 0.8), .init(species: wren, confidence: 0.7)], time: t0 + 10,
+                           position: here, sessionId: "a", model: "v3.0", clip: clip)
+        try store.saveLive([.init(species: robin, confidence: 0.6)], time: t0 + 20, position: here, sessionId: "a", model: "v3.0", clip: clip)
+        try store.saveLive([.init(species: robin, confidence: 0.9)], time: t0 + 5_000, position: here, sessionId: "b", model: "v3.0")
+        let mine = try store.saveRecording([Float](repeating: 0, count: 4_800), name: "Mine", time: t0 + 600, position: nil, source: "mic")
+        try store.saveDetections([.init(species: robin, confidence: 0.85)], time: t0 + 600, position: nil, sessionId: mine.id,
+                                 model: "v3.0", source: "mic", recordingId: mine.id, offsetSec: 0)
+        let files = try store.context.fetch(FetchDescriptor<RecordingRecord>())
+        let first = try #require(files.first { $0.createdAt == t0 }), shared = try #require(files.first { $0.createdAt == t0 + 10 })
+        let last = try #require(files.first { $0.createdAt == t0 + 20 })
+
+        // A recording made with "● Record" has no listen behind it.
+        #expect(try store.removeListenBirds(mine, dryRun: true).plan == .init())
+        let (plan, birds) = try store.removeListenBirds(first, dryRun: true)
+        #expect(plan == .init(detections: 2, sightings: 0, autoClips: 1))
+        #expect(birds == ["European Robin"])
+        #expect(try store.totals().windows == 6) // A count changes nothing.
+        #expect(RemoveBirds.listenLines(plan, birds: birds) == [
+            "The same listen heard the European Robin 2 more times, with 1 auto-saved clip.",
+            "If they were not real birds (a video or a recording playing nearby), remove them too.",
+        ])
+        #expect(RemoveBirds.listenBoth(["European Robin", "Wren"]) == "Delete it and the rest of that listen’s European Robin and Wren")
+
+        try store.removeListenBirds(first)
+        try store.delete(first, keepBirds: false)
+        let robins = try store.context.fetch(FetchDescriptor<DetectionRecord>()).filter { $0.scientific == robin.scientific }
+        #expect(Set(robins.map(\.sessionId)) == ["b", mine.id])
+        #expect(try allSightings(store).filter { $0.scientific == wren.scientific }.count == 1)
+        #expect(Set(try store.context.fetch(FetchDescriptor<RecordingRecord>()).map(\.id)) == [shared.id, mine.id])
+        #expect(!FileManager.default.fileExists(atPath: last.fileURL.path))
+        #expect(try store.removeListenBirds(shared, dryRun: true).plan == .init())
+    }
+
+    /// The web app's words for the listen choice (src/ui/remove-birds-text.ts).
+    @Test func listenWordsMatchTheWebApp() throws {
+        let web = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../src/ui/remove-birds-text.ts").standardized, encoding: .utf8)
+        for s in ["more time", "If they were not real birds (a video or a recording playing nearby), remove them too.",
+                  "Delete it and the rest of that listen’s ", "'a sound clip'", "The same listen heard the "] {
+            #expect(web.contains(s), "\(s)")
+        }
+    }
+
     @Test func deletingADayLeavesOtherDays() throws {
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = TimeZone(identifier: "UTC")!

@@ -302,6 +302,7 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               Bird names: Storage/BirdNames.swift saves every bird under V3.0's name, renames V2.4-named
                               records once on launch (#193).
                               About this bird: Species/AboutBird.swift, on the species page and a recording's page (#194).
+                              Delete a recording with the rest of that listen's birds: SightingStore.removeListenBirds (#195).
                               Widget: BirdbrainWidget/ (Home Screen, Lock Screen and Control Center "Listen", all opening
                               birdbrain://listen; ContentView's WidgetLink starts listening; embedded by Xcode's phase; #192).
                               Simulator: `-birdbrain.fakeMic <wav>` (debug builds) plays a file as the microphone (#169).

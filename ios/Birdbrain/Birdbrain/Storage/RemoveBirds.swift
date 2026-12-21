@@ -17,12 +17,25 @@ nonisolated enum RemoveBirds {
     static func title(_ common: String) -> String { "Remove the \(common) from your birds?" }
 
     /// What else goes, as the web app's `extras`: "2 auto-saved clips and its sound clip", or "".
-    static func extras(_ plan: SightingStore.RemovalPlan) -> String {
+    static func extras(_ plan: SightingStore.RemovalPlan, clipWord: String = "its sound clip") -> String {
         var parts: [String] = []
         if plan.autoClips > 0 { parts.append(count(plan.autoClips, "auto-saved clip")) }
-        if plan.speciesClip { parts.append("its sound clip") }
+        if plan.speciesClip { parts.append(clipWord) }
         return listNames(parts)
     }
+
+    // Deleting a recording from a listen that heard the same birds at other times (the web app's `listenRemovalText`).
+
+    /// Counted in 3 s windows ("times"), as the web app: the sightings often hold the recording's own window too.
+    static func listenLines(_ plan: SightingStore.RemovalPlan, birds: [String]) -> [String] {
+        let more = extras(plan, clipWord: "a sound clip")
+        return [
+            "The same listen heard the \(listNames(birds)) \(count(plan.detections, "more time"))\(more.isEmpty ? "" : ", with \(more)").",
+            "If they were not real birds (a video or a recording playing nearby), remove them too.",
+        ]
+    }
+
+    static func listenBoth(_ birds: [String]) -> String { "Delete it and the rest of that listen’s \(listNames(birds))" }
 
     static func lines(_ plan: SightingStore.RemovalPlan) -> [String] {
         let more = extras(plan).isEmpty ? "" : " and \(extras(plan))"

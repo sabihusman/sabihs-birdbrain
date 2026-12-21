@@ -232,6 +232,56 @@ final class SightingStore {
         return plan
     }
 
+    // MARK: The rest of a listen (#195)
+
+    /// The same birds heard elsewhere in the live listen a recording came from (the web app's `removeListenBirds`,
+    /// #138): their other windows, sightings left with none, auto-saved clips left with no bird, and a member's sound
+    /// clip cut from this listen. The recording itself is left to `delete(_:keepBirds:)`. `birds`: those with other
+    /// windows, most heard first, by common name.
+    @discardableResult
+    func removeListenBirds(_ recording: RecordingRecord, dryRun: Bool = false) throws -> (plan: RemovalPlan, birds: [String]) {
+        let rid = recording.id
+        let live = try detections(of: recording).filter { $0.source == "live" }
+        let sessions = Set(live.map(\.sessionId)), names = Set(live.map(\.scientific))
+        guard !sessions.isEmpty else { return (RemovalPlan(), []) }
+        let all = try context.fetch(FetchDescriptor<DetectionRecord>())
+        let gone = all.filter { $0.recordingId != rid && $0.source == "live" && sessions.contains($0.sessionId) && names.contains($0.scientific) }
+        let goneIds = Set(gone.map(\.id))
+        let left = all.filter { !goneIds.contains($0.id) }
+
+        let touched = Set(gone.compactMap(\.sightingId))
+        let leftSightings = Set(left.compactMap(\.sightingId))
+        let emptied = touched.subtracting(leftSightings)
+        var emptiedFiles = Set(gone.compactMap(\.recordingId))
+        emptiedFiles.subtract(left.compactMap(\.recordingId))
+        emptiedFiles.remove(rid)
+        let autoClips: [RecordingRecord] = emptiedFiles.compactMap { self.recording(id: $0) }.filter { $0.source == "autoclip" }
+        // The species clip goes when it was cut from this listen: its window is one of these windows.
+        func key(_ scientific: String, _ time: Date) -> String { scientific + "|" + String(time.timeIntervalSince1970) }
+        let times = Set((gone + live).map { key($0.scientific, $0.time) })
+        let clips: [SpeciesClipRecord] = names.compactMap { clip(for: $0) }.filter { times.contains(key($0.scientific, $0.time)) }
+
+        var counts: [String: Int] = [:]
+        for d in gone { counts[d.common, default: 0] += 1 }
+        let birds: [String] = counts.sorted { a, b in a.value != b.value ? a.value > b.value : a.key < b.key }.map(\.key)
+        let plan = RemovalPlan(detections: gone.count, sightings: emptied.count, autoClips: autoClips.count, speciesClip: !clips.isEmpty)
+        if dryRun || gone.isEmpty { return (plan, birds) }
+
+        clips.forEach { deleteClip(for: $0.scientific) }
+        gone.forEach(context.delete)
+        for rec in autoClips {
+            try? FileManager.default.removeItem(at: rec.fileURL)
+            context.delete(rec)
+        }
+        for sid in touched {
+            guard let s = try context.fetch(FetchDescriptor<SightingRecord>(predicate: #Predicate { $0.id == sid })).first else { continue }
+            let rest = left.filter { $0.sightingId == sid }.sorted { $0.time < $1.time }
+            if rest.isEmpty { context.delete(s) } else { s.rebuild(from: rest) }
+        }
+        try context.save()
+        return (plan, birds)
+    }
+
     // MARK: Everything (#177)
 
     /// What "Delete all data" removes: every sighting, window and recording (with its sound file).

@@ -185,6 +185,8 @@ struct RecordingDetailView: View {
     @Environment(\.palette) private var palette
     @State private var player = ClipPlayer()
     @State private var confirmDelete = false
+    /// The same birds elsewhere in the listen it came from, counted when Delete is tapped (#195).
+    @State private var listen: (plan: SightingStore.RemovalPlan, birds: [String]) = (.init(), [])
     @State private var signingIn = false
 
     var body: some View {
@@ -266,7 +268,10 @@ struct RecordingDetailView: View {
                     }
                 }
                 Section {
-                    Button("Delete this recording", role: .destructive) { confirmDelete = true }
+                    Button("Delete this recording", role: .destructive) {
+                        listen = (try? SightingStore(context: context).removeListenBirds(recording, dryRun: true)) ?? (.init(), [])
+                        confirmDelete = true
+                    }
                 }
             }
             .cardRows()
@@ -275,13 +280,20 @@ struct RecordingDetailView: View {
         .navigationTitle(birds.first?.species.common ?? recording.name)
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("Delete this recording?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete the sound, keep the birds", role: .destructive) { delete(keepBirds: true) }
+            if listen.plan.detections > 0 {
+                Button(RemoveBirds.listenBoth(listen.birds), role: .destructive) { delete(keepBirds: false, rest: true) }
+            }
             if !birds.isEmpty {
                 Button("Delete the sound and its birds", role: .destructive) { delete(keepBirds: false) }
             }
+            Button("Delete the sound, keep the birds", role: .destructive) { delete(keepBirds: true) }
         } message: {
-            Text(birds.isEmpty ? "The sound file is deleted from this phone."
-                               : "Keep the birds: they stay in Sightings without this sound. Or remove them with it.")
+            if listen.plan.detections > 0 {
+                Text(RemoveBirds.listenLines(listen.plan, birds: listen.birds).joined(separator: " "))
+            } else {
+                Text(birds.isEmpty ? "The sound file is deleted from this phone."
+                                   : "Keep the birds: they stay in Sightings without this sound. Or remove them with it.")
+            }
         }
         .sheet(isPresented: $signingIn) { SignInSheet(account: .shared) }
         .onDisappear { player.stop() }
@@ -300,9 +312,13 @@ struct RecordingDetailView: View {
         Task { await analyser.analyseRecording(recording, store: SightingStore(context: context), location: location) }
     }
 
-    private func delete(keepBirds: Bool) {
+    /// `rest`: the same birds go from the rest of the listen first (#195); members' bird list is sent again.
+    private func delete(keepBirds: Bool, rest: Bool = false) {
         player.stop()
-        try? SightingStore(context: context).delete(recording, keepBirds: keepBirds)
+        let store = SightingStore(context: context)
+        if rest { try? store.removeListenBirds(recording) }
+        try? store.delete(recording, keepBirds: keepBirds)
+        if rest { Task { await FriendsModel.shared.sync(context: context) } }
         dismiss()
     }
 

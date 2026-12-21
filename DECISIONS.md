@@ -4992,3 +4992,24 @@ Dec 21, 2026. Sabih: "Start the About and Ask on the recording page".
   `AskBox` and sign-in sheet; the words are `RecordingText.analyseToLookUp` / `noBirdToLookUp`.
 - **Tests:** `RecordingAboutTests` (the empty words are the web app's, read from `src/ui/views/recordings.ts`).
   Checked in the simulator: a Common Redpoll recording shows the summary, Ask and the sections.
+
+## 195. Deleting a recording with the rest of that listen's birds on the iPhone
+
+Dec 21, 2026. Sabih: "Do delete first" (one of the gaps left after #194).
+
+- **What it does (as the web app's recording Delete sheet, #138):** when the recording came from live listening and
+  that listen heard the same birds in other windows, the question says so in the web app's words ("The same listen
+  heard the Common Redpoll 10 more times, with 1 auto-saved clip." and "If they were not real birds (a video or a
+  recording playing nearby), remove them too.") and offers "Delete it and the rest of that listen’s Common Redpoll"
+  first. The iPhone's own two choices (#157, delete the sound and its birds, or keep the birds) stay under it; the
+  web app has no "keep the birds".
+- **What goes:** those birds' other windows from that listen (same session, live), sightings left with no window
+  (others rebuilt), auto-saved clips left with no bird, and a member's sound clip cut from one of those windows;
+  then the recording and its own birds. Other birds, other listens and "● Record" or imported recordings stay.
+  Members' bird list is sent again.
+- **Code:** `SightingStore.removeListenBirds(_:dryRun:)`, the words in `RemoveBirds.listenLines` / `listenBoth`.
+  Birds are named only when they have other windows, most heard first (the web app names every bird of the
+  recording).
+- **Checked:** `deletingTheRestOfAListen` and `listenWordsMatchTheWebApp` (158 tests pass); in the simulator, a
+  Common Redpoll clip from one listen took that listen's other 10 windows, while a clip from another listen and a
+  "mic" recording stayed.
