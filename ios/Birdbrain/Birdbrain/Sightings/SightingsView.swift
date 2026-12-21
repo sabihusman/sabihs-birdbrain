@@ -135,10 +135,9 @@ struct SightingDetailView: View {
                     }
                     .frame(height: 200)
                     .listRowInsets(EdgeInsets())
-                    if let accuracy = sighting.accuracy {
-                        Text("Within about \(Self.distance(accuracy)) (approximate location)")
-                            .font(.footnote).foregroundStyle(.secondary)
-                    }
+                    // Coordinates, Google Maps and the Plus Code, as the web app's location block (#182).
+                    LocationDetails(latitude: lat, longitude: lon, accuracy: sighting.accuracy, fixTime: sighting.fixTime,
+                                    time: sighting.firstTime)
                 }
             }
             Section {
@@ -170,10 +169,6 @@ struct SightingDetailView: View {
         let first = sighting.firstTime.formatted(date: .abbreviated, time: .shortened)
         guard sighting.lastTime.timeIntervalSince(sighting.firstTime) >= 60 else { return first }
         return "\(first) – \(sighting.lastTime.formatted(date: .omitted, time: .shortened))"
-    }
-
-    static func distance(_ metres: Double) -> String {
-        metres >= 1000 ? "\(Int((metres / 1000).rounded())) km" : "\(Int((metres / 10).rounded() * 10)) m"
     }
 }
 

@@ -284,6 +284,7 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               Not usual here: Species/NotUsualCard.swift, pushed as NotUsualBird from Listen (#180).
                               Sighting history (members): Species/SpeciesHistory.swift, list + pins/heat map;
                               `-birdbrain.debugMember YES` unlocks it in debug builds (#181).
+                              Plus Codes: Location/PlusCode.swift (Open Location Code encoder, LocationDetails; #182).
                               Simulator: `-birdbrain.fakeMic <wav>` (debug builds) plays a file as the microphone (#169).
 ```
 

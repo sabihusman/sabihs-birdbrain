@@ -15,6 +15,7 @@
  * regionFor and shapeAskRequest (src/geo/region.ts) on seeded points and sample questions (#159). And shared-list.json:
  * buildSharedSpeciesList (src/species/sharing.ts) on seeded sightings, run with TZ=America/Chicago (#160). The
  * redpoll fixture also holds whereItLives and the words of the "Not usual here" card (not-usual-card.ts, #180).
+ * And pluscode.json: plusCode, formatLatLon, googleMapsUrl and the accuracy words of the location block (#182).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -23,6 +24,9 @@ import { hashString, speciesColor } from '../src/species/colors';
 import { weekOfYear48 } from '../src/model/geo';
 import { parseSections, pickSections, truncateAtSentence, type WikiSectionsResult } from '../src/species/wiki-sections';
 import { NOT_USUAL_TEXT, whereItLives } from '../src/ui/components/not-usual-card';
+import { formatLatLon, googleMapsUrl, plusCode } from '../src/geo/pluscode';
+import { describeAccuracy, isApproximate, looksImprecise } from '../src/app/position-watch';
+import { IMPRECISE_HINT, LEGACY_POSITION_NOTE, PLUS_CODE_HELP } from '../src/ui/components/location-block';
 import { groupIntoAreas, haversine } from '../src/geo/areas';
 import { formatNear } from '../src/geo/geocode';
 import { eclipseEase, eclipseLook } from '../src/ui/components/eclipse-toggle';
@@ -188,3 +192,32 @@ writeFileSync(
 );
 
 console.log(`species-colors.tsv: ${colorRows.length} names; birdnet-weeks.tsv: ${weekRows.length} days`);
+
+// Plus Codes and the location block's words (src/geo/pluscode.ts, position-watch.ts, location-block.ts; #182).
+{
+  let pseed = 182;
+  const prand = () => {
+    pseed = (pseed * 1103515245 + 12345) % 2147483648;
+    return pseed / 2147483648;
+  };
+  const points: Array<[number, number]> = [
+    [47.36559, 8.524997], [41.6005, -93.7241], [0, 0], [90, 180], [-90, -180], [89.99999, 179.99999], [-33.8688, 151.2093],
+    [1.35, 103.82], [51.4779, -0.0015], [-0.000001, -0.000001], [12.5, 200], [-45, -190], [64.1466, -21.9426],
+  ];
+  for (let i = 0; i < 300; i++) points.push([prand() * 180 - 90, prand() * 360 - 180]);
+  const t = 1_766_000_000_000;
+  const stamps: Array<{ accuracy: number | null; fixTime: number | null; time: number }> = [
+    { accuracy: 12.4, fixTime: t - 5_000, time: t }, { accuracy: 12.4, fixTime: t - 61_000, time: t }, { accuracy: 150, fixTime: t, time: t },
+    { accuracy: 1449.6, fixTime: t, time: t }, { accuracy: 999.6, fixTime: t, time: t }, { accuracy: null, fixTime: t, time: t },
+    { accuracy: 8, fixTime: null, time: t }, { accuracy: null, fixTime: null, time: t }, { accuracy: 100, fixTime: t - 60_000, time: t },
+  ];
+  writeFileSync(
+    join(out, 'pluscode.json'),
+    JSON.stringify({
+      points: points.map(([lat, lon]) => ({ lat, lon, code: plusCode(lat, lon), text: formatLatLon(lat, lon), url: googleMapsUrl(lat, lon) })),
+      stamps: stamps.map((s) => ({ ...s, describe: describeAccuracy(s, s.time), approximate: isApproximate(s, s.time), imprecise: looksImprecise(s) })),
+      words: { help: PLUS_CODE_HELP, imprecise: IMPRECISE_HINT, legacy: LEGACY_POSITION_NOTE },
+    }) + '\n',
+  );
+  console.log(`pluscode.json: ${points.length} points`);
+}

@@ -4689,3 +4689,24 @@ Dec 20, 2026. Sabih: "Start the members' species history".
 - **Tests:** `SpeciesHistoryTests` (access and notes, pins or heat, the lines, the map area).
 - **Not done:** the members' 10 s species clip and its player (no species clips on the iPhone yet), "Open recording"
   from a row, and the Plus Code under each position (its own item).
+
+## 182. Plus Codes and location details on the iPhone
+
+Dec 20, 2026. Sabih: "Start the Plus Code".
+
+- **What it does (as the web app's location block, #46, #58):** under a sighting's map (and on each row of a member's
+  Sighting history), "Coordinates 41.60050, -93.72410" with the accuracy ("±5 m", or "approximate (±1.4 km)" in the
+  warning colour when the fix was coarse, stale or missing) and a Copy button; "Older sighting: position may be from
+  when listening started." when no fix time was kept; the Precise Location hint from 1 km; "Open in Google Maps"; and
+  "More location details" folding the 10-character Plus Code with its own Copy and "Google's short code for this spot;
+  works in Google Maps." Copy reads "Copied" for 1.5 s.
+- **Code:** `Location/PlusCode.swift`: `PlusCode.encode` is Google's Open Location Code encoder (the web app uses
+  `open-location-code` 1.0.3; 10 digits, latitude clipped, longitude wrapped, 90° moved just inside), the coordinates
+  and Google Maps link, the web app's accuracy words, and `LocationDetails`. It replaces the sighting page's "Within
+  about … (approximate location)" line.
+- **Tests:** `PlusCodeTests` against `pluscode.json` (new in `scripts/export-ios-fixtures.mts`): 313 places (Google's
+  example, the poles, ±180°, wrapped longitudes, 300 seeded points) give the same code, text and link; nine position
+  stamps give the same accuracy words, "approximate" and Precise Location answers; the three lines are the same.
+- **Found in the simulator:** in a list row, a tap on "More location details" opened Google Maps in Safari (iOS hands
+  a row tap to its first link); the link is borderless now, so only a tap on it opens it. Copy put the code on the
+  simulator's clipboard.

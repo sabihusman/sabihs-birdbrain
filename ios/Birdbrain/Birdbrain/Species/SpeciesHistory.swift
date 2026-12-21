@@ -190,10 +190,13 @@ private struct HistoryBody: View {
             if s.soundOnly {
                 Text("Verified by sound only, not location: this bird isn’t usually here.").font(.caption).foregroundStyle(palette.warn)
             }
-            Text(History.position(latitude: s.latitude, longitude: s.longitude, accuracy: s.accuracy))
-                .font(.caption).foregroundStyle(palette.muted).monospacedDigit()
+            if let lat = s.latitude, let lon = s.longitude {
+                LocationDetails(latitude: lat, longitude: lon, accuracy: s.accuracy, fixTime: s.fixTime, time: s.firstTime)
+                    .padding(.top, 2)
+            } else {
+                Text(History.position(latitude: nil, longitude: nil, accuracy: nil)).font(.caption).foregroundStyle(palette.muted)
+            }
         }
-        .accessibilityElement(children: .combine)
     }
 }
 
