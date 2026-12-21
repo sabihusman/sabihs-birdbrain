@@ -527,6 +527,9 @@ struct ListenView: View {
                 if let rate = model.inputRate { Text("Microphone: \(Int(rate / 1000)) kHz, converted to 48 kHz") }
                 if let week = model.filterWeek { Text("Location filter: where you are, BirdNET week \(week) of 48") }
                 Text("Results are guesses: always check the confidence.")
+                // The seven steps in words, on the Help page (the web app's "How BirdNET decides ›", #189).
+                NavigationLink { HelpView() } label: { Text("The steps in words ›").font(.footnote.weight(.semibold)) }
+                    .foregroundStyle(palette.accent)
             }
             .font(.footnote).foregroundStyle(palette.muted).monospacedDigit()
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -21,7 +21,8 @@
  * quiet (src/audio/conditions.ts, #185). And species-list.json: the Species tab's search and list rules on V3.0's
  * labels, with the local list from web-v3-local.json (run export-ios-model-fixtures.mts first; #186). And clips.json:
  * the species clip rules (src/species/clips.ts, clip-layout.ts; #187). And recording-spectrogram.json: the recording
- * page's confidence line, matched-window lines and tap-to-seek (confidence-text.ts, clip-layout.ts; #188).
+ * page's confidence line, matched-window lines and tap-to-seek (confidence-text.ts, clip-layout.ts; #188). And
+ * help.json: the Help page's seven BirdNET steps (pipeline-state.ts; #189).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -42,6 +43,7 @@ import { clipFocus, clipRange, clipWindows, shouldReplaceClip, whyWindowFor, win
 import { describeWindows, outlineSpans, WINDOW_MEANING } from '../src/species/clip-layout';
 import { confidenceLine, windowLines } from '../src/ui/confidence-text';
 import { seekSecAt } from '../src/species/clip-layout';
+import { PIPELINE_STAGES } from '../src/ui/viz/pipeline-state';
 import { groupIntoAreas, haversine } from '../src/geo/areas';
 import { formatNear } from '../src/geo/geocode';
 import { eclipseEase, eclipseLook } from '../src/ui/components/eclipse-toggle';
@@ -349,4 +351,11 @@ console.log(`species-colors.tsv: ${colorRows.length} names; birdnet-weeks.tsv: $
   const seeks = [[0, 300, 10], [150, 300, 10], [310, 300, 10], [-5, 300, 10], [100, 0, 10], [100, 300, 0]].map(([x, width, d]) => ({ x, width, d, sec: seekSecAt(x, width, d) }));
   writeFileSync(join(out, 'recording-spectrogram.json'), JSON.stringify({ lines, windowSets, seeks }) + '\n');
   console.log(`recording-spectrogram.json: ${lines.length} lines, ${windowSets.length} window sets`);
+}
+
+// The Help page (src/ui/views/help.ts; iPhone #189): the seven steps.
+{
+  // (describeAiServices lives in src/api/ai-services.ts, which needs Vite's import.meta.env: its four cases are tested by hand.)
+  writeFileSync(join(out, 'help.json'), JSON.stringify({ steps: PIPELINE_STAGES.map(({ title, text }) => ({ title, text })) }) + '\n');
+  console.log(`help.json: ${PIPELINE_STAGES.length} steps`);
 }

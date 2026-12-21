@@ -217,6 +217,7 @@ struct SettingsView: View {
 
     private var about: some View {
         Section {
+            NavigationLink { HelpView() } label: { Text("How it works") }
             LabeledContent("Bird identification", value: BirdModelHost.shared.name ?? settings.birdModel.name)
             Link("BirdNET (Cornell Lab of Ornithology)", destination: URL(string: "https://birdnet.cornell.edu/")!)
         } header: {

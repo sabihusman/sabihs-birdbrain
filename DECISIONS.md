@@ -4862,3 +4862,29 @@ Dec 20, 2026. Sabih: "Start the recording page's spectrogram".
   app's.
 - **Differences:** the web app also washes analysed windows with no bird faintly, and draws "Why this ID" on this
   picture; the iPhone keeps no record of windows without birds, and its Why this ID keeps its own 3 s picture below.
+
+## 189. The Help page on the iPhone ("How it works")
+
+Dec 20, 2026. Sabih: "start the help page".
+
+- **Where:** Settings › About and privacy › "How it works", and "The steps in words ›" at the bottom of Listen's "How
+  BirdNET decides" (the web app's "How BirdNET decides ›" link).
+- **What it says:** the web app's Help page (`src/ui/views/help.ts`), section by section: How it works, How BirdNET
+  decides (the seven steps word for word), What it cannot do, Friends (members), Ask about this bird (members), Why
+  this ID, Credits and licences. The AI services are named from the server's public list (`GET /v1/ai-services`,
+  #90; kept in `birdbrain.ai-services.v1` for offline, "an AI service" until known): "Anthropic Claude, or Google
+  Gemini as backup" when checked.
+- **Made true for the iPhone:** both models are in the app and work without a connection (the web app downloads
+  one); "Not usual here" named; places and the town are named by Apple Maps from the rounded point (the web app uses
+  OpenStreetMap's Nominatim), with the town's ~1 km; "In Sightings › Species" (#186) and members' clips (#187); "What it
+  cannot do" swaps the web app's background-listening and storage-clearing limits (the iPhone app listens with the
+  screen off and keeps its data) for battery use and "deleting the app deletes its recordings and sightings";
+  Friends and sharing live under My account; Ask also from a bird's picture (#175); Why this ID also on a member's
+  clip; settings paths are the iPhone's (Settings › Detection, Settings › Storage and export); credits add ONNX
+  Runtime (V3.0) and LiteRT (V2.4), and Apple Maps instead of OpenStreetMap.
+- **Code:** `Settings/HelpView.swift` (`Help.steps`, `Help.aiServices`, `HelpView`).
+- **Tests:** `HelpTests`: the seven steps equal the web app's `PIPELINE_STAGES` (`help.json`, new in
+  `scripts/export-ios-fixtures.mts`); the services' naming follows `describeAiServices` (none, one, two, three; that
+  file needs Vite's `import.meta.env`, so its cases are checked by hand). Checked in the simulator: the page from
+  Listen, every section, the links, the services' names; one credits line was reworded to say which model runs on
+  which engine.
