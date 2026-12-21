@@ -64,6 +64,11 @@ final class AppSettings {
         didSet { defaults.set(autoSaveClips, forKey: Keys.autoSave) }
     }
 
+    /// How finely "Why this ID" cuts a window (Medium, 49 passes, as the web app's default; #178).
+    var whyGrid: Occlusion.Grid {
+        didSet { defaults.set(whyGrid.rawValue, forKey: Keys.whyGrid) }
+    }
+
     /// The web app's slider steps: 5 % to 95 % by 5.
     nonisolated static func clampThreshold(_ t: Float) -> Float {
         let stepped = (min(0.95, max(0.05, t)) * 20).rounded() / 20
@@ -78,6 +83,7 @@ final class AppSettings {
         includeNonBird = defaults.object(forKey: Keys.nonBird) as? Bool ?? false
         lowCut = defaults.object(forKey: Keys.lowCut) as? Bool ?? true
         autoSaveClips = defaults.object(forKey: Keys.autoSave) as? Bool ?? true
+        whyGrid = defaults.string(forKey: Keys.whyGrid).flatMap(Occlusion.Grid.init(rawValue:)) ?? .medium
         listenLayout = defaults.string(forKey: Keys.layout).flatMap(ListenLayout.init(rawValue:)) ?? .focus
         vibrateOnBird = defaults.object(forKey: Keys.vibrate) as? Bool ?? true
         soundOnBird = defaults.object(forKey: Keys.sound) as? Bool ?? true
@@ -93,6 +99,7 @@ final class AppSettings {
         static let nonBird = "birdbrain.nonBird"
         static let lowCut = "birdbrain.lowCut"
         static let autoSave = "birdbrain.autoSaveClips"
+        static let whyGrid = "birdbrain.why.grid"
     }
 }
 

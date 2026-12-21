@@ -278,6 +278,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               not tapped; `-birdbrain.debugWelcome YES` shows it; #176).
                               Settings (#177): AppSettings holds model, threshold, overlap, non-birds, low-cut, auto-save;
                               Storage/WebExport.swift writes the web app's CSV / GeoJSON; SightingStore.deleteAll.
+                              Why this ID: Model/Occlusion.swift (ports occlusion.ts, why-overlay.ts, why-text.ts; tests
+                              against occlusion.json) and Recordings/WhyThisID.swift (runner, picture, card; #178).
                               Simulator: `-birdbrain.fakeMic <wav>` (debug builds) plays a file as the microphone (#169).
 ```
 

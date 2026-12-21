@@ -42,7 +42,8 @@ struct RecordingsView: View {
             .toolbar(.hidden, for: .navigationBar)
             .deleteDayConfirmation(day: $dayToDelete, context: context)
             .navigationDestination(for: String.self) { id in
-                if let r = recordings.first(where: { $0.id == id }) { RecordingDetailView(recording: r, birds: birds(in: r), location: listen.locationConfidences) }
+                if let r = recordings.first(where: { $0.id == id }) { RecordingDetailView(recording: r, birds: birds(in: r), location: listen.locationConfidences,
+                                                                                                   listening: listen.isActive) }
             }
             .navigationDestination(for: Species.self) { SpeciesPage(species: $0) }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.audio]) { result in
@@ -96,7 +97,8 @@ struct RecordingsView: View {
         return Dictionary(grouping: mine, by: \.scientific).map { sci, ds in
             RecordingBird(species: Species(index: -1, scientific: sci, common: ds[0].common, isBird: true),
                           best: ds.map(\.confidence).max() ?? 0, windows: ds.count,
-                          offsets: ds.compactMap(\.offsetSec).sorted())
+                          offsets: ds.compactMap(\.offsetSec).sorted(),
+                          bestOffset: ds.max { $0.confidence < $1.confidence }?.offsetSec)
         }
         .sorted { $0.best > $1.best }
     }
@@ -107,6 +109,8 @@ struct RecordingBird: Identifiable {
     let best: Double
     let windows: Int
     let offsets: [Double]
+    /// Where its most confident window starts, for "Why this ID" (#178).
+    var bestOffset: Double? = nil
     var id: String { species.scientific }
 }
 
@@ -170,6 +174,8 @@ struct RecordingDetailView: View {
     let birds: [RecordingBird]
     /// The location filter Listen worked out, for analysing a "● Record" recording (#173).
     var location: [Float]?
+    /// Why this ID waits while Listen uses the model (#178).
+    var listening = false
     @State private var analyser = Importer()
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
@@ -225,6 +231,7 @@ struct RecordingDetailView: View {
                         }
                     }
                 }
+                WhyThisIDSection(recording: recording, birds: birds, analysing: analyser.busy, listening: listening)
                 Section {
                     Button("Delete this recording", role: .destructive) { confirmDelete = true }
                 }

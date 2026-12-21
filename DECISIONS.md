@@ -4597,3 +4597,31 @@ Dec 20, 2026. Sabih: "Start the Settings options".
   now pin V3.0 (they read the simulator's choice); 110 unit tests pass. In the simulator: the sections, V2.4 chosen
   and listening ("Common Redpoll", V2.4's name, 80 %), Export CSV to the share sheet (a first try in a half-height
   sheet drew badly; now full size).
+
+## 178. "Why this ID" on the iPhone
+
+Dec 20, 2026. Sabih: "Start the Why this ID".
+
+- **What it does (as the web app, #11, #62, #89):** a recording's page has a "Why this ID" card with a "Why <bird>?"
+  button per bird. It takes the bird's most confident 3 s window, through the low-cut as it was analysed, cuts it into
+  a grid (time steps × mel-spaced pitch bands, 0–15 kHz), silences one part at a time in a 1024/256 STFT, rebuilds the
+  sound and re-runs the model. The result is drawn on the window's spectrogram: each part darkened by how little it
+  mattered, the parts at or above half the biggest drop outlined in the bird's colour on a dark edge; under it the web
+  app's three lines (confidence and the biggest drop, how to read it, the grid).
+- **Code:** `Model/Occlusion.swift` ports `occlusion.ts`, the worker's `handleOcclusion`, `why-overlay.ts`,
+  `why-text.ts` and `estimateText` (vDSP DFTs, spectrum kept as Float like the web app's); `Recordings/WhyThisID.swift`
+  has `WhyRunner` (Cancel, progress "Model pass n of N", time per pass kept per model for the estimate), the picture
+  (`WhyPicture`, the web app's static spectrogram rule) and the card. `RecordingBird.bestOffset` names the window.
+- **Detail:** Settings › Detection › "Why this ID" detail: Coarse 6×4 (25 passes), Medium 8×6 (49, the default as on
+  the web app), Fine 12×8 (97) (`AppSettings.whyGrid`, `birdbrain.why.grid`). The web app's "Coarse on phones without
+  WebGL" rule (#85) has no counterpart: the iPhone runs the model natively.
+- **Not while listening:** the run holds the model's queue, so the card asks to stop listening first. A bird the
+  current model's list does not have (a V2.4-only name while V3.0 runs) says so and points at Settings.
+- **Tests (`OcclusionTests`, against `occlusion.json`, new in `scripts/export-ios-model-fixtures.mts`):** band edges
+  and the grid's parts equal; a silenced window equal to the web app's to 1e-6; V3.0's whole Coarse map of the sample
+  clip within 0.002 of the web app's, with the same biggest part and the same outline; shares, darkening, outline and
+  words equal ("Settings › Analysis" reads "Settings › Detection" here); Cancel stops the run.
+- **Speed:** in the simulator (debug build) V3.0 takes about 0.75 s a pass (25 passes 19 s), V2.4 well under one
+  second for 49; not yet timed on a phone.
+- **Not done:** the web app also runs it from a species ID clip (#42) and draws it on the whole recording's
+  spectrogram; here it is the window's own spectrogram on the recording page.

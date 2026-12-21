@@ -16,6 +16,9 @@
  * and for the live visuals (src/ui/viz/, DECISIONS.md #164):
  *   viz.json                  the Inferno table, three spectrogram columns of the clip (dB per row), and the
  *                             adaptive range and waveform gain on a sequence of inputs
+ * and for "Why this ID" (src/model/occlusion.ts, src/ui/viz/why-overlay.ts, DECISIONS.md #11, #89, #178):
+ *   occlusion.json            mel band edges, the Coarse grid's regions, one masked window, and V3.0's whole
+ *                             Coarse occlusion map of the clip for its top bird, with the shares and the outline
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
@@ -31,6 +34,10 @@ import { FFT, hannWindow } from '../src/audio/fft';
 import { INFERNO } from '../src/ui/viz/colormap';
 import { SPEC_FFT, SPEC_MAG_SCALE, SPEC_MAX_BIN } from '../src/ui/viz/static-spectrogram';
 import { AdaptiveDbRange, columnDb, gainForPeak, PeakFollower } from '../src/ui/viz/autoscale';
+import { analysisStft, melBandEdges, occludeAudio, OCCLUSION_GRIDS, regionFor } from '../src/model/occlusion';
+import { whyOutlineEdges, whyShares, whyVeilAlpha } from '../src/ui/viz/why-overlay';
+import { whyExplanationText } from '../src/ui/why-text';
+import { estimateText } from '../src/ui/why-plan';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const modelDir = path.join(root, 'models/birdnet-v2.4');
@@ -131,6 +138,57 @@ const rangeSteps = [-90, -40, -45, -20, -60, -60, -60].map((d) => ({ input: d, t
 const follower = new PeakFollower(0.92);
 const gainSteps = [0.02, 0.01, 0.004, 0.5, 0, 0.0001].map((p) => ({ input: p, peak: follower.update(p), gain: gainForPeak(follower.current) }));
 fs.writeFileSync(path.join(out, 'viz.json'), JSON.stringify({ maxBin: SPEC_MAX_BIN, inferno: Array.from(INFERNO), columns, rangeSteps, gainSteps }) + '\n');
+
+// "Why this ID": the worker's handleOcclusion, step by step, on the same clip with V3.0 (Coarse grid).
+{
+  const { timeSteps, freqBands } = OCCLUSION_GRIDS.coarse;
+  const s = analysisStft(mono);
+  const bandEdges = melBandEdges(freqBands, 15000);
+  const regions = [];
+  for (let t = 0; t < timeSteps; t++) for (let f = 0; f < freqBands; f++) regions.push(regionFor(s, SAMPLE_RATE, t, timeSteps, bandEdges, f));
+  const probe = [0, 1, 100, 1000, 30_000, 70_000, 100_000, 143_871, 143_872, 143_999];
+  const maskedCell = { t: 2, f: 1 };
+  const masked = occludeAudio(mono, s, regionFor(s, SAMPLE_RATE, maskedCell.t, timeSteps, bandEdges, maskedCell.f));
+  const untouched = occludeAudio(mono, s, { frameLo: 0, frameHi: 0, binLo: 0, binHi: 0 });
+  const rms = (x: Float32Array) => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length);
+  const target = v3Top[0][1];
+  const baseline = v3Scores[target];
+  const map: number[] = [];
+  for (let t = 0; t < timeSteps; t++) {
+    for (let f = 0; f < freqBands; f++) {
+      const p = (await v3.acoustic(occludeAudio(mono, s, regionFor(s, SAMPLE_RATE, t, timeSteps, bandEdges, f))))[target];
+      map.push(baseline - p);
+    }
+  }
+  const shares = whyShares(map);
+  const maxDrop = Math.max(...map);
+  fs.writeFileSync(
+    path.join(out, 'occlusion.json'),
+    JSON.stringify({
+      frames: s.frames,
+      bins: s.bins,
+      bandEdges: { 4: melBandEdges(4, 15000), 6: melBandEdges(6, 15000), 8: melBandEdges(8, 15000) },
+      timeSteps,
+      freqBands,
+      regions,
+      maskedCell,
+      probe,
+      masked: probe.map((i) => masked[i]),
+      maskedRms: rms(masked),
+      untouched: probe.map((i) => untouched[i]),
+      target,
+      common: v3Labels.species[target].common,
+      baseline,
+      map,
+      shares: Array.from(shares),
+      veil: Array.from(shares, (x) => whyVeilAlpha(x)),
+      edges: whyOutlineEdges(shares, timeSteps, freqBands),
+      explanation: whyExplanationText(v3Labels.species[target].common, baseline, maxDrop, 75.5, timeSteps, freqBands),
+      estimates: [[25, null], [25, 100], [49, 1500], [97, 1500], [25, 4000]].map(([n, ms]) => ({ passes: n, perPassMs: ms, text: estimateText(n as number, ms) })),
+    }) + '\n',
+  );
+  console.log(`occlusion: ${v3Labels.species[target].common} ${baseline.toFixed(3)}, biggest drop ${maxDrop.toFixed(3)}`);
+}
 
 const top = Array.from(scores, (p, i) => [p, i] as const).sort((a, b) => b[0] - a[0]).slice(0, 3);
 const topText = top.map(([p, i]) => i + '=' + p.toFixed(3)).join(', ');

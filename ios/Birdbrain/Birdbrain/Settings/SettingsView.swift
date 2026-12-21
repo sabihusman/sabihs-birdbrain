@@ -157,6 +157,13 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(palette.muted)
             }
             Toggle("Show non-bird classes", isOn: $settings.includeNonBird)
+            VStack(alignment: .leading, spacing: 4) {
+                Picker("“Why this ID” detail", selection: $settings.whyGrid) {
+                    ForEach(Occlusion.Grid.allCases) { Text($0.label).tag($0) }
+                }
+                Text("On a recording's page, Why this ID re-runs the model once per part of the window. Finer uses more battery.")
+                    .font(.footnote).foregroundStyle(palette.muted)
+            }
         } header: {
             Text("Detection")
         } footer: {
