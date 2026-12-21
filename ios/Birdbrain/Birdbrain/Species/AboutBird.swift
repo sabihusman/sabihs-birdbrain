@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// "About this bird": Wikipedia's summary (picture with its credit), then `middle` (the members' Ask box), then the
+/// "About this bird": Wikipedia's summary (picture with its credit, and "Ask" on it when `onAsk` is set), then `middle`
+/// (the species page's sightings and ID card, #203; a recording page's Ask box), then the
 /// Description / Song and calls / Habitat / Diet excerpts, as the web app's `about-bird.ts`. Used by the species page
 /// (#154) and a recording's page, for its top bird (#194).
 struct AboutBird<Middle: View>: View {
@@ -9,16 +10,19 @@ struct AboutBird<Middle: View>: View {
     var reload = 0
     /// The sections, shared with a page that needs them too (the "Not usual here" card).
     @Binding var sections: WikiClient.SectionsResult?
+    /// The translucent "Ask" on the picture, as on Listen's cards (#175, #203); nil leaves the picture plain.
+    var onAsk: (() -> Void)?
     @ViewBuilder var middle: Middle
     @State private var summary: WikiClient.SummaryResult?
     @State private var loaded: WikiClient.SectionsResult?
     private let wiki = WikiClient()
 
     init(species: Species, reload: Int = 0, sections: Binding<WikiClient.SectionsResult?> = .constant(nil),
-         @ViewBuilder middle: () -> Middle) {
+         onAsk: (() -> Void)? = nil, @ViewBuilder middle: () -> Middle) {
         self.species = species
         self.reload = reload
         _sections = sections
+        self.onAsk = onAsk
         self.middle = middle()
     }
 
@@ -45,10 +49,14 @@ struct AboutBird<Middle: View>: View {
             VStack(alignment: .leading, spacing: 10) {
                 if let thumb = s.thumbnail, let url = URL(string: thumb.source) {
                     AsyncImage(url: url) { image in
-                        image.resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 10))
+                        image.resizable().scaledToFit()
                     } placeholder: {
                         Color.secondary.opacity(0.1).frame(height: 180)
                     }
+                    .overlay(alignment: .bottomTrailing) {
+                        if let onAsk { AskPill(action: onAsk).padding(10) }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
                     .accessibilityLabel("\(s.title) (Wikipedia image)")
                     if let credit = s.image { imageCredit(credit) }
                 }

@@ -5143,3 +5143,23 @@ Listen" as Not done).
 - **Checked:** `LowSoundsTests` (count and rows, words against `listen.ts`; 173 tests pass); on the iPhone 18 Pro Max
   simulator with the minimum at 95 %: "1 more sound below your minimum · show", then the Redpoll at 90 % "below your
   minimum" and "Hide sounds below your minimum" (the minimum was set back to 60 % after).
+
+## 203. A bird's page opens with "About this bird", with Ask on its picture (iPhone)
+
+Dec 21, 2026. Sabih: "when i click into a bird in About this bird, I want to see the About this bird card first. On
+the image of the bird it should have the Ask button."
+
+- **Order:** the species page now opens with "About this bird" (Wikipedia's picture, credit, summary), then the names
+  and your sightings, "Not usual here" when opened from there, the members' Species ID card, and Wikipedia's
+  Description / Song and calls / Habitat / Diet last. Before, names and sightings came first and About this bird
+  after the ID card. (`AboutBird`'s `middle` now holds the page's own sections.)
+- **Ask on the picture:** the translucent "Ask" from Listen's cards (#175) sits on the picture's bottom right and
+  opens the same chat sheet (`AskSheet`, which tells someone not signed in to sign in under Settings › Account). The
+  separate Ask box and its sign-in sheet left the species page; a recording's page keeps its Ask box (#194).
+- **Differs from the web app:** its species page keeps the old order and the Ask box.
+- **Code:** `AboutBird(onAsk:)`, `SpeciesPage` (order, `asking`, the sheet).
+- **Checked:** on the iPhone 18 Pro Max simulator, the Redpoll's page: About this bird first with "Ask" on the
+  photo, the chat sheet from it (sample answers), then the names and sightings; 173 tests pass.
+- **Seen on the way (not changed):** the Ask sheet named the region "Ontario (CA-ON)" for Ithaca, NY: Ontario's
+  southern box in `src/geo/region.ts` (and `AskRegion.swift`) reaches −74.32° east and 41.68° north, so upstate New
+  York and a strip of northern Pennsylvania read as Ontario; the file's "Known limits" mention only Detroit.

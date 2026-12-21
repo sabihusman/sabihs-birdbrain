@@ -12,7 +12,8 @@ struct SpeciesPage: View {
     @State private var reload = 0
     /// The Wikipedia sections, for the "Not usual here" card's range paragraph.
     @State private var sections: WikiClient.SectionsResult?
-    @State private var signingIn = false
+    /// "Ask" on the bird's picture opens the chat sheet, as on Listen's cards (#203).
+    @State private var asking: Species?
 
     init(species: Species, notUsual: Bool = false) {
         self.species = species
@@ -25,6 +26,9 @@ struct SpeciesPage: View {
     var body: some View {
         List {
             Group {
+            // About this bird first, with "Ask" on its picture (Sabih, #203); the sightings and the members' card
+            // follow the summary, and the Wikipedia sections come last.
+            AboutBird(species: species, reload: reload, sections: $sections, onAsk: { asking = species }) {
             Section {
                 HStack(spacing: 12) {
                     Circle().fill(species.color.color).frame(width: 18, height: 18)
@@ -51,14 +55,16 @@ struct SpeciesPage: View {
             if notUsual { NotUsualCard(sections: sections) }
             // Members' card: the latest place, the bird's clip and "Sighting history" (#181, #187).
             SpeciesIDCard(species: species)
-            AboutBird(species: species, reload: reload, sections: $sections) {
-                AskBox(species: species, account: .shared, signingIn: $signingIn)
             }
             }
             .cardRows()
         }
         .themedList()
-        .sheet(isPresented: $signingIn) { SignInSheet(account: .shared) }
+        .sheet(item: $asking) { bird in
+            AskSheet(species: bird)
+                .onAppear { Flip.shared.holdUpright(true) }
+                .onDisappear { Flip.shared.holdUpright(false) }
+        }
         .navigationTitle(species.common)
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { reload += 1 }

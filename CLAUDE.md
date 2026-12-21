@@ -303,7 +303,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               filter's place when location is off; sightings never get it (#190).
                               Bird names: Storage/BirdNames.swift saves every bird under V3.0's name, renames V2.4-named
                               records once on launch (#193).
-                              About this bird: Species/AboutBird.swift, on the species page and a recording's page (#194).
+                              About this bird: Species/AboutBird.swift, on the species page (first, Ask on its picture, #203)
+                              and a recording's page (#194).
                               Delete a recording with the rest of that listen's birds: SightingStore.removeListenBirds (#195).
                               Export WAV: Recordings/RecordingExport.swift (share sheet, the web app's file name; #196).
                               Re-analyse: Importer.analyse saves only after every window, in place of the old birds
