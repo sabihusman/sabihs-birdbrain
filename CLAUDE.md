@@ -230,7 +230,7 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               BirdNET V2.4: Model/BirdNETClassifier.swift (official TFLite models through LiteRT 2.5,
                               CPU); models not in git, `bash ios/scripts/fetch-models.sh` before building; tests compare
                               with the web app (`npx tsx scripts/export-ios-model-fixtures.mts`, DECISIONS.md #149).
-                              Location filter: Location/ (Core Location, ~1 km, one fix per Start; the web app's
+                              Location filter: Location/ (Core Location, ~1 km, a fix per Start and every 5 min, #199; the web app's
                               banner words), held-back birds under "Not usual here" (DECISIONS.md #150).
                               Listen runs BirdNET+ V3.0 (Model/BirdNETV3Classifier.swift: the web app's ONNX files
                               through ONNX Runtime 1.31.1 from Microsoft's NuGet package, ios/Packages/OnnxRuntime,
@@ -307,6 +307,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               Re-analyse: Importer.analyse saves only after every window, in place of the old birds
                               (SightingStore.clearBirds; #197).
                               Clip on Listen's cards (members): Listen/ListenClip.swift, plays once listening stops (#198).
+                              Location during a long listen: Location/LocationRefresh.swift (every 5 min and back on screen;
+                              filter again after 1 km or a new BirdNET week; #199).
                               Widget: BirdbrainWidget/ (Home Screen, Lock Screen and Control Center "Listen", all opening
                               birdbrain://listen; ContentView's WidgetLink starts listening; embedded by Xcode's phase; #192).
                               Simulator: `-birdbrain.fakeMic <wav>` (debug builds) plays a file as the microphone (#169).

@@ -66,8 +66,10 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     var isAllowed: Bool { [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus) }
 
     /// A position, asking for permission the first time; `nil` if refused or not found.
-    func currentLocation() async -> CLLocation? {
-        if let location, location.timestamp.timeIntervalSinceNow > -5 * 60 { return location }
+    /// `maxAge`: a reading this recent is used as it is (five minutes for Start; a minute for the checks while
+    /// listening, #199).
+    func currentLocation(maxAge: TimeInterval = 5 * 60) async -> CLLocation? {
+        if let location, location.timestamp.timeIntervalSinceNow > -maxAge { return location }
         return await withCheckedContinuation { done in
             waiting.append(done)
             guard waiting.count == 1 else { return } // already asking

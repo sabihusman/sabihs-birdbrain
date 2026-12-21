@@ -73,8 +73,12 @@ final class ListenModel {
     private(set) var notUsual: [HeardBird] = []
     /// The location model's confidences for the phone's position and this week; `nil` = no location, no filter.
     private(set) var locationConfidences: [Float]?
-    /// The BirdNET week the filter was worked out for (the position itself is not kept).
+    /// The BirdNET week the filter was worked out for.
     private(set) var filterWeek: Int?
+    /// Where it was worked out (on this phone only, for the checks while listening, #199).
+    @ObservationIgnored private var filterPlace: CLLocation?
+    /// Every `LocationRefresh.interval` while listening.
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
     let location = LocationService.shared
     /// Seconds the model took for the newest window.
     private(set) var lastInferenceSeconds: Double?
@@ -187,13 +191,16 @@ final class ListenModel {
             if !focusIntroDone() { firstStartDay = .now }
             state = .listening
             Flip.shared.showHint() // once per fresh Start, not after a pause (#174)
+            filterPlace = nil
             Task { await updateLocationFilter() }
+            startLocationChecks()
         } catch {
             state = .failed(error.localizedDescription)
         }
     }
 
     func stop() {
+        refreshTask?.cancel()
         finishRecording()
         capture.stop()
         flushClips(final: true)
@@ -208,6 +215,7 @@ final class ListenModel {
     /// BirdAmp's ❚❚: the microphone is released and nothing is analysed, but the birds, the session and its clock stay.
     func pause() {
         guard state == .listening || state == .interrupted else { return }
+        refreshTask?.cancel()
         finishRecording()
         capture.stop()
         flushClips(final: true)
@@ -227,6 +235,8 @@ final class ListenModel {
             try capture.start()
             startedAt = .now
             state = .listening
+            startLocationChecks()
+            Task { await refreshLocationFilter() } // the phone may have moved, or the week changed, while paused
         } catch {
             state = .failed(error.localizedDescription)
             elapsedBefore = 0
@@ -242,18 +252,49 @@ final class ListenModel {
     /// Finds the phone's position and runs the location model for this BirdNET week. Listening does not wait for it:
     /// until it is ready (or if location is refused) every species can show, as the banner says.
     func updateLocationFilter() async {
-        guard let classifier else { return }
-        // A picked place sets the filter only: sightings keep a real fix, or none (#190).
-        let here: CLLocation
-        if let picked = location.picked {
-            here = CLLocation(latitude: picked.latitude, longitude: picked.longitude)
-            position = nil
-        } else {
-            guard let fix = await location.currentLocation() else { return }
-            here = fix
-            position = Position(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude,
-                                accuracy: fix.horizontalAccuracy >= 0 ? fix.horizontalAccuracy : nil, fixTime: fix.timestamp)
+        guard let here = await place() else { return }
+        await runFilter(at: here)
+    }
+
+    /// The check every few minutes while listening (#199): a fresh fix for new sightings, and the filter worked out
+    /// again only when the phone moved a kilometre or a new BirdNET week began. No fix (in the background iOS gives a
+    /// "while using" app none): the filter stays, and only a new week changes it.
+    /// `maxAge` 0 asks for a new fix whatever the last one's age (back on screen).
+    func refreshLocationFilter(maxAge: TimeInterval = LocationRefresh.maxAge) async {
+        guard isActive else { return }
+        let here = await place(maxAge: maxAge) ?? filterPlace
+        guard let here, isActive else { return }
+        if LocationRefresh.needsRefilter(from: filterPlace, weekThen: filterWeek, to: here, weekNow: BirdNETWeek.of(.now)) {
+            await runFilter(at: here)
         }
+    }
+
+    private func startLocationChecks() {
+        refreshTask?.cancel()
+        refreshTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(LocationRefresh.interval))
+                guard !Task.isCancelled else { return }
+                await self?.refreshLocationFilter()
+            }
+        }
+    }
+
+    /// The filter's place: a picked place (it sets the filter only: sightings keep a real fix, or none, #190), else a
+    /// fix of the phone, which also becomes new sightings' position.
+    private func place(maxAge: TimeInterval = 5 * 60) async -> CLLocation? {
+        if let picked = location.picked {
+            position = nil
+            return CLLocation(latitude: picked.latitude, longitude: picked.longitude)
+        }
+        guard let fix = await location.currentLocation(maxAge: maxAge) else { return nil }
+        position = Position(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude,
+                            accuracy: fix.horizontalAccuracy >= 0 ? fix.horizontalAccuracy : nil, fixTime: fix.timestamp)
+        return fix
+    }
+
+    private func runFilter(at here: CLLocation) async {
+        guard let classifier else { return }
         let lat = here.coordinate.latitude, lon = here.coordinate.longitude
         let week = BirdNETWeek.of(.now)
         let result: Result<[Float], Error> = await withCheckedContinuation { done in
@@ -262,6 +303,7 @@ final class ListenModel {
         if case .success(let confidences) = result {
             locationConfidences = confidences
             filterWeek = week
+            filterPlace = here
         }
     }
 

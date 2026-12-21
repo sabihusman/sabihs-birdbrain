@@ -5068,3 +5068,26 @@ Dec 21, 2026. Sabih: "Start clip player" (a gap listed after #196; #187 left it 
 - **Checked:** `ListenClipTests` (words and formats against `clip-player.ts`; 163 tests pass); in the simulator as a
   member: while listening the card read "Stop listening to play it."; after Stop it played the 10 s Redpoll clip
   ("■ Stop") and stayed on Listen; Start listening again went ahead normally.
+
+## 199. The location filter stays right during a long listen on the iPhone
+
+Dec 21, 2026. Sabih: "Start location refresh" (a gap listed after #196; #150 left it as "Not done").
+
+- **Why:** the web app takes one fix per Start (`src/app/location.ts`), and so did the iPhone (#150). The iPhone can
+  listen for hours with the screen off, so a walk across town, or a listen past midnight into a new BirdNET week,
+  left the filter on the old place or week. This goes beyond the web app.
+- **What it does:** every 5 minutes while listening (`LocationRefresh.interval`), and each time the app comes back on
+  screen during a listen, the phone's position is read again (a fix up to a minute old is used on the timer; back on
+  screen always asks for a new one). New sightings are stamped with it. The filter is worked out again only when the
+  phone is 1 km or more from where it was worked out, or a new BirdNET week has begun (weeks start on the 1st, 8th,
+  16th and 24th; `LocationRefresh.needsRefilter`). A Start after BirdAmp's pause checks too.
+- **No fix, no change:** iOS gives a "while using" app no new positions while the screen is off, so then the filter
+  stays where it was and only a new week changes it (with the last place). A picked place (#190) is never replaced
+  by the phone's; only its week changes.
+- **Code:** `Location/LocationRefresh.swift`; `ListenModel.refreshLocationFilter(maxAge:)`, `startLocationChecks()`,
+  `place`, `runFilter` (the old `updateLocationFilter` split up); `LocationService.currentLocation(maxAge:)`;
+  `ContentView` checks on `scenePhase == .active` during a listen.
+- **Checked:** `LocationRefreshTests` (no filter yet, 450 m keeps it, 1.1 km redoes it, Dec 23 → 24 is week 47 → 48,
+  a night inside one week changes nothing; 168 tests pass). In the simulator with its GPS in Ithaca: a listen moved
+  to London, and after going to the Home Screen and back the next windows were stamped in London (51.51, −0.13)
+  instead of Ithaca. A first try showed a fix seconds old being reused on return; back on screen now always asks.
