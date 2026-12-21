@@ -282,6 +282,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               against occlusion.json) and Recordings/WhyThisID.swift (runner, picture, card; #178).
                               Remove from my birds: SightingStore.removeSpecies, Storage/RemoveBirds.swift (#179).
                               Not usual here: Species/NotUsualCard.swift, pushed as NotUsualBird from Listen (#180).
+                              Sighting history (members): Species/SpeciesHistory.swift, list + pins/heat map;
+                              `-birdbrain.debugMember YES` unlocks it in debug builds (#181).
                               Simulator: `-birdbrain.fakeMic <wav>` (debug builds) plays a file as the microphone (#169).
 ```
 

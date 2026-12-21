@@ -43,6 +43,8 @@ struct SpeciesPage: View {
                 if let last = sightings.first {
                     LabeledContent("Your sightings", value: "\(sightings.count)")
                     LabeledContent("Last heard", value: last.lastTime.formatted(date: .abbreviated, time: .shortened))
+                    // Members' list and map of every sighting (#181); others see why it is locked.
+                    NavigationLink { SpeciesHistoryView(species: species) } label: { Text("Sighting history") }
                 } else {
                     Text("Not in your sightings yet.").foregroundStyle(.secondary)
                 }

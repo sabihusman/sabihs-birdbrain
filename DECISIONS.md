@@ -4667,3 +4667,25 @@ Dec 20, 2026. Sabih: "Start the Not usual here species card".
   text at first; they now take the link colour.
 - **Not done:** the web app's "not expected here" rows elsewhere on Listen; the iPhone only lists them in "Not usual
   here".
+
+## 181. Members' Sighting history on the iPhone
+
+Dec 20, 2026. Sabih: "Start the members' species history".
+
+- **What it does (as the web app's `species-history.ts`, #27, #29):** a bird's page with sightings has a "Sighting
+  history" row. For approved members it opens a page with the bird, a summary ("4 sightings (43 analysed windows), 1
+  with a position · first … · last …"), "Where you heard it" on Apple Maps with "Show heat map" / "Show pins" (pins
+  below 10 located sightings, heat from 10), and "All sightings", newest first: time, peak and source, the web app's
+  one-line description, the sound-only note, and the position ("41.6005, -93.7241 · ±12 m" or "No position
+  recorded"). Everyone else sees the web app's locked line ("Sign in to unlock Sighting history.", "… unlocks once your
+  account is approved.", "Your account cannot use …") and, signed out, the sign-in button.
+- **Heat map:** MapKit has no heat layer, so each sighting is two soft circles (140 m and 60 m) that build up where it
+  was heard often, coloured by its peak confidence on the web app's accent → warn → error scale (weight at least 0.2).
+- **Map area:** every sighting with a 20 % margin, never closer than about 1.5 km across (the web app fits the bounds
+  at zoom 15 at most); `.automatic` zoomed into a field for a single sighting.
+- **Private:** built from this phone's sightings only; nothing is sent or exported.
+- **Code:** `Species/SpeciesHistory.swift` (`History`, `SpeciesHistoryView`, the map). Debug builds:
+  `-birdbrain.debugMember YES` opens it without an account, for the simulator.
+- **Tests:** `SpeciesHistoryTests` (access and notes, pins or heat, the lines, the map area).
+- **Not done:** the members' 10 s species clip and its player (no species clips on the iPhone yet), "Open recording"
+  from a row, and the Plus Code under each position (its own item).
