@@ -185,6 +185,7 @@ struct RecordingDetailView: View {
     @Environment(\.palette) private var palette
     @State private var player = ClipPlayer()
     @State private var confirmDelete = false
+    @State private var signingIn = false
 
     var body: some View {
         List {
@@ -253,6 +254,17 @@ struct RecordingDetailView: View {
                     }
                 }
                 WhyThisIDSection(recording: recording, birds: birds, analysing: analyser.busy, listening: listening)
+                // "About this bird" and Ask follow the top bird, as the web app's recording page (#194).
+                if let top = birds.first?.species {
+                    AboutBird(species: top) {
+                        AskBox(species: top, account: .shared, signingIn: $signingIn)
+                    }
+                } else {
+                    Section("About this bird") {
+                        Text(recording.notAnalysed || analyser.busy ? RecordingText.analyseToLookUp : RecordingText.noBirdToLookUp)
+                            .font(.footnote).foregroundStyle(palette.muted)
+                    }
+                }
                 Section {
                     Button("Delete this recording", role: .destructive) { confirmDelete = true }
                 }
@@ -271,6 +283,7 @@ struct RecordingDetailView: View {
             Text(birds.isEmpty ? "The sound file is deleted from this phone."
                                : "Keep the birds: they stay in Sightings without this sound. Or remove them with it.")
         }
+        .sheet(isPresented: $signingIn) { SignInSheet(account: .shared) }
         .onDisappear { player.stop() }
         // As the web app: opened, a recording that was never analysed is analysed when the model is already loaded.
         .task { if recording.notAnalysed && BirdModelHost.shared.classifier != nil { analyse() } }

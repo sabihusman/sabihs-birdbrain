@@ -25,3 +25,14 @@ struct RecordingSpectrogramTests {
         for s in web.seeks { #expect(RecordingText.seekSec(x: s.x, width: s.width, durationSec: s.d) == s.sec, "\(s.x) of \(s.width)") }
     }
 }
+
+/// The recording page's "About this bird" with no bird to look up uses the web app's words (#194).
+struct RecordingAboutTests {
+    @Test func emptyWordsAreTheWebApps() throws {
+        let web = try String(contentsOf: URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("src/ui/views/recordings.ts"), encoding: .utf8)
+        #expect(web.contains("'\(RecordingText.analyseToLookUp)'"))
+        #expect(web.contains("'\(RecordingText.noBirdToLookUp)'"))
+    }
+}

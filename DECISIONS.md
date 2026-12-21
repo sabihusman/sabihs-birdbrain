@@ -4978,3 +4978,17 @@ Dec 21, 2026. Asked which missing feature to do first, Sabih: "go with V3.0 bird
 - **Code:** `Storage/BirdNames.swift`; the table is the web app's `v24-names.json` (`WebImport.Names`).
 - **Tests:** `BirdNamesTests` (the table, saving under V3.0's name, the redpolls as one sighting, old records renamed
   once, merged clips keep the more confident). `SightingStoreTests`' wren now uses V3.0's name.
+
+## 194. About this bird and Ask on a recording's page (iPhone)
+
+Dec 21, 2026. Sabih: "Start the About and Ask on the recording page".
+
+- **What:** a recording's page now ends with "About this bird" (Wikipedia's summary and picture, then the members'
+  Ask box, then Description / Song and calls / Habitat / Diet) for its top bird, as the web app's recording page.
+  With no bird yet it says the web app's words: "Analyse to see which bird this is." or "No bird matched confidently,
+  so there's nothing to look up."
+- **Code:** the species page's About parts moved to `Species/AboutBird.swift` (`AboutBird`, with the Ask box passed in
+  between the summary and the sections, as both pages order them); `RecordingDetailView` uses it with the same
+  `AskBox` and sign-in sheet; the words are `RecordingText.analyseToLookUp` / `noBirdToLookUp`.
+- **Tests:** `RecordingAboutTests` (the empty words are the web app's, read from `src/ui/views/recordings.ts`).
+  Checked in the simulator: a Common Redpoll recording shows the summary, Ask and the sections.

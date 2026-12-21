@@ -9,9 +9,9 @@ struct SpeciesPage: View {
     /// Opened from Listen's "Not usual here" list: the page says so (#180).
     var notUsual = false
     @Query private var sightings: [SightingRecord]
-    @State private var summary: WikiClient.SummaryResult?
+    @State private var reload = 0
+    /// The Wikipedia sections, for the "Not usual here" card's range paragraph.
     @State private var sections: WikiClient.SectionsResult?
-    private let wiki = WikiClient()
     @State private var signingIn = false
 
     init(species: Species, notUsual: Bool = false) {
@@ -51,9 +51,9 @@ struct SpeciesPage: View {
             if notUsual { NotUsualCard(sections: sections) }
             // Members' card: the latest place, the bird's clip and "Sighting history" (#181, #187).
             SpeciesIDCard(species: species)
-            Section("About this bird") { summaryView }
-            AskBox(species: species, account: .shared, signingIn: $signingIn)
-            sectionsView
+            AboutBird(species: species, reload: reload, sections: $sections) {
+                AskBox(species: species, account: .shared, signingIn: $signingIn)
+            }
             }
             .cardRows()
         }
@@ -61,97 +61,6 @@ struct SpeciesPage: View {
         .sheet(isPresented: $signingIn) { SignInSheet(account: .shared) }
         .navigationTitle(species.common)
         .navigationBarTitleDisplayMode(.inline)
-        .task {
-            async let s = wiki.summary(for: species)
-            async let t = wiki.sections(for: species)
-            (summary, sections) = await (s, t)
-        }
-        .refreshable {
-            async let s = wiki.summary(for: species, force: true)
-            async let t = wiki.sections(for: species, force: true)
-            (summary, sections) = await (s, t)
-        }
-    }
-
-    @ViewBuilder private var summaryView: some View {
-        switch summary {
-        case nil:
-            HStack { ProgressView(); Text("Loading Wikipedia summary…").foregroundStyle(.secondary) }
-        case .ok(let s)?:
-            VStack(alignment: .leading, spacing: 10) {
-                if let thumb = s.thumbnail, let url = URL(string: thumb.source) {
-                    AsyncImage(url: url) { image in
-                        image.resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 10))
-                    } placeholder: {
-                        Color.secondary.opacity(0.1).frame(height: 180)
-                    }
-                    .accessibilityLabel("\(s.title) (Wikipedia image)")
-                    if let credit = s.image { imageCredit(credit) }
-                }
-                if let d = s.description { Text(d).font(.subheadline).foregroundStyle(.secondary) }
-                Text(s.extract)
-                if let url = URL(string: s.pageURL) {
-                    Link("Read the full Wikipedia article", destination: url)
-                }
-                Text("Looked up by \(s.lookedUpBy) name · text CC BY-SA 4.0 · saved \(s.fetchedAt.formatted(date: .abbreviated, time: .omitted))")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            .padding(.vertical, 4)
-        case .disambiguation(let page, let search)?:
-            Text("Wikipedia has several pages with this name.")
-            if let p = URL(string: page) { Link("Open the disambiguation page", destination: p) }
-            if let s = URL(string: search) { Link("Search Wikipedia", destination: s) }
-        case .notFound(let search)?:
-            Text("No Wikipedia page found.")
-            if let s = URL(string: search) { Link("Search Wikipedia", destination: s) }
-        case .offline?:
-            Text("Offline, and this page isn’t saved yet. Pull down to try again.")
-        case .error(let message)?:
-            Text("Wikipedia request failed: \(message). Pull down to try again.")
-        }
-    }
-
-    private func imageCredit(_ c: WikiClient.ImageCredit) -> some View {
-        HStack(spacing: 4) {
-            Text("Image: \(c.artist.map { "\($0), " } ?? "")")
-            if let license = c.license {
-                if let u = c.licenseURL.flatMap(URL.init(string:)) { Link(license, destination: u) } else { Text(license) }
-            } else {
-                Text("see licence on Commons")
-            }
-            if let u = URL(string: c.filePageURL) { Text("·"); Link("image file page", destination: u) }
-        }
-        .font(.caption)
-        .foregroundStyle(.secondary)
-    }
-
-    @ViewBuilder private var sectionsView: some View {
-        switch sections {
-        case nil:
-            Section { Text("Loading article sections…").font(.footnote).foregroundStyle(.secondary) }
-        case .ok(let s)?:
-            if s.sections.isEmpty {
-                Section { Text("No Description, Song, Habitat or Diet section on Wikipedia.").font(.footnote).foregroundStyle(.secondary) }
-            } else {
-                Section {
-                    ForEach(s.sections, id: \.kind) { section in
-                        DisclosureGroup(section.kind.label) {
-                            VStack(alignment: .leading, spacing: 8) {
-                                ForEach(Array(section.text.components(separatedBy: "\n\n").enumerated()), id: \.offset) { _, p in
-                                    Text(p)
-                                }
-                                if let u = URL(string: section.url) {
-                                    Link(section.truncated ? "Full “\(section.heading)” section on Wikipedia"
-                                                           : "“\(section.heading)” on Wikipedia", destination: u)
-                                        .font(.footnote)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        case .notFound?, .offline?, .error?:
-            EmptyView()
-        }
+        .refreshable { reload += 1 }
     }
 }
