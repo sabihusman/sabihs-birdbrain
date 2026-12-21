@@ -370,8 +370,12 @@ struct BirdAmpView<Trailing: View>: View {
     /// The location filter's words (shown, not set, here) and the held-back count, which opens their list.
     private var areaLine: some View {
         let banner = model.banner(open: showNotUsual)
+        // Before listening the area line is Listen's status line (the web app's, #108, #184).
+        let idle = !model.isActive && model.state == .idle && banner.count == nil
+        let text = idle ? StatusLine.text(hasLocation: LocationService.shared.location != nil, place: NearTown.shared.name,
+                                          threshold: model.threshold).text : banner.text
         return HStack(spacing: 6) {
-            Text(banner.text.uppercased()).frame(maxWidth: .infinity, alignment: .leading)
+            Text(text.uppercased()).frame(maxWidth: .infinity, alignment: .leading)
             if let count = banner.count {
                 Button(count.uppercased()) { showNotUsual.toggle() }.foregroundStyle(Amp.amber).frame(minHeight: 32)
             }

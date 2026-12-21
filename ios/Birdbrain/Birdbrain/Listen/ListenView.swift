@@ -86,6 +86,14 @@ struct ListenView: View {
             }
             .sheet(item: $whatsNewSignIn) { mode in SignInSheet(account: .shared, mode: mode) }
             .onChange(of: model.isActive) { _, active in if active { whatsNewStrip = nil } }
+            // The status line's town: a position only when location is already allowed (no question on opening), then
+            // the town for its ~1 km cell; again whenever the position changes (#184).
+            .task {
+                if LocationService.shared.isAllowed, LocationService.shared.location == nil { _ = await LocationService.shared.currentLocation() }
+            }
+            .task(id: LocationService.shared.location?.timestamp) {
+                if let here = LocationService.shared.location { await NearTown.shared.update(for: here) }
+            }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Species.self) { SpeciesPage(species: $0) }
             .navigationDestination(for: NotUsualBird.self) { SpeciesPage(species: $0.species, notUsual: true) }
@@ -197,6 +205,7 @@ struct ListenView: View {
             }
             locationLine.id("location")
             focusLatest.id("latest")
+            if !model.isActive && model.state == .idle { statusLine.frame(maxWidth: .infinity, alignment: .leading) }
             if model.heard.count > 1 {
                 Button(earlierOpen ? "Hide earlier birds" : "Earlier birds (\(model.heard.count - 1))") { earlierOpen.toggle() }
                     .buttonStyle(SecondaryButtonStyle())
@@ -248,6 +257,31 @@ struct ListenView: View {
         .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).stroke(palette.line))
     }
 
+    // MARK: Status line (#184)
+
+    /// "Near Johnston · December birds · Only matches 60% or more", or no location with a way to turn it on.
+    private var statusLine: some View {
+        let line = StatusLine.text(hasLocation: LocationService.shared.location != nil, place: NearTown.shared.name,
+                                   threshold: model.threshold)
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(line.text).font(.footnote).foregroundStyle(palette.muted)
+            if let link = line.link {
+                Button(link) {
+                    Task {
+                        // Asks for location (the first time); refused before, only Settings can change it.
+                        let here = await LocationService.shared.currentLocation()
+                        if here == nil && LocationService.shared.status == .denied { model.openSettings() }
+                        await model.updateLocationFilter()
+                    }
+                }
+                    .font(.footnote.weight(.semibold))
+                    .buttonStyle(.borderless)
+                    .disabled(LocationService.shared.status == .locating)
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
     // MARK: Ready
 
     private func readyCard(showsButton: Bool) -> some View {
@@ -257,6 +291,7 @@ struct ListenView: View {
                 Text(readyTitle).font(.system(size: 32, weight: .bold)).foregroundStyle(palette.text)
             }
             Text(readyText).font(.title3).foregroundStyle(palette.muted)
+            if model.state == .idle { statusLine }
             if showsButton {
                 Spacer(minLength: Metrics.s2)
                 startButton.frame(maxWidth: .infinity)

@@ -4735,3 +4735,25 @@ simulator and committed as it stands.
 - **Tests:** `WhatsNewTests` (newest unseen running one, audiences, dates, mute, the dot, the stored form and the
   merge, once per launch and seen stays seen, the list's ids and order). Checked in the simulator: the strip, the three
   signed-out cards (the logo on them first drew as a blank square: label images are templates), Settings.
+
+## 184. The town name on Listen (iPhone): the web app's status line
+
+Dec 20, 2026. Sabih: "Start the town name on Listen".
+
+- **What it shows (as the web app's #108):** before listening, one line of small grey text in the Ready card (and in
+  Focus under the latest bird, and in BirdAmp's area line): "Near Clive · December birds · Only matches 60% or more";
+  "Your area · …" until the town is known; with no location, "No location · All year · Only matches 60% or more" and
+  the link "Turn on location to filter for your area ›". The iPhone always filters by BirdNET's week, so the month is
+  always named.
+- **The town:** the position rounded to 2 decimals (about 1 km, the web app's `nearCell`, JavaScript's rounding and
+  never "-0.00") is reverse-geocoded with Apple's `MKReverseGeocodingRequest`, as the Map tab names places (#155);
+  the city, else the place's name without a house number. Kept per cell for 180 days (`birdbrain.nearTown.v1`); only
+  the rounded point is sent.
+- **Location:** opening Listen asks for a position only when location is already allowed, so no question appears
+  on its own (`LocationService.isAllowed`). The link asks the first time; if location was refused, it opens the app's
+  page in Settings.
+- **Code:** `Location/StatusLine.swift` (`StatusLine`, `NearTown`); `ListenView.statusLine`; BirdAmp's area line.
+- **Tests:** `StatusLineTests` against `status-line.json` (new in `scripts/export-ios-fixtures.mts`): five lines and
+  six cells (half-way roundings, -0, 180°) equal the web app's; the town from Apple's answer. Checked in the
+  simulator: Iowa gives "Near Clive · December birds · Only matches 60% or more"; with location refused, the
+  no-location line and its link, which opened Settings.

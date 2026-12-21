@@ -31,6 +31,9 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         manager.desiredAccuracy = kCLLocationAccuracyKilometer
     }
 
+    /// Location is already allowed, so asking for a position shows no question (Listen's status line asks only then, #184).
+    var isAllowed: Bool { [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus) }
+
     /// A position, asking for permission the first time; `nil` if refused or not found.
     func currentLocation() async -> CLLocation? {
         if let location, location.timestamp.timeIntervalSinceNow > -5 * 60 { return location }

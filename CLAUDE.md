@@ -287,6 +287,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               Plus Codes: Location/PlusCode.swift (Open Location Code encoder, LocationDetails; #182).
                               What's new: WhatsNew/ (the iPhone's own "ios-" entries, the web app's once-only rules,
                               strip on Listen, cards, Settings page); `-birdbrain.debugWhatsNew YES` resets it (#183).
+                              Status line + town on Listen: Location/StatusLine.swift (web status-line.ts, Apple's reverse
+                              geocoder on the ~1 km cell; #184).
                               Simulator: `-birdbrain.fakeMic <wav>` (debug builds) plays a file as the microphone (#169).
 ```
 

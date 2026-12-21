@@ -16,6 +16,7 @@
  * buildSharedSpeciesList (src/species/sharing.ts) on seeded sightings, run with TZ=America/Chicago (#160). The
  * redpoll fixture also holds whereItLives and the words of the "Not usual here" card (not-usual-card.ts, #180).
  * And pluscode.json: plusCode, formatLatLon, googleMapsUrl and the accuracy words of the location block (#182).
+ * And status-line.json: Listen's status line and the ~1 km cell its town is looked up for (status-line.ts, #184).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -27,6 +28,7 @@ import { NOT_USUAL_TEXT, whereItLives } from '../src/ui/components/not-usual-car
 import { formatLatLon, googleMapsUrl, plusCode } from '../src/geo/pluscode';
 import { describeAccuracy, isApproximate, looksImprecise } from '../src/app/position-watch';
 import { IMPRECISE_HINT, LEGACY_POSITION_NOTE, PLUS_CODE_HELP } from '../src/ui/components/location-block';
+import { nearCell, NO_LOCATION_LINK, statusLine } from '../src/app/status-line';
 import { groupIntoAreas, haversine } from '../src/geo/areas';
 import { formatNear } from '../src/geo/geocode';
 import { eclipseEase, eclipseLook } from '../src/ui/components/eclipse-toggle';
@@ -220,4 +222,18 @@ console.log(`species-colors.tsv: ${colorRows.length} names; birdnet-weeks.tsv: $
     }) + '\n',
   );
   console.log(`pluscode.json: ${points.length} points`);
+}
+
+// Listen's status line (src/app/status-line.ts, #108; iPhone #184).
+{
+  const lines = [];
+  for (const [hasLocation, place, threshold, month] of [
+    [true, 'Johnston', 0.6, 11], [true, null, 0.7, 0], [false, null, 0.6, 5], [true, 'Ithaca', 0.05, 6], [true, 'Berlin', 0.95, 9],
+  ] as Array<[boolean, string | null, number, number]>) {
+    const now = new Date(2026, month, 15, 12);
+    lines.push({ hasLocation, place, threshold, month: month + 1, ...statusLine({ hasLocation, place, useWeek: true, threshold, now }) });
+  }
+  const cells = [[41.6005, -93.7241], [41.675, -93.695], [-33.86882, 151.20929], [0.004999, -0.005], [52.52437, 13.41053], [-0.001, 179.996]].map(([lat, lon]) => ({ inLat: lat, inLon: lon, ...nearCell(lat, lon) }));
+  writeFileSync(join(out, 'status-line.json'), JSON.stringify({ link: NO_LOCATION_LINK, lines, cells }) + '\n');
+  console.log(`status-line.json: ${lines.length} lines, ${cells.length} cells`);
 }
