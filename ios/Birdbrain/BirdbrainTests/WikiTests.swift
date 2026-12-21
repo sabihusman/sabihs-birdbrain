@@ -45,6 +45,43 @@ struct WikiTests {
         }
     }
 
+    /// "Not usual where you are" (#180): the words and where-it-lives as the web app's not-usual-card.ts gives them.
+    @Test func notUsualCardMatchesTheWebApp() throws {
+        struct Web: Decodable {
+            struct NotUsual: Decodable {
+                struct Words: Decodable { let title, why, `where`, loading, none, offline: String }
+                struct Case: Decodable { let kind: String; let text: String?; let heading: String?; let url: String?; let pageUrl: String? }
+                let text: Words
+                let cases: [Case]
+            }
+            let pageUrl: String
+            let picked: [WikiText.Section]
+            let notUsual: NotUsual
+        }
+        let web = try JSONDecoder().decode(Web.self, from: data("wiki-sections-redpoll"))
+        let w = web.notUsual.text
+        #expect([NotUsual.title, NotUsual.why, NotUsual.whereTitle, NotUsual.loading, NotUsual.none, NotUsual.offline]
+                == [w.title, w.why, w.where, w.loading, w.none, w.offline])
+        func ok(_ sections: [WikiText.Section]) -> WikiClient.SectionsResult {
+            .ok(.init(title: "Lesser redpoll", pageURL: web.pageUrl, sections: sections, fetchedAt: .now))
+        }
+        let ours: [NotUsual.WhereItLives] = [ok(web.picked), ok(web.picked.filter { $0.kind != .habitat }), .offline, .notFound, .error("HTTP 500")]
+            .map(NotUsual.whereItLives)
+        let theirs: [NotUsual.WhereItLives] = web.notUsual.cases.map { c in
+            switch c.kind {
+            case "text": .text(c.text!, heading: c.heading!, url: c.url!)
+            case "offline": .offline
+            default: .none(pageURL: c.pageUrl)
+            }
+        }
+        #expect(ours == theirs)
+        // Only the first paragraph, as written.
+        let two = WikiText.Section(kind: .habitat, heading: "Range", text: "\n  \nFirst part.\n \nSecond part.", truncated: false, url: "https://x/y#Range")
+        #expect(NotUsual.whereItLives(ok([two])) == .none(pageURL: web.pageUrl)) // As the web app: an empty first paragraph.
+        let plain = WikiText.Section(kind: .habitat, heading: "Range", text: "First part.\n\nSecond part.", truncated: false, url: "https://x/y#Range")
+        #expect(NotUsual.whereItLives(ok([plain])) == .text("First part.", heading: "Range", url: "https://x/y#Range"))
+    }
+
     @Test func controlCharactersGoAndParagraphsStay() {
         #expect(WikiText.parseSections("One.\u{0007}\n\n\n\nTwo.").first?.text == "One.\n\nTwo.")
         #expect(WikiText.pickSections(WikiText.parseSections("Lead.\n\n== Diet ==\nSeeds."), pageURL: "https://x/y").map(\.kind) == [.diet])

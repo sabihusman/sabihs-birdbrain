@@ -63,6 +63,7 @@ struct ListenView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Species.self) { SpeciesPage(species: $0) }
+            .navigationDestination(for: NotUsualBird.self) { SpeciesPage(species: $0.species, notUsual: true) }
             .sheet(item: $asking) { bird in
                 AskSheet(species: bird)
                     // Flipped, the app stands upright while Ask is open: iOS cannot turn the sheet or the keyboard.
@@ -543,7 +544,7 @@ struct NotUsualList: View {
             Text(LocationBanner.notUsualSubtitle).font(.headline).foregroundStyle(palette.text)
             ForEach(model.notUsual) { bird in
                 HStack(spacing: Metrics.s2) {
-                    NavigationLink(value: bird.species) {
+                    NavigationLink(value: NotUsualBird(species: bird.species)) {
                         BirdLine(species: bird.species, confidence: bird.best,
                                  note: bird.windows == 1 ? "Heard once" : "Heard \(bird.windows) times")
                     }

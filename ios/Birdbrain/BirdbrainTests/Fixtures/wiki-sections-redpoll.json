@@ -82,6 +82,39 @@
    "url": "https://en.wikipedia.org/wiki/Lesser_redpoll#Diet"
   }
  ],
+ "notUsual": {
+  "text": {
+   "title": "Not usual where you are",
+   "why": "BirdNET doesn’t expect it near you at this time of year, which is why Listen said “Not usual here”. A video or a recording playing nearby is a common cause.",
+   "where": "Where it usually lives",
+   "loading": "Looking it up on Wikipedia…",
+   "none": "Wikipedia’s article doesn’t say where it lives.",
+   "offline": "Couldn’t reach Wikipedia. Where it lives shows once you’re online."
+  },
+  "cases": [
+   {
+    "kind": "text",
+    "text": "It breeds in Britain, Ireland, the Alps and parts of the Low Countries, and has spread east in recent decades. Favoured habitats are young conifer plantations, birch scrub, alder carr and heathland edges.",
+    "heading": "Distribution and habitat",
+    "url": "https://en.wikipedia.org/wiki/Lesser_redpoll#Distribution_and_habitat"
+   },
+   {
+    "kind": "none",
+    "pageUrl": "https://en.wikipedia.org/wiki/Lesser_redpoll"
+   },
+   {
+    "kind": "offline"
+   },
+   {
+    "kind": "none",
+    "pageUrl": null
+   },
+   {
+    "kind": "none",
+    "pageUrl": null
+   }
+  ]
+ },
  "truncations": [
   [
    "First sentence is here. Second sentence follows it. Third one is cut.",

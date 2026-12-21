@@ -6,14 +6,17 @@ import SwiftUI
 /// web app's species page and `about-bird.ts` show them.
 struct SpeciesPage: View {
     let species: Species
+    /// Opened from Listen's "Not usual here" list: the page says so (#180).
+    var notUsual = false
     @Query private var sightings: [SightingRecord]
     @State private var summary: WikiClient.SummaryResult?
     @State private var sections: WikiClient.SectionsResult?
     private let wiki = WikiClient()
     @State private var signingIn = false
 
-    init(species: Species) {
+    init(species: Species, notUsual: Bool = false) {
         self.species = species
+        self.notUsual = notUsual
         let scientific = species.scientific
         _sightings = Query(filter: #Predicate<SightingRecord> { $0.scientific == scientific },
                            sort: \SightingRecord.lastTime, order: .reverse)
@@ -45,6 +48,7 @@ struct SpeciesPage: View {
                 }
                 RemoveBirdButton(species: species, hasSightings: !sightings.isEmpty)
             }
+            if notUsual { NotUsualCard(sections: sections) }
             Section("About this bird") { summaryView }
             AskBox(species: species, account: .shared, signingIn: $signingIn)
             sectionsView

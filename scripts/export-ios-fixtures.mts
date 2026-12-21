@@ -13,14 +13,16 @@
  * web-export.csv / web-export.geojson / web-export-sightings.json: sightings written by the web app's own exporters
  * (src/export/csv.ts, geojson.ts) and the rows they came from, for the iPhone's import (#158). And ask-region.json:
  * regionFor and shapeAskRequest (src/geo/region.ts) on seeded points and sample questions (#159). And shared-list.json:
- * buildSharedSpeciesList (src/species/sharing.ts) on seeded sightings, run with TZ=America/Chicago (#160).
+ * buildSharedSpeciesList (src/species/sharing.ts) on seeded sightings, run with TZ=America/Chicago (#160). The
+ * redpoll fixture also holds whereItLives and the words of the "Not usual here" card (not-usual-card.ts, #180).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hashString, speciesColor } from '../src/species/colors';
 import { weekOfYear48 } from '../src/model/geo';
-import { parseSections, pickSections, truncateAtSentence } from '../src/species/wiki-sections';
+import { parseSections, pickSections, truncateAtSentence, type WikiSectionsResult } from '../src/species/wiki-sections';
+import { NOT_USUAL_TEXT, whereItLives } from '../src/ui/components/not-usual-card';
 import { groupIntoAreas, haversine } from '../src/geo/areas';
 import { formatNear } from '../src/geo/geocode';
 import { eclipseEase, eclipseLook } from '../src/ui/components/eclipse-toggle';
@@ -70,6 +72,18 @@ writeFileSync(
       pageUrl,
       parsed: parseSections(extract),
       picked: pickSections(parseSections(extract), pageUrl),
+      notUsual: {
+        text: NOT_USUAL_TEXT,
+        cases: (
+          [
+            { status: 'ok', pageUrl, sections: pickSections(parseSections(extract), pageUrl), fetchedAt: 0 },
+            { status: 'ok', pageUrl, sections: pickSections(parseSections(extract), pageUrl).filter((x) => x.kind !== 'habitat'), fetchedAt: 0 },
+            { status: 'offline' },
+            { status: 'not-found' },
+            { status: 'error', message: 'HTTP 500' },
+          ] as WikiSectionsResult[]
+        ).map((r) => whereItLives(r)),
+      },
       truncations: [
         [long, 52, truncateAtSentence(long, 52)],
         ['word '.repeat(40).trim(), 32, truncateAtSentence('word '.repeat(40).trim(), 32)],

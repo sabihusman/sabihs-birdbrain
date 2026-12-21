@@ -4646,3 +4646,24 @@ Dec 20, 2026. Sabih: "Start the Remove from my birds".
   that listen's birds" is not ported (the iPhone asks keep or remove the recording's own birds, #157).
 - **Checked:** `removingOneBird` (what goes and what stays, the count changes nothing, the words); in the simulator,
   removing the Common Redpoll (15 sightings, 23 auto-saved clips) and the Lesser Redpoll, then going back.
+
+## 180. "Not usual where you are" on the iPhone's species page
+
+Dec 20, 2026. Sabih: "Start the Not usual here species card".
+
+- **What it does (as the web app's, #140):** a bird opened from Listen's "Not usual here" list (in Consolidated, Focus
+  and BirdAmp) opens its page with a card under the name: "Not usual where you are", why Listen held it back (BirdNET
+  doesn't expect it near you at this time of year; a video or recording nearby is a common cause), then "Where it
+  usually lives": the first paragraph of the article's range or habitat section as Wikipedia writes it, with "From
+  Wikipedia, “<heading>”. Read more". No such section: "Wikipedia’s article doesn’t say where it lives." with the
+  article's link; offline: a plain line. Opened any other way, the page has no card.
+- **Code:** `Species/NotUsualCard.swift` (`NotUsual` words and `whereItLives`, `NotUsualBird` as the navigation value,
+  `NotUsualCard`); `SpeciesPage(species:notUsual:)` reuses the sections it already loads, so nothing is fetched twice.
+- **Tests:** `WikiTests.notUsualCardMatchesTheWebApp`: the words and `whereItLives` on five cases (the redpoll's
+  section, no range section, offline, not found, an error) equal the web app's own output (`notUsual` in
+  `wiki-sections-redpoll.json`, from `scripts/export-ios-fixtures.mts`), plus the first-paragraph rule.
+- **Checked in the simulator:** location set to Singapore so the sample's redpolls are held back; the Lesser
+  Redpoll's page from the list shows the card with "Distribution and habitat". The Wikipedia links were grey like the
+  text at first; they now take the link colour.
+- **Not done:** the web app's "not expected here" rows elsewhere on Listen; the iPhone only lists them in "Not usual
+  here".
