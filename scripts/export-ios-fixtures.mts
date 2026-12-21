@@ -17,6 +17,8 @@
  * redpoll fixture also holds whereItLives and the words of the "Not usual here" card (not-usual-card.ts, #180).
  * And pluscode.json: plusCode, formatLatLon, googleMapsUrl and the accuracy words of the location block (#182).
  * And status-line.json: Listen's status line and the ~1 km cell its town is looked up for (status-line.ts, #184).
+ * And conditions.json: the conditions indicator's measurements and verdicts on the sample clip, made windy and made
+ * quiet (src/audio/conditions.ts, #185).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -29,6 +31,8 @@ import { formatLatLon, googleMapsUrl, plusCode } from '../src/geo/pluscode';
 import { describeAccuracy, isApproximate, looksImprecise } from '../src/app/position-watch';
 import { IMPRECISE_HINT, LEGACY_POSITION_NOTE, PLUS_CODE_HELP } from '../src/ui/components/location-block';
 import { nearCell, NO_LOCATION_LINK, statusLine } from '../src/app/status-line';
+import { assessConditions, ConditionsMeter, measureConditions } from '../src/audio/conditions';
+import { decodeWav, toMono } from '../src/audio/wav';
 import { groupIntoAreas, haversine } from '../src/geo/areas';
 import { formatNear } from '../src/geo/geocode';
 import { eclipseEase, eclipseLook } from '../src/ui/components/eclipse-toggle';
@@ -236,4 +240,25 @@ console.log(`species-colors.tsv: ${colorRows.length} names; birdnet-weeks.tsv: $
   const cells = [[41.6005, -93.7241], [41.675, -93.695], [-33.86882, 151.20929], [0.004999, -0.005], [52.52437, 13.41053], [-0.001, 179.996]].map(([lat, lon]) => ({ inLat: lat, inLon: lon, ...nearCell(lat, lon) }));
   writeFileSync(join(out, 'status-line.json'), JSON.stringify({ link: NO_LOCATION_LINK, lines, cells }) + '\n');
   console.log(`status-line.json: ${lines.length} lines, ${cells.length} cells`);
+}
+
+// The conditions indicator (src/audio/conditions.ts, #26; iPhone #185) on the sample clip: as it is, with a 60 Hz rumble
+// added, and 40 dB quieter; then a meter fed in uneven chunks.
+{
+  const wavBytes = readFileSync(join(root, 'public/samples/birdnet-sample.wav'));
+  const wav = decodeWav(wavBytes.buffer.slice(wavBytes.byteOffset, wavBytes.byteOffset + wavBytes.byteLength) as ArrayBuffer);
+  const clip = toMono(wav.channels).subarray(0, 48_000);
+  const windy = clip.map((v, i) => v + 0.5 * Math.sin((2 * Math.PI * 60 * i) / 48_000));
+  const quiet = clip.map((v) => v * 0.01);
+  const blocks = { clip, windy, quiet };
+  const measured = Object.fromEntries(Object.entries(blocks).map(([k, b]) => [k, assessConditions(measureConditions(b, 48_000))]));
+  const verdicts = [
+    { rmsDb: -50.0001, lowFreqRatio: 0.9 }, { rmsDb: -50, lowFreqRatio: 0.6 }, { rmsDb: -30, lowFreqRatio: 0.5999 }, { rmsDb: -20, lowFreqRatio: 0 },
+  ].map((m) => assessConditions(m));
+  const seen: string[] = [];
+  const meter = new ConditionsMeter(48_000, (a) => seen.push(a.label));
+  const all = new Float32Array([...clip, ...windy, ...quiet]);
+  for (let i = 0, n = 1000; i < all.length; i += n, n = n === 1000 ? 4096 : 1000) meter.push(all.subarray(i, i + n));
+  writeFileSync(join(out, 'conditions.json'), JSON.stringify({ measured, verdicts, meter: seen }) + '\n');
+  console.log(`conditions.json: ${Object.values(measured).map((a) => a.label).join(', ')}; meter ${seen.join(', ')}`);
 }

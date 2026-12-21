@@ -36,6 +36,10 @@ final class ListenModel {
     }
 
     private(set) var state: State = .idle
+    /// The listening conditions for the last full second (#185): Good, Windy or Too quiet; nil until measured.
+    private(set) var conditions: Conditions.Assessment?
+    @ObservationIgnored private var conditionsMeter = Conditions.Meter()
+
     /// 0–1, for the meter: the level on a -60…0 dBFS scale, smoothed.
     private(set) var meter: Double = 0
     private(set) var windowCount = 0
@@ -163,6 +167,8 @@ final class ListenModel {
             lastAutoClip = [:]
             newBirds.reset()
             visuals.reset()
+            conditionsMeter.reset()
+            conditions = nil
             savedCount = 0
             saveError = nil
             elapsedBefore = 0
@@ -184,6 +190,8 @@ final class ListenModel {
         capture.stop()
         state = .idle
         meter = 0
+        conditionsMeter.reset()
+        conditions = nil
         startedAt = nil
         elapsedBefore = 0
     }
@@ -406,6 +414,8 @@ final class ListenModel {
             meter = target > meter ? target : meter * 0.85 + target * 0.15
         case .samples(let samples):
             visuals.push(samples)
+            // Raw sound, so the verdict sees the rumble the low-cut would hide (the web app's raw tap, #25).
+            if state == .listening, let latest = conditionsMeter.push(samples).last, latest != conditions { conditions = latest }
             if isRecording {
                 recordingSamples += samples
                 recordingSeconds = Double(recordingSamples.count) / Double(BirdNETAudio.sampleRate)

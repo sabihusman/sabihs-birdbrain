@@ -289,6 +289,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               strip on Listen, cards, Settings page); `-birdbrain.debugWhatsNew YES` resets it (#183).
                               Status line + town on Listen: Location/StatusLine.swift (web status-line.ts, Apple's reverse
                               geocoder on the ~1 km cell; #184).
+                              Conditions while listening: Audio/Conditions.swift (web conditions.ts; Good / Windy / Too
+                              quiet each second of raw sound), ListenModel.conditions, the panel's line (#185).
                               Simulator: `-birdbrain.fakeMic <wav>` (debug builds) plays a file as the microphone (#169).
 ```
 

@@ -4757,3 +4757,26 @@ Dec 20, 2026. Sabih: "Start the town name on Listen".
   six cells (half-way roundings, -0, 180°) equal the web app's; the town from Apple's answer. Checked in the
   simulator: Iowa gives "Near Clive · December birds · Only matches 60% or more"; with location refused, the
   no-location line and its link, which opened Settings.
+
+## 185. The listening-conditions indicator on the iPhone
+
+Dec 20, 2026. Sabih: "Start the recording conditions indicator".
+
+- **What it shows (as the web app's, #26):** while listening, a line in the listening panel under the level meter:
+  "Conditions: Good · guidance only · Sound looks good." (Windy: "Rumble from wind, handling or traffic. Shield the
+  mic or turn from the wind."; Too quiet: "Very quiet. Check the mic isn’t covered, or move closer."), with a
+  coloured edge (live colour for Good, warning colour otherwise) as the second cue; "Conditions: – … measuring…"
+  for the first second. Focus's large bird card adds " · Windy" (the verdict) to its line while listening. It never
+  stops or pauses listening.
+- **The measure (`Audio/Conditions.swift`):** each full second of raw sound (before the low-cut, as the web app's raw
+  tap, #25): RMS in dBFS, and the share of energy up to 15 kHz below 150 Hz from Hann-windowed 2048-point FFTs
+  (vDSP). Too quiet below -50 dBFS first, then Windy from 60 %. `ListenModel.conditions`, reset at Start and Stop.
+- **Differences:** in Focus the web app moves the line above the bird; here it stays in the panel pinned above the tab
+  bar, where Stop and Record are. The -50 dBFS threshold is the web app's and was never tuned on an iPhone (#26
+  expected that); not measured on Sabih's phone yet.
+- **Tests:** `ConditionsTests` against `conditions.json` (new in `scripts/export-ios-fixtures.mts`): the sample
+  clip's first second as recorded (Good), with a 60 Hz rumble added (Windy) and 40 dB quieter (Too quiet) give the
+  web app's level within 0.001 dB, its low-band share within 0.0001 and its verdicts and words; four verdicts at the
+  thresholds; a meter fed in uneven chunks gives one verdict per second, the same as the web app's.
+- **Found in the simulator:** the coloured edge, a plain `Rectangle`, stretched the line and the panel to the whole
+  page; the line is now as tall as its words.

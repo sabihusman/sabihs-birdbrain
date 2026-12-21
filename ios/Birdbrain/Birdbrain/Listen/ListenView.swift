@@ -223,7 +223,7 @@ struct ListenView: View {
             NavigationLink(value: bird.species) {
                 ResultCard(species: bird.species, confidence: bird.best, windows: bird.windows, lastHeard: bird.lastHeard,
                            live: model.isActive && model.current.contains { $0.species == bird.species }, large: true,
-                           onAsk: { asking = bird.species })
+                           onAsk: { asking = bird.species }, conditions: model.isActive ? model.conditions?.title : nil)
             }
             .buttonStyle(.plain)
         } else {
@@ -391,6 +391,7 @@ struct ListenView: View {
                 .frame(height: 10)
                 .accessibilityLabel("Sound level")
                 .accessibilityValue("\(Int(model.meter * 100)) percent")
+            conditionsLine
             Text(model.state == .interrupted ? "Another app has the microphone; listening carries on when it lets go."
                                              : "Keeps listening with the screen off.")
                 .font(.subheadline).foregroundStyle(palette.onPanel.opacity(0.8))
@@ -407,6 +408,21 @@ struct ListenView: View {
         .foregroundStyle(palette.onPanel)
         .padding(Metrics.s4)
         .background(RoundedRectangle(cornerRadius: Metrics.cardRadius).fill(palette.panel))
+    }
+
+    /// "Conditions: Windy · guidance only · Rumble from wind…" with a coloured edge (the web app's panel line, #26, #185).
+    private var conditionsLine: some View {
+        let c = model.conditions
+        return HStack(spacing: 8) {
+            Rectangle().fill(c == nil ? palette.onPanel.opacity(0.5) : c?.label == .good ? palette.live : palette.warn)
+                .frame(width: 4)
+            Text("\(Text("Conditions: \(c?.title ?? "–")").bold()) · guidance only · \(c?.advice ?? "measuring…")")
+                .font(.subheadline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        // As tall as its words: the edge alone would stretch to fill the panel.
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
     }
 
     /// "● Record" saves what the microphone hears to Recordings; while recording it reads "■ Stop (0:12)" (#173).
@@ -569,6 +585,8 @@ private struct ResultCard: View {
     var large = false
     /// The translucent "Ask" on the picture (#175).
     var onAsk: (() -> Void)?
+    /// Focus's large card adds the listening conditions ("· Windy"), as the web app's.
+    var conditions: String?
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -589,7 +607,7 @@ private struct ResultCard: View {
             }
             Text(species.scientific).italic().font(.subheadline).foregroundStyle(palette.muted)
             TimelineView(.periodic(from: lastHeard, by: 10)) { context in
-                Text("best \(Text("\(Int((confidence * 100).rounded()))%").bold()) · \(windows == 1 ? "Heard once" : "Heard \(windows) times") · \(Self.ago(lastHeard, context.date))")
+                Text("best \(Text("\(Int((confidence * 100).rounded()))%").bold()) · \(windows == 1 ? "Heard once" : "Heard \(windows) times") · \(Self.ago(lastHeard, context.date))\(conditions.map { " · \($0)" } ?? "")")
                     .font(.subheadline).foregroundStyle(palette.muted).monospacedDigit()
             }
         }
