@@ -36,3 +36,29 @@ struct RecordingAboutTests {
         #expect(web.contains("'\(RecordingText.noBirdToLookUp)'"))
     }
 }
+
+/// "Export WAV" (#196): the web app's file name and a copy under it.
+struct RecordingExportTests {
+    @Test func fileNamesAsTheWebApp() throws {
+        #expect(RecordingExport.fileName("Detection window: Common Redpoll") == "Detection_window_Common_Redpoll.wav")
+        #expect(RecordingExport.fileName("birdnet-sample.wav") == "birdnet-sample.wav.wav")
+        #expect(RecordingExport.fileName("Rotkehlchen über’m Teich") == "Rotkehlchen_ber_m_Teich.wav")
+        let web = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../src/ui/views/recordings.ts").standardized, encoding: .utf8)
+        #expect(web.contains("'Export WAV'"))
+        #expect(web.contains("rec.name.replace(/[^\\w.-]+/g, '_')}.wav"))
+    }
+
+    @Test func theCopyHasTheNameAndTheSound() throws {
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        let source = tmp.appendingPathComponent("1234-ABCD.wav")
+        try Data("RIFF....WAVE".utf8).write(to: source)
+        let copy = try RecordingExport.copy(source, named: "Detection window: Common Redpoll", to: tmp)
+        #expect(copy.lastPathComponent == "Detection_window_Common_Redpoll.wav")
+        #expect(try Data(contentsOf: copy) == Data(contentsOf: source))
+        // Twice is fine: each copy gets its own folder.
+        #expect(try RecordingExport.copy(source, named: "Detection window: Common Redpoll", to: tmp) != copy)
+    }
+}

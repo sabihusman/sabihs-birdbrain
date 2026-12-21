@@ -5013,3 +5013,17 @@ Dec 21, 2026. Sabih: "Do delete first" (one of the gaps left after #194).
 - **Checked:** `deletingTheRestOfAListen` and `listenWordsMatchTheWebApp` (158 tests pass); in the simulator, a
   Common Redpoll clip from one listen took that listen's other 10 windows, while a clip from another listen and a
   "mic" recording stayed.
+
+## 196. Export WAV on the iPhone's recording page
+
+Dec 21, 2026. Sabih: "Start it" (saving or sharing a recording's sound, the last gap after #194).
+
+- **What it does (as the web app's "Export WAV"):** a recording's page has "Export WAV" under Play. It opens the
+  share sheet (Save to Files, AirDrop, Messages, Mail, Use as Ringtone…) with the raw 16-bit WAV as saved.
+- **File name:** the web app's rule, `name.replace(/[^\w.-]+/g, '_') + '.wav'` with JavaScript's ASCII `\w`
+  ("Detection window: Common Redpoll" → `Detection_window_Common_Redpoll.wav`). The stored file is named by its id, so
+  the share sheet gets a copy under that name in a fresh temporary folder.
+- **Code:** `Recordings/RecordingExport.swift` (`RecordingExport.fileName`, `copy`, and `RecordingFile`, a
+  `Transferable` for `ShareLink`).
+- **Checked:** `RecordingExportTests` (names against the web app's code, the copy; 160 tests pass); in the
+  simulator the share sheet showed the WAV under its name with Save to Files.

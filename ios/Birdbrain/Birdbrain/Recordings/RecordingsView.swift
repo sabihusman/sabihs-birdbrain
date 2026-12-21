@@ -201,6 +201,10 @@ struct RecordingDetailView: View {
                         Label(player.playing == recording.fileURL ? "Stop" : "Play", systemImage: player.playing == recording.fileURL ? "stop.fill" : "play.fill")
                     }
                     if let m = player.message { Text(m).font(.footnote).foregroundStyle(palette.muted) }
+                    ShareLink(item: RecordingFile(url: recording.fileURL, name: recording.name),
+                              preview: SharePreview(RecordingExport.fileName(recording.name))) {
+                        Label(RecordingExport.button, systemImage: "square.and.arrow.up")
+                    }
                 }
                 Section("Spectrogram") {
                     RecordingSpectrogram(url: recording.fileURL, durationSec: recording.durationSec, marks: marks, player: player)
