@@ -13,6 +13,8 @@
  *   web-v3-resampled.f32      the clip after resample48to32: 96,000 float32 samples, little-endian
  *   web-v3-sample-scores.tsv  index and confidence of all 11,725 classes for that clip
  *   web-v3-geo-scores.tsv     the same places, the location model's confidences in the audio model's class order
+ *   web-v3-local.json         the Species tab's local list for the first place: the location model's best week per
+ *                             class (48 weeks) at the 0.03 threshold (handleLocalSpecies, localIndices; #186)
  * and for the live visuals (src/ui/viz/, DECISIONS.md #164):
  *   viz.json                  the Inferno table, three spectrogram columns of the clip (dB per row), and the
  *                             adaptive range and waveform gain on a sequence of inputs
@@ -30,6 +32,8 @@ import { WINDOW_SAMPLES, SAMPLE_RATE } from '../src/model/constants';
 import { parseV3Labels } from '../src/model/labels';
 import { V3Runner } from '../src/model/v3-runner';
 import { resample48to32 } from '../src/audio/resample-32k';
+import { localIndices, maxOverWeeks } from '../src/species/local';
+import { GEO_FILTER_THRESHOLD } from '../src/model/constants';
 import { FFT, hannWindow } from '../src/audio/fft';
 import { INFERNO } from '../src/ui/viz/colormap';
 import { SPEC_FFT, SPEC_MAG_SCALE, SPEC_MAX_BIN } from '../src/ui/viz/static-spectrogram';
@@ -119,6 +123,17 @@ fs.writeFileSync(
   ['# lat\tlon\tweek\tconfidences in the audio model\'s order (11,725, comma-separated)',
     ...GEO_PLACES.map(([lat, lon, week], i) => `${lat}\t${lon}\t${week}\t${Array.from(v3Geo[i], (v) => Number(v.toPrecision(6))).join(',')}`)].join('\n') + '\n',
 );
+{
+  const [lat, lon] = GEO_PLACES[0];
+  const weeks = Array.from({ length: 48 }, (_, w) => [lat, lon, w + 1] as const);
+  const perWeek = await v3.geoRows(weeks);
+  const flat = new Float32Array(perWeek.length * v3Labels.species.length);
+  perWeek.forEach((p, i) => flat.set(p, i * v3Labels.species.length));
+  const max = maxOverWeeks(flat, 48, v3Labels.species.length);
+  const local = [...localIndices(max, GEO_FILTER_THRESHOLD)].sort((a, b) => a - b);
+  fs.writeFileSync(path.join(out, 'web-v3-local.json'), JSON.stringify({ lat, lon, threshold: GEO_FILTER_THRESHOLD, local }) + '\n');
+  console.log(`V3.0 local list at ${lat}, ${lon}: ${local.length} classes`);
+}
 const v3Top = Array.from(v3Scores, (p, i) => [p, i] as const).sort((a, b) => b[0] - a[0]).slice(0, 3);
 const v3TopText = v3Top.map(([p, i]) => v3Labels.species[i].common + '=' + p.toFixed(3)).join(', ');
 console.log(`V3.0 sample: ${v3TopText}`);

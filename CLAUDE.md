@@ -291,6 +291,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               geocoder on the ~1 km cell; #184).
                               Conditions while listening: Audio/Conditions.swift (web conditions.ts; Good / Windy / Too
                               quiet each second of raw sound), ListenModel.conditions, the panel's line (#185).
+                              Species: a Sightings | Species switch in the Sightings tab; Species/SpeciesList.swift (web
+                              search, list-scope, local list) and SpeciesBrowser.swift (#186).
                               Simulator: `-birdbrain.fakeMic <wav>` (debug builds) plays a file as the microphone (#169).
 ```
 

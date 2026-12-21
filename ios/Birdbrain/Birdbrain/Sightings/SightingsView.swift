@@ -3,27 +3,33 @@ import MapKit
 import SwiftData
 import SwiftUI
 
-/// Saved sightings, newest first, by day (DECISIONS.md #152).
+/// Saved sightings, newest first, by day (DECISIONS.md #152), and at the top a switch to Species: the web app's
+/// Species tab inside this one (#186; the iPhone's tab bar holds five).
 struct SightingsView: View {
     @Query(sort: \SightingRecord.lastTime, order: .reverse) private var sightings: [SightingRecord]
     @Environment(\.palette) private var palette
     @Environment(\.modelContext) private var context
     @State private var dayToDelete: Date?
+    @AppStorage("birdbrain.sightings.view") private var view = "sightings"
 
     var body: some View {
         NavigationStack {
-            Group {
-                if sightings.isEmpty {
-                    VStack(alignment: .leading) {
-                        PageTitle("Sightings")
+            List {
+                PageTitle(view == "species" ? "Species" : "Sightings")
+                    .listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 0, trailing: 4))
+                Picker("Show", selection: $view) {
+                    Text("Sightings").tag("sightings")
+                    Text("Species").tag("species")
+                }
+                .pickerStyle(.segmented)
+                .listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                Group {
+                    if view == "species" {
+                        SpeciesBrowser()
+                    } else if sightings.isEmpty {
                         ContentUnavailableView("No sightings yet", systemImage: "binoculars",
                                                description: Text("Birds heard on Listen are saved here, on this phone only."))
-                    }
-                    .padding(Metrics.s3)
-                    .background(palette.page)
-                } else {
-                    List {
-                        PageTitle("Sightings").listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 0, trailing: 4))
+                    } else {
                         ForEach(days, id: \.day) { group in
                             Section {
                                 ForEach(group.items) { s in
@@ -33,17 +39,20 @@ struct SightingsView: View {
                                 DayHeading(day: group.day) { dayToDelete = group.day }
                             }
                         }
-                        .cardRows()
-                        Text("Kept on this phone only.").font(.caption).foregroundStyle(palette.muted).listRowBackground(Color.clear)
                     }
-                    .themedList()
+                }
+                .cardRows()
+                if view != "species" && !sightings.isEmpty {
+                    Text("Kept on this phone only.").font(.caption).foregroundStyle(palette.muted).listRowBackground(Color.clear)
                 }
             }
+            .themedList()
             .toolbar(.hidden, for: .navigationBar)
             .deleteDayConfirmation(day: $dayToDelete, context: context)
             .navigationDestination(for: String.self) { id in
                 if let s = sightings.first(where: { $0.id == id }) { SightingDetailView(sighting: s) } else { GonePage() }
             }
+            .navigationDestination(for: Species.self) { SpeciesPage(species: $0) }
         }
     }
 

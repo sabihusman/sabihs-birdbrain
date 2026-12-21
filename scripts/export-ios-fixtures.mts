@@ -18,7 +18,8 @@
  * And pluscode.json: plusCode, formatLatLon, googleMapsUrl and the accuracy words of the location block (#182).
  * And status-line.json: Listen's status line and the ~1 km cell its town is looked up for (status-line.ts, #184).
  * And conditions.json: the conditions indicator's measurements and verdicts on the sample clip, made windy and made
- * quiet (src/audio/conditions.ts, #185).
+ * quiet (src/audio/conditions.ts, #185). And species-list.json: the Species tab's search and list rules on V3.0's
+ * labels, with the local list from web-v3-local.json (run export-ios-model-fixtures.mts first; #186).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -33,6 +34,8 @@ import { IMPRECISE_HINT, LEGACY_POSITION_NOTE, PLUS_CODE_HELP } from '../src/ui/
 import { nearCell, NO_LOCATION_LINK, statusLine } from '../src/app/status-line';
 import { assessConditions, ConditionsMeter, measureConditions } from '../src/audio/conditions';
 import { decodeWav, toMono } from '../src/audio/wav';
+import { parseV3Labels, searchSpecies } from '../src/model/labels';
+import { scopeSpeciesList } from '../src/species/list-scope';
 import { groupIntoAreas, haversine } from '../src/geo/areas';
 import { formatNear } from '../src/geo/geocode';
 import { eclipseEase, eclipseLook } from '../src/ui/components/eclipse-toggle';
@@ -261,4 +264,43 @@ console.log(`species-colors.tsv: ${colorRows.length} names; birdnet-weeks.tsv: $
   for (let i = 0, n = 1000; i < all.length; i += n, n = n === 1000 ? 4096 : 1000) meter.push(all.subarray(i, i + n));
   writeFileSync(join(out, 'conditions.json'), JSON.stringify({ measured, verdicts, meter: seen }) + '\n');
   console.log(`conditions.json: ${Object.values(measured).map((a) => a.label).join(', ')}; meter ${seen.join(', ')}`);
+}
+
+// The Species tab (src/ui/views/species.ts, list-scope.ts, labels.ts searchSpecies; iPhone #186), on V3.0's labels.
+{
+  const labels = parseV3Labels(JSON.parse(readFileSync(join(root, 'public/models/birdnet-v3.0/labels.json'), 'utf8')));
+  const local = new Set<number>((JSON.parse(readFileSync(join(out, 'web-v3-local.json'), 'utf8')) as { local: number[] }).local);
+  const birds = labels.species.filter((x) => x.isBird);
+  const withSounds = labels.species;
+  const queries = ['robin', 'Robin', 'american', 'turdus', 'gross', 'wood-pew', 'grosbeak', "chuck-will", 'chuckwills', 'thrush', 'zz', 'é', 'ae', 'hawk o', 'owl'];
+  const searches = queries.map((q) => ({ q, names: searchSpecies(birds, q, 25).map((x) => x.scientific) }));
+  const spotted = new Set(['Turdus migratorius', 'Cardinalis cardinalis', 'Acanthis cabaret', 'Passer domesticus']);
+  const friends = new Set(['Cardinalis cardinalis', 'Corvus corax', 'Strix varia']);
+  const cases = [
+    { name: 'local', all: 'birds', showAll: false, spottedOnly: false, friendsOnly: false, localKnown: true, friendsAvailable: true, friendCount: 2 },
+    { name: 'show all', all: 'birds', showAll: true, spottedOnly: false, friendsOnly: false, localKnown: true, friendsAvailable: true, friendCount: 2 },
+    { name: 'no location', all: 'birds', showAll: false, spottedOnly: false, friendsOnly: false, localKnown: false, friendsAvailable: false, friendCount: 0 },
+    { name: 'spotted', all: 'birds', showAll: false, spottedOnly: true, friendsOnly: false, localKnown: true, friendsAvailable: true, friendCount: 2 },
+    { name: 'friends', all: 'birds', showAll: false, spottedOnly: false, friendsOnly: true, localKnown: true, friendsAvailable: true, friendCount: 2 },
+    { name: 'both', all: 'birds', showAll: false, spottedOnly: true, friendsOnly: true, localKnown: true, friendsAvailable: true, friendCount: 2 },
+    { name: 'friends none', all: 'birds', showAll: false, spottedOnly: false, friendsOnly: true, localKnown: true, friendsAvailable: true, friendCount: 0 },
+    { name: 'friends signed out', all: 'birds', showAll: false, spottedOnly: false, friendsOnly: true, localKnown: true, friendsAvailable: false, friendCount: 0 },
+    { name: 'non-birds too', all: 'everything', showAll: false, spottedOnly: false, friendsOnly: false, localKnown: true, friendsAvailable: true, friendCount: 2 },
+  ].map((c) => {
+    const sc = scopeSpeciesList({
+      all: c.all === 'birds' ? birds : withSounds,
+      localIndices: c.localKnown ? local : null,
+      localNote: c.localKnown ? null : 'All species: no location (denied).',
+      showAll: c.showAll,
+      spotted,
+      spottedOnly: c.spottedOnly,
+      friendSpecies: c.friendsAvailable ? friends : new Set(),
+      friendsAvailable: c.friendsAvailable,
+      friendsOnly: c.friendsOnly,
+      friendCount: c.friendCount,
+    });
+    return { ...c, count: sc.shown.length, first: sc.shown.slice(0, 5).map((x) => x.scientific), line: sc.line, note: sc.note, noteKind: sc.noteKind, spottedCount: sc.spottedCount, friendsCount: sc.friendsCount, friendsOnlyOut: sc.friendsOnly };
+  });
+  writeFileSync(join(out, 'species-list.json'), JSON.stringify({ spotted: [...spotted], friends: [...friends], searches, cases }) + '\n');
+  console.log(`species-list.json: ${searches.length} searches, ${cases.length} cases`);
 }

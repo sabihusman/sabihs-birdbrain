@@ -4780,3 +4780,30 @@ Dec 20, 2026. Sabih: "Start the recording conditions indicator".
   thresholds; a meter fed in uneven chunks gives one verdict per second, the same as the web app's.
 - **Found in the simulator:** the coloured edge, a plain `Rectangle`, stretched the line and the panel to the whole
   page; the line is now as tall as its words.
+
+## 186. Species on the iPhone, inside Sightings
+
+Dec 20, 2026. Sabih: "Start the Species tab"; asked where (the iPhone's tab bar holds five, a sixth goes under More),
+he chose **inside Sightings**: the tab keeps its name, with a Sightings | Species switch at its top (remembered,
+`birdbrain.sightings.view`).
+
+- **What it shows (as the web app's Species tab, #41, #44, #100):** a search box (common or scientific name; the web
+  app's ranking: name starts with it, a word of it does, the scientific name does, either contains it); "Spotted by
+  ✓ Me n" and, for members, "👥 Friends n" filters (they bypass the local list and combine with OR); "Show all
+  species" (off: birds found near you at any time of year); the count line ("215 local species · 6,509 total ·
+  showing 60"), the web app's notes, 60 rows at a time with "Show more", each with its colour, names, "Spotted by
+  Alex …" and ✓ when you have heard it (a member's other devices count too). A row opens the species page.
+- **The local list:** the location model's best week of 48 per class at 0.03 (`handleLocalSpecies`), for where the
+  phone is; worked out again after moving 25 km or switching model, kept in memory. With no location it lists all
+  species, says why, and offers "Turn on location to filter for your area ›" (Settings when refused). Opening it
+  loads the model when needed (the list is the model's own).
+- **Code:** `Species/SpeciesList.swift` (`SpeciesList` search and scope, `LocalSpecies`), `Species/SpeciesBrowser.swift`,
+  the switch in `Sightings/SightingsView.swift`.
+- **Tests (`SpeciesListTests`):** fifteen searches give the web app's 25 results in its order; nine list cases (local,
+  show all, no location, spotted, friends, both, no friends, signed out, non-birds) give its counts, first rows, count
+  line, note and chip counts (`species-list.json`, new in `scripts/export-ios-fixtures.mts`); Ithaca's local list from
+  native ONNX Runtime equals the web app's 448 classes (`web-v3-local.json`, new in
+  `scripts/export-ios-model-fixtures.mts`). Checked in the simulator near Clive, Iowa (V2.4): 215 local species,
+  search "robin" → American Robin, its page.
+- **Not done:** the ✓ that opens a member's Species ID card (no species clips on the iPhone yet), the share switch and
+  the signed-out "why an account helps" banner on this page, and a picked place when location is refused (#105).
