@@ -280,6 +280,7 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               Storage/WebExport.swift writes the web app's CSV / GeoJSON; SightingStore.deleteAll.
                               Why this ID: Model/Occlusion.swift (ports occlusion.ts, why-overlay.ts, why-text.ts; tests
                               against occlusion.json) and Recordings/WhyThisID.swift (runner, picture, card; #178).
+                              Remove from my birds: SightingStore.removeSpecies, Storage/RemoveBirds.swift (#179).
                               Simulator: `-birdbrain.fakeMic <wav>` (debug builds) plays a file as the microphone (#169).
 ```
 

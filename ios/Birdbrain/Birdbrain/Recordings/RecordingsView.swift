@@ -43,7 +43,7 @@ struct RecordingsView: View {
             .deleteDayConfirmation(day: $dayToDelete, context: context)
             .navigationDestination(for: String.self) { id in
                 if let r = recordings.first(where: { $0.id == id }) { RecordingDetailView(recording: r, birds: birds(in: r), location: listen.locationConfidences,
-                                                                                                   listening: listen.isActive) }
+                                                                                                   listening: listen.isActive) } else { GonePage() }
             }
             .navigationDestination(for: Species.self) { SpeciesPage(species: $0) }
             .fileImporter(isPresented: $picking, allowedContentTypes: [.audio]) { result in

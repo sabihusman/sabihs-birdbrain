@@ -180,6 +180,53 @@ final class SightingStore {
         try context.save()
     }
 
+    // MARK: One bird (#179)
+
+    /// What "Remove from my birds" takes away, counted first so the question can say so (the web app's `RemovalPlan`).
+    struct RemovalPlan: Equatable {
+        /// Per-window detections.
+        var detections = 0
+        /// Sightings (with their windows, or brought over from the web app without any).
+        var sightings = 0
+        /// Auto-saved 3 s windows left with no bird in them, removed with their sound. Recordings made with "● Record"
+        /// or imported stay, whatever is left in them.
+        var autoClips = 0
+    }
+
+    /// Species page › "Remove from my birds" (the web app's `removeSpecies`, #138): every window and sighting of the
+    /// bird on this phone, and each auto-saved clip left with no bird. `dryRun` counts and changes nothing.
+    @discardableResult
+    func removeSpecies(_ scientific: String, dryRun: Bool = false) throws -> RemovalPlan {
+        let all = try context.fetch(FetchDescriptor<DetectionRecord>())
+        let gone = all.filter { $0.scientific == scientific }
+        let goneIds = Set(gone.map(\.id))
+        let sightings = try context.fetch(FetchDescriptor<SightingRecord>(predicate: #Predicate { $0.scientific == scientific }))
+        // A sighting holds one bird, so none of its windows stay; a window of this bird in another bird's sighting
+        // (never made by this app) would leave that sighting to be rebuilt.
+        let others = Set(gone.compactMap(\.sightingId)).subtracting(sightings.map(\.id))
+        let stillUsed = Set(all.filter { !goneIds.contains($0.id) }.compactMap(\.recordingId))
+        let autoClips = Set(gone.compactMap(\.recordingId)).subtracting(stillUsed)
+            .compactMap { recording(id: $0) }
+            .filter { $0.source == "autoclip" }
+        let plan = RemovalPlan(detections: gone.count, sightings: sightings.count, autoClips: autoClips.count)
+        if dryRun { return plan }
+
+        gone.forEach(context.delete)
+        sightings.forEach(context.delete)
+        for rec in autoClips {
+            try? FileManager.default.removeItem(at: rec.fileURL)
+            context.delete(rec)
+        }
+        let left = all.filter { !goneIds.contains($0.id) }
+        for sid in others {
+            guard let s = try context.fetch(FetchDescriptor<SightingRecord>(predicate: #Predicate { $0.id == sid })).first else { continue }
+            let rest = left.filter { $0.sightingId == sid }.sorted { $0.time < $1.time }
+            if rest.isEmpty { context.delete(s) } else { s.rebuild(from: rest) }
+        }
+        try context.save()
+        return plan
+    }
+
     // MARK: Everything (#177)
 
     /// What "Delete all data" removes: every sighting, window and recording (with its sound file).

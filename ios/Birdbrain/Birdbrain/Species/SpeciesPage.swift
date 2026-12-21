@@ -43,6 +43,7 @@ struct SpeciesPage: View {
                 } else {
                     Text("Not in your sightings yet.").foregroundStyle(.secondary)
                 }
+                RemoveBirdButton(species: species, hasSightings: !sightings.isEmpty)
             }
             Section("About this bird") { summaryView }
             AskBox(species: species, account: .shared, signingIn: $signingIn)

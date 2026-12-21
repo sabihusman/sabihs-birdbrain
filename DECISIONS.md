@@ -4625,3 +4625,24 @@ Dec 20, 2026. Sabih: "Start the Why this ID".
   second for 49; not yet timed on a phone.
 - **Not done:** the web app also runs it from a species ID clip (#42) and draws it on the whole recording's
   spectrogram; here it is the window's own spectrogram on the recording page.
+
+## 179. "Remove from my birds" on the iPhone
+
+Dec 20, 2026. Sabih: "Start the Remove from my birds".
+
+- **What it does (as the web app's, #138):** a bird's page has "Remove from my birds" under Your sightings. A question
+  counts what goes first ("Takes away 2 sightings and 2 auto-saved clips on this phone, for example after a bird video
+  played nearby." and "Recordings you made or imported stay; analysing one again can find it again."), then Remove
+  takes every window and sighting of the bird on this phone (sightings brought over from the web app too) and each
+  auto-saved 3 s clip left with no bird in it. A clip that also holds another bird, a "● Record" recording and an
+  imported file stay. The page then reads "Removed 2 sightings and 2 auto-saved clips." A member's bird list is sent
+  again at once, so the account's list drops the bird (#139, #160).
+- **Code:** `SightingStore.removeSpecies(_:dryRun:)` and `RemovalPlan`; `Storage/RemoveBirds.swift` (the web app's
+  words from `remove-birds-text.ts`, the button with its question).
+- **Pages left behind:** a sighting or recording page under the species page whose record went now closes itself on
+  the way back (`GonePage`) instead of showing a blank page (seen in the simulator).
+- **Differences:** the web app also matches a bird under its other model's name (#136) and removes members' species
+  sound clip; the iPhone keeps each name as heard and has no species clip. The recording Delete question's "the rest of
+  that listen's birds" is not ported (the iPhone asks keep or remove the recording's own birds, #157).
+- **Checked:** `removingOneBird` (what goes and what stays, the count changes nothing, the words); in the simulator,
+  removing the Common Redpoll (15 sightings, 23 auto-saved clips) and the Lesser Redpoll, then going back.

@@ -105,6 +105,41 @@ struct SightingStoreTests {
         #expect(!FileManager.default.fileExists(atPath: file.path))
     }
 
+    /// "Remove from my birds" (#179): every window and sighting of the bird, its auto-saved clips with no other bird;
+    /// a clip shared with another bird, a "● Record" recording and the other bird stay.
+    @Test func removingOneBird() throws {
+        let store = try SightingStore.inMemory()
+        let clip = ([Float](repeating: 0, count: 4_800), "Detection window: European Robin")
+        // A robin alone with its clip, then robin and wren in one window with a clip, then a robin later in a recording.
+        try store.saveLive([.init(species: robin, confidence: 0.9)], time: t0, position: here, sessionId: "a", model: "v3.0", clip: clip)
+        try store.saveLive([.init(species: robin, confidence: 0.8), .init(species: wren, confidence: 0.7)], time: t0 + 10,
+                           position: here, sessionId: "a", model: "v3.0", clip: clip)
+        let rec = try store.saveRecording([Float](repeating: 0, count: 4_800), name: "Mine", time: t0 + 600, position: nil, source: "mic")
+        try store.saveDetections([.init(species: robin, confidence: 0.85)], time: t0 + 600, position: nil, sessionId: rec.id,
+                                 model: "v3.0", source: "mic", recordingId: rec.id, offsetSec: 0)
+        let files = try store.context.fetch(FetchDescriptor<RecordingRecord>())
+        let alone = try #require(files.first { $0.createdAt == t0 }), shared = try #require(files.first { $0.createdAt == t0 + 10 })
+
+        let plan = try store.removeSpecies(robin.scientific, dryRun: true)
+        #expect(plan == .init(detections: 3, sightings: 2, autoClips: 1))
+        #expect(try store.totals().windows == 4) // A count changes nothing.
+        #expect(RemoveBirds.title("European Robin") == "Remove the European Robin from your birds?")
+        #expect(RemoveBirds.lines(plan)[0] == "Takes away 2 sightings and 1 auto-saved clip on this phone, for example after a bird video played nearby.")
+        #expect(RemoveBirds.lines(.init(detections: 1, sightings: 1))[0] == "Takes away 1 sighting on this phone, for example after a bird video played nearby.")
+
+        #expect(try store.removeSpecies(robin.scientific) == plan)
+        let sightings = try store.context.fetch(FetchDescriptor<SightingRecord>())
+        #expect(sightings.map(\.scientific) == [wren.scientific])
+        #expect(try store.context.fetch(FetchDescriptor<DetectionRecord>()).allSatisfy { $0.scientific == wren.scientific })
+        let left = Set(try store.context.fetch(FetchDescriptor<RecordingRecord>()).map(\.id))
+        #expect(left == [shared.id, rec.id])
+        #expect(!FileManager.default.fileExists(atPath: alone.fileURL.path))
+        #expect(FileManager.default.fileExists(atPath: shared.fileURL.path))
+        #expect(try store.removeSpecies(robin.scientific, dryRun: true) == .init())
+        #expect(RemoveBirds.done(plan) == "Removed 2 sightings and 1 auto-saved clip.")
+        #expect(RemoveBirds.listNames(["a", "b", "c"]) == "a, b and c")
+    }
+
     @Test func deletingADayLeavesOtherDays() throws {
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = TimeZone(identifier: "UTC")!

@@ -42,7 +42,7 @@ struct SightingsView: View {
             .toolbar(.hidden, for: .navigationBar)
             .deleteDayConfirmation(day: $dayToDelete, context: context)
             .navigationDestination(for: String.self) { id in
-                if let s = sightings.first(where: { $0.id == id }) { SightingDetailView(sighting: s) }
+                if let s = sightings.first(where: { $0.id == id }) { SightingDetailView(sighting: s) } else { GonePage() }
             }
         }
     }
