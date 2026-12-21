@@ -4710,3 +4710,28 @@ Dec 20, 2026. Sabih: "Start the Plus Code".
 - **Found in the simulator:** in a list row, a tap on "More location details" opened Google Maps in Safari (iOS hands
   a row tap to its first link); the link is borderless now, so only a tap on it opens it. Copy put the code on the
   simulator's clipboard.
+
+## 183. What's new on the iPhone, with its own list
+
+Dec 20, 2026. Sabih: "Start the What's new"; asked whether to reuse the web app's entries, he chose **the iPhone's own
+list** (the web app's talk about the web app, e.g. a 187 MB model download). The draft wording was shown in the
+simulator and committed as it stands.
+
+- **Same rules as the web app (#112):** a one-line strip on Listen ("See ›" opens swipe cards, × closes), counted as
+  seen when it appears; at most one per launch, the newest unseen running one; never over the welcome or while
+  listening or paused; "Don't show me this again" turns later strips off; Settings › What's new lists everything that
+  has started (New, Fixed, Coming up), can open a running entry's cards again, has the switch back on, and its row has
+  a dot until opened. Signed out, the last card offers Create free account / Sign in; otherwise "Got it".
+- **Stored as the web app stores it:** `birdbrain.whatsnew.v1` (seen, muted, opened) in UserDefaults, merged with the
+  account's `/v1/me/whats-new` when signed in (waits at most 1.5 s). The iPhone's ids start with "ios-", so they never
+  mix with the web app's; the account's one mute switch covers both apps.
+- **The list (`WhatsNew.entries`):** "Birdbrain for iPhone" (strip and cards, Dec 20 – Jan 31: listening with the
+  screen off, the 3D view, then Ask for the signed out, "More once you’re approved" for pending accounts, Why this ID
+  for members); listed only: Why this ID, Sighting history and Plus Codes, and coming up the nearest town and
+  listening conditions. Card pictures are SF Symbols on the card colour.
+- **Code:** `WhatsNew/WhatsNew.swift` (entries, rules, `WhatsNewService`), `WhatsNew/WhatsNewViews.swift` (strip,
+  cards, page); Listen shows the strip in a top inset in every layout. Debug builds: `-birdbrain.debugWhatsNew YES`
+  starts from nothing seen (the simulator keeps preferences in memory, so editing its file did not reset them).
+- **Tests:** `WhatsNewTests` (newest unseen running one, audiences, dates, mute, the dot, the stored form and the
+  merge, once per launch and seen stays seen, the list's ids and order). Checked in the simulator: the strip, the three
+  signed-out cards (the logo on them first drew as a blank square: label images are templates), Settings.

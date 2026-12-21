@@ -33,6 +33,10 @@ struct ListenView: View {
     private static var oneRecording: FetchDescriptor<RecordingRecord> { var d = FetchDescriptor<RecordingRecord>(); d.fetchLimit = 1; return d }
     private let settings = AppSettings.shared
     private let account = Account.shared
+    /// What's new (#183): the strip on show, its cards, and a sign-in they asked for.
+    @State private var whatsNewStrip: WhatsNew.Entry?
+    @State private var whatsNewCards: WhatsNew.Entry?
+    @State private var whatsNewSignIn: SignInSheet.Mode?
 
     private var layout: ListenLayout { .effective(settings.listenLayout, approved: ListenLayout.memberAccess(account)) }
     private var chosenLayout: Binding<ListenLayout> {
@@ -61,6 +65,27 @@ struct ListenView: View {
                     page
                 }
             }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                if let e = whatsNewStrip, let text = e.strip[audience ?? .signedOut], !showsWelcome, !model.isActive, model.state != .paused {
+                    WhatsNewStrip(text: text, onSee: { whatsNewCards = e }, onClose: { withAnimation { whatsNewStrip = nil } })
+                        .padding(.horizontal, Metrics.s3).padding(.top, Metrics.s2)
+                        .transition(.move(edge: .top).combined(with: .opacity))
+                }
+            }
+            // One strip per launch, never over the welcome or while listening; it counts as seen when it appears.
+            .task(id: showsWelcome || model.isActive || model.state == .paused) { await offerWhatsNew() }
+            .sheet(item: $whatsNewCards) { e in
+                WhatsNewCards(entry: e, audience: audience ?? .signedOut) { action in
+                    switch action {
+                    case .mute: WhatsNewService.shared.setMuted(true)
+                    case .signUp: whatsNewSignIn = .create
+                    case .signIn: whatsNewSignIn = .signIn
+                    }
+                    whatsNewStrip = nil
+                }
+            }
+            .sheet(item: $whatsNewSignIn) { mode in SignInSheet(account: .shared, mode: mode) }
+            .onChange(of: model.isActive) { _, active in if active { whatsNewStrip = nil } }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Species.self) { SpeciesPage(species: $0) }
             .navigationDestination(for: NotUsualBird.self) { SpeciesPage(species: $0.species, notUsual: true) }
@@ -73,6 +98,17 @@ struct ListenView: View {
                     .presentationDragIndicator(.visible)
             }
         }
+    }
+
+    private var audience: WhatsNew.Audience? { WhatsNew.audience(status: account.user?.status) }
+
+    private func offerWhatsNew() async {
+        guard !showsWelcome, !model.isActive, model.state != .paused, whatsNewStrip == nil else { return }
+        let service = WhatsNewService.shared
+        await service.ready()
+        guard !model.isActive, let e = service.pick(audience: audience) else { return }
+        service.markSeen(e.id)
+        withAnimation { whatsNewStrip = e }
     }
 
     private var showsWelcome: Bool {

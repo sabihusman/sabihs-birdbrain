@@ -39,6 +39,17 @@ struct SettingsView: View {
                 PageTitle("Settings").listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 0, trailing: 4))
                 Group {
                     AccountSection(account: .shared, signingIn: $signingIn)
+                    // What's new (#183): the dot shows until the page is opened.
+                    Section {
+                        NavigationLink { WhatsNewPage() } label: {
+                            HStack {
+                                Text("What’s new")
+                                if WhatsNew.hasDot(WhatsNewService.shared.state, now: .now) {
+                                    Circle().fill(palette.accent).frame(width: 8, height: 8).accessibilityLabel("Something new")
+                                }
+                            }
+                        }
+                    }
                     Section {
                         let approved = ListenLayout.memberAccess(.shared)
                         Picker("Layout", selection: Binding(get: { ListenLayout.effective(settings.listenLayout, approved: approved) },
