@@ -1,3 +1,4 @@
+import CoreLocation
 import AVFoundation
 import Observation
 import SwiftData
@@ -241,10 +242,19 @@ final class ListenModel {
     /// Finds the phone's position and runs the location model for this BirdNET week. Listening does not wait for it:
     /// until it is ready (or if location is refused) every species can show, as the banner says.
     func updateLocationFilter() async {
-        guard let classifier, let here = await location.currentLocation() else { return }
+        guard let classifier else { return }
+        // A picked place sets the filter only: sightings keep a real fix, or none (#190).
+        let here: CLLocation
+        if let picked = location.picked {
+            here = CLLocation(latitude: picked.latitude, longitude: picked.longitude)
+            position = nil
+        } else {
+            guard let fix = await location.currentLocation() else { return }
+            here = fix
+            position = Position(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude,
+                                accuracy: fix.horizontalAccuracy >= 0 ? fix.horizontalAccuracy : nil, fixTime: fix.timestamp)
+        }
         let lat = here.coordinate.latitude, lon = here.coordinate.longitude
-        position = Position(latitude: lat, longitude: lon,
-                            accuracy: here.horizontalAccuracy >= 0 ? here.horizontalAccuracy : nil, fixTime: here.timestamp)
         let week = BirdNETWeek.of(.now)
         let result: Result<[Float], Error> = await withCheckedContinuation { done in
             modelQueue.async { done.resume(returning: Result { try classifier.locationConfidences(latitude: lat, longitude: lon, week: week) }) }

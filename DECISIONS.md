@@ -4888,3 +4888,28 @@ Dec 20, 2026. Sabih: "start the help page".
   file needs Vite's `import.meta.env`, so its cases are checked by hand). Checked in the simulator: the page from
   Listen, every section, the links, the services' names; one credits line was reworded to say which model runs on
   which engine.
+
+## 190. Picking a place by name on the iPhone
+
+Dec 21, 2026. Sabih asked what "picking a place by name" is, then: "yes".
+
+- **What it does (as the web app's #105):** when the phone's location is off, refused or not found, a town can be
+  picked by name and becomes the location filter's place: the filter (Listen), the "near you" Species list, and
+  "Near Ithaca · December birds · …" on Listen. Sightings are never stamped with it: they keep a real fix, or none
+  (the web app stamps sightings only from the live watch, too).
+- **Where:** Sightings › Species shows the web app's banner when there is no location: "Showing every species in
+  the world." with "Use my location" and "Pick a place"; when iOS refuses location, "Location is off for Birdbrain…"
+  with the iPhone's Settings path and "Open Settings". With a place picked: "📍 Ithaca, NY · Change". Listen's
+  no-location line adds "Or pick a place by name ›" (the web app offers it on Species only; on the iPhone a refused
+  location otherwise means no filter at all), and shows "📍 Ithaca, NY · Change" once picked. The search sheet has
+  "Use my location instead" while a place is picked.
+- **The search:** Apple Maps (`MKLocalSearch`, address results), one search per tap of Search, at least two letters;
+  results show the full address so two places of one name can be told apart; the place is kept as its town and
+  region ("Ithaca, NY") in `birdbrain.location.place.v1`. "The name you type goes to Apple Maps to find the place.
+  Only the place you choose is kept, on this phone."
+- **Code:** `Location/PlacePicker.swift` (`PlacePicking` words, `LocationRecovery`, `PlacePickerSheet`),
+  `LocationService.picked` / `pick` / `filterLocation` / `isRefused`, `ListenModel.updateLocationFilter`.
+- **Tests:** `PlacePickingTests` (the name kept, "Near Ithaca", the two-letter minimum, the place as the filter's
+  location, kept and given up). Checked in the simulator with location refused: Listen's link, the search (the sheet
+  first opened with the box unselected and in iOS grey: it now selects the box and uses the app's colours),
+  "Near Ithaca", and Species with 206 birds local to Ithaca.

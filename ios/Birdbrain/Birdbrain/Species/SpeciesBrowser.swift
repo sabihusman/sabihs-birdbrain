@@ -41,12 +41,11 @@ struct SpeciesBrowser: View {
                             .font(.footnote).foregroundStyle(palette.muted)
                     }
                 }
-                if let note = scope.note {
+                // No location: one banner with the way back, or the picked place with a way to change it (#190).
+                LocationRecovery()
+                // The banner already says the list is the whole world; the note would repeat it.
+                if let note = scope.note, !(local.indices == nil && LocationService.shared.filterLocation == nil && !scope.noteIsInfo) {
                     Text(note).font(.footnote).foregroundStyle(scope.noteIsInfo ? palette.muted : palette.text)
-                    if local.indices == nil && !(spottedOnly || scope.friendsOnly) && LocationService.shared.location == nil {
-                        Button(StatusLine.noLocationLink) { Task { await locate(asking: true) } }
-                            .font(.footnote.weight(.semibold)).buttonStyle(.borderless)
-                    }
                 }
                 if let loadError { Text(loadError).font(.footnote).foregroundStyle(palette.error) }
             } header: {
@@ -72,7 +71,9 @@ struct SpeciesBrowser: View {
             }
         }
         .task { await load() }
-        .task(id: LocationService.shared.location?.timestamp) { await locate(asking: false) }
+        .task(id: "\(LocationService.shared.location?.timestamp.timeIntervalSince1970 ?? 0)|\(LocationService.shared.picked?.name ?? "")") {
+            await locate(asking: false)
+        }
     }
 
     private var account: Account { .shared }
@@ -138,17 +139,14 @@ struct SpeciesBrowser: View {
         }
     }
 
-    /// The local list for where the phone is; asks for location only when the person tapped the link.
+    /// The local list for the picked place, or where the phone is (asking only when location is already allowed).
     private func locate(asking: Bool) async {
         let service = LocationService.shared
-        if service.location == nil {
+        if service.picked == nil, service.location == nil {
             guard asking || service.isAllowed else { return }
             _ = await service.currentLocation()
-            if asking && service.location == nil && service.status == .denied {
-                if let url = URL(string: UIApplication.openSettingsURLString) { await UIApplication.shared.open(url) }
-            }
         }
-        if let here = service.location {
+        if let here = service.filterLocation {
             await local.update(latitude: here.coordinate.latitude, longitude: here.coordinate.longitude)
         }
     }

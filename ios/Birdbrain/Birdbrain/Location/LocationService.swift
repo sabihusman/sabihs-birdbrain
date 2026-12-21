@@ -31,6 +31,37 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
         manager.desiredAccuracy = kCLLocationAccuracyKilometer
     }
 
+    // MARK: A picked place (#190; the web app's manual location, #105)
+
+    /// A town picked by name when the phone's location is off or not wanted: the location filter, the local species
+    /// list and "Near …" use it; sightings are never stamped with it (they keep only a real fix).
+    struct PickedPlace: Codable, Equatable, Sendable {
+        /// "Ithaca, NY".
+        let name: String
+        let latitude: Double
+        let longitude: Double
+        /// "Ithaca": the first part, for "Near …" (`pickedName`).
+        var shortName: String { name.split(separator: ",").first.map { $0.trimmingCharacters(in: .whitespaces) } ?? name }
+    }
+
+    private static let placeKey = "birdbrain.location.place.v1"
+    private(set) var picked: PickedPlace? = UserDefaults.standard.data(forKey: LocationService.placeKey)
+        .flatMap { try? JSONDecoder().decode(PickedPlace.self, from: $0) }
+
+    func pick(_ place: PickedPlace?) {
+        picked = place
+        if let place, let data = try? JSONEncoder().encode(place) { UserDefaults.standard.set(data, forKey: Self.placeKey) }
+        else { UserDefaults.standard.removeObject(forKey: Self.placeKey) }
+    }
+
+    /// Where the location filter works for: the picked place, else the phone's last fix.
+    var filterLocation: CLLocation? {
+        picked.map { CLLocation(latitude: $0.latitude, longitude: $0.longitude) } ?? location
+    }
+
+    /// Whether iOS refuses location for the app (Settings › Privacy & Security › Location Services).
+    var isRefused: Bool { [.denied, .restricted].contains(manager.authorizationStatus) }
+
     /// Location is already allowed, so asking for a position shows no question (Listen's status line asks only then, #184).
     var isAllowed: Bool { [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus) }
 

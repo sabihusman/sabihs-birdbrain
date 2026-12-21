@@ -37,6 +37,8 @@ struct ListenView: View {
     @State private var whatsNewStrip: WhatsNew.Entry?
     @State private var whatsNewCards: WhatsNew.Entry?
     @State private var whatsNewSignIn: SignInSheet.Mode?
+    /// The town search, from the status line (#190).
+    @State private var pickingPlace = false
 
     private var layout: ListenLayout { .effective(settings.listenLayout, approved: ListenLayout.memberAccess(account)) }
     private var chosenLayout: Binding<ListenLayout> {
@@ -261,7 +263,8 @@ struct ListenView: View {
 
     /// "Near Johnston · December birds · Only matches 60% or more", or no location with a way to turn it on.
     private var statusLine: some View {
-        let line = StatusLine.text(hasLocation: LocationService.shared.location != nil, place: NearTown.shared.name,
+        let line = StatusLine.text(hasLocation: LocationService.shared.filterLocation != nil,
+                                   place: LocationService.shared.picked?.shortName ?? NearTown.shared.name,
                                    threshold: model.threshold)
         return VStack(alignment: .leading, spacing: 4) {
             Text(line.text).font(.footnote).foregroundStyle(palette.muted)
@@ -277,9 +280,17 @@ struct ListenView: View {
                     .font(.footnote.weight(.semibold))
                     .buttonStyle(.borderless)
                     .disabled(LocationService.shared.status == .locating)
+                Button("Or pick a place by name ›") { pickingPlace = true }
+                    .font(.footnote.weight(.semibold)).buttonStyle(.borderless)
+            } else if let place = LocationService.shared.picked {
+                Button("📍 \(place.name) · Change") { pickingPlace = true }
+                    .font(.footnote).buttonStyle(.borderless)
             }
         }
         .accessibilityElement(children: .contain)
+        .sheet(isPresented: $pickingPlace) { PlacePickerSheet() }
+        // A place picked (or given up) while not listening: the filter follows at once.
+        .onChange(of: LocationService.shared.picked) { Task { await model.updateLocationFilter() } }
     }
 
     // MARK: Ready

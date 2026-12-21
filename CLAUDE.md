@@ -297,6 +297,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               WAV per bird in Application Support/Clips), Audio/LiveRing.swift, SpeciesIDCard.swift (#187).
                               Recording spectrogram: Recordings/RecordingSpectrogram.swift (strips per window, seek; #188).
                               Help: Settings/HelpView.swift ("How it works", the web app's Help made true for the iPhone; #189).
+                              Picked place: Location/PlacePicker.swift (Apple Maps town search), LocationService.picked is the
+                              filter's place when location is off; sightings never get it (#190).
                               Simulator: `-birdbrain.fakeMic <wav>` (debug builds) plays a file as the microphone (#169).
 ```
 

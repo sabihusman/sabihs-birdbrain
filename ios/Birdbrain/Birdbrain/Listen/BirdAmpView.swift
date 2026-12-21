@@ -372,7 +372,8 @@ struct BirdAmpView<Trailing: View>: View {
         let banner = model.banner(open: showNotUsual)
         // Before listening the area line is Listen's status line (the web app's, #108, #184).
         let idle = !model.isActive && model.state == .idle && banner.count == nil
-        let text = idle ? StatusLine.text(hasLocation: LocationService.shared.location != nil, place: NearTown.shared.name,
+        let text = idle ? StatusLine.text(hasLocation: LocationService.shared.filterLocation != nil,
+                                   place: LocationService.shared.picked?.shortName ?? NearTown.shared.name,
                                           threshold: model.threshold).text : banner.text
         return HStack(spacing: 6) {
             Text(text.uppercased()).frame(maxWidth: .infinity, alignment: .leading)
