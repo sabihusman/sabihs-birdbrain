@@ -40,15 +40,15 @@ struct RecordingSpectrogram: View {
                 ZStack {
                     if let picture { Image(decorative: picture, scale: 1).resizable().interpolation(.medium) } else { Color.black }
                     Canvas { ctx, size in draw(&ctx, size) }
-                    // The playback line, moved on every frame while this recording plays (a Canvas that reads
-                    // nothing new would not be drawn again).
+                    // The playback line: one shape, moved on every screen refresh while this recording plays (#191: a new
+                    // shape each frame, as at first, made it stutter).
                     TimelineView(.animation(paused: player.playing != url)) { context in
                         let at = player.playing == url && durationSec > 0 ? player.currentTime / durationSec : nil
                         Rectangle().fill(.white.opacity(0.9)).frame(width: 2)
                             .offset(x: (at ?? 0) * geo.size.width - 1)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .opacity(at == nil ? 0 : 1)
-                            .id(context.date)
+                            .animation(nil, value: context.date)
                     }
                 }
                 .contentShape(Rectangle())

@@ -4913,3 +4913,21 @@ Dec 21, 2026. Sabih asked what "picking a place by name" is, then: "yes".
   location, kept and given up). Checked in the simulator with location refused: Listen's link, the search (the sheet
   first opened with the box unselected and in iOS grey: it now selects the box and uses the app's colours),
   "Near Ithaca", and Species with 206 birds local to Ithaca.
+
+## 191. A smooth live spectrogram (and playback line)
+
+Dec 21, 2026. Sabih: "the spectrograph visualization is jittery".
+
+- **Cause:** the live spectrogram (Listen's "How BirdNET decides" and BirdAmp's strip) was drawn only when the
+  microphone delivered sound, about ten times a second, so it moved in steps of about a tenth of a second.
+- **Now:** it is drawn on every screen refresh (`TimelineView`) by its own clock (`LiveVisuals.displayNow`): it runs at
+  real speed, is nudged gently toward two deliveries behind the newest sound, and never passes it, so it never runs
+  out of picture and late or uneven deliveries make it neither stall nor jump. The image is made once per change,
+  not once per frame. A first try (one delivery behind, gliding until the next) still stalled whenever a delivery
+  came late.
+- **Measured** (simulator, 4 s videos, the strip's position against a steady straight line): the old drawing strayed
+  by 2.02 px RMS, the new by 0.82 px, about what the measurement's own rounding gives.
+- **The recording page's playback line** (#188) was made a new shape on every frame; it is now one shape moved each
+  frame.
+- **Tests:** `SmoothSpectrogramTests` (the clock moves every frame without jumping, never passes the sound, starts
+  again after a reset).

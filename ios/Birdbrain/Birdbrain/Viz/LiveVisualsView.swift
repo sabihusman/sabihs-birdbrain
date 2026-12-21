@@ -1,3 +1,4 @@
+import QuartzCore
 import SwiftUI
 
 /// The web app's live views under "How BirdNET decides" (DECISIONS.md #164; the waveform taken off Listen, #166): the
@@ -68,26 +69,33 @@ struct SpectrogramStrip: View {
     var corner: CGFloat = 10
 
     var body: some View {
-        Canvas { ctx, size in
-            _ = visuals.version
-            if let image = visuals.spectrogramImage() {
-                ctx.draw(Image(decorative: image, scale: 1), in: CGRect(origin: .zero, size: size))
-            }
-            let secs = Double(LiveVisuals.specSeconds)
-            let x = { (sec: Double) in CGFloat((sec - (visuals.nowSec - secs)) / secs) * size.width }
-            for m in visuals.marks {
-                let x0 = x(m.startSec), x1 = x(m.startSec + 3)
-                let bar = (x1 - x0) / CGFloat(max(1, m.colors.count))
-                for (i, c) in m.colors.enumerated() {
-                    ctx.fill(Path(CGRect(x: x0 + CGFloat(i) * bar, y: size.height - 5, width: bar, height: 5)), with: .color(c.color))
+        // While sound is arriving, every screen refresh: the picture glides between the microphone's deliveries.
+        let live = CACurrentMediaTime() - visuals.lastPushAt < 1 && visuals.version >= 0
+        TimelineView(.animation(paused: !live)) { timeline in
+            Canvas { ctx, size in
+                _ = timeline.date
+                let secs = Double(LiveVisuals.specSeconds)
+                let now = visuals.displayNow(at: CACurrentMediaTime())
+                // The image ends at the newest sound; drawn this much to the right, its last slice waits off the edge.
+                let shift = CGFloat((visuals.nowSec - now) / secs) * size.width
+                if let image = visuals.spectrogramImage() {
+                    ctx.draw(Image(decorative: image, scale: 1), in: CGRect(x: shift, y: 0, width: size.width, height: size.height))
                 }
+                let x = { (sec: Double) in CGFloat((sec - (now - secs)) / secs) * size.width }
+                for m in visuals.marks {
+                    let x0 = x(m.startSec), x1 = x(m.startSec + 3)
+                    let bar = (x1 - x0) / CGFloat(max(1, m.colors.count))
+                    for (i, c) in m.colors.enumerated() {
+                        ctx.fill(Path(CGRect(x: x0 + CGFloat(i) * bar, y: size.height - 5, width: bar, height: 5)), with: .color(c.color))
+                    }
+                }
+                if let s = visuals.liveWindowStart {
+                    ctx.stroke(Path(CGRect(x: x(s), y: 1, width: x(s + 3) - x(s), height: size.height - 2)),
+                               with: .color(.white.opacity(0.8)), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+                }
+                ctx.draw(Text("15 kHz").font(.caption2).foregroundStyle(.white.opacity(0.6)), at: CGPoint(x: 4, y: 3), anchor: .topLeading)
+                ctx.draw(Text("0").font(.caption2).foregroundStyle(.white.opacity(0.6)), at: CGPoint(x: 4, y: size.height - 8), anchor: .bottomLeading)
             }
-            if let s = visuals.liveWindowStart {
-                ctx.stroke(Path(CGRect(x: x(s), y: 1, width: x(s + 3) - x(s), height: size.height - 2)),
-                           with: .color(.white.opacity(0.8)), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
-            }
-            ctx.draw(Text("15 kHz").font(.caption2).foregroundStyle(.white.opacity(0.6)), at: CGPoint(x: 4, y: 3), anchor: .topLeading)
-            ctx.draw(Text("0").font(.caption2).foregroundStyle(.white.opacity(0.6)), at: CGPoint(x: 4, y: size.height - 8), anchor: .bottomLeading)
         }
         .background(Color(hex: 0x000004))
         .clipShape(RoundedRectangle(cornerRadius: corner))

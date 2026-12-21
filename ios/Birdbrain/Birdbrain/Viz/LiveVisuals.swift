@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import QuartzCore
 import Observation
 
 /// The live visuals' state (DECISIONS.md #164), as the web app's `WaveformView`, `SpectrogramView` and
@@ -40,6 +41,11 @@ final class LiveVisuals {
     private(set) var nowSec = 0.0
     /// Bumped for every change worth redrawing.
     private(set) var version = 0
+    /// When the last sound arrived (`CACurrentMediaTime`) and how far apart deliveries are, smoothed: the strip
+    /// glides between deliveries instead of jumping by each one (about ten a second; #191).
+    @ObservationIgnored private(set) var lastPushAt: CFTimeInterval = 0
+    @ObservationIgnored private(set) var pushInterval: Double = 0.1
+    @ObservationIgnored private var cachedImage: (version: Int, image: CGImage?)?
 
     // MARK: Windows and confidences
 
@@ -70,7 +76,7 @@ final class LiveVisuals {
         waveMins = .init(repeating: 0, count: waveMins.count)
         waveMaxs = .init(repeating: 0, count: waveMaxs.count)
         waveHead = 0; acc = (1, -1, 0); peak.reset(); waveGain = 1
-        pending = []; range.reset(); specHead = 0; nowSec = 0; latestColumnDb = []
+        pending = []; range.reset(); specHead = 0; nowSec = 0; latestColumnDb = []; display = nil
         clearSpectrogram()
         marks = []; points = []; liveWindowStart = nil
         version += 1
@@ -96,6 +102,13 @@ final class LiveVisuals {
         }
         let ringPeak = zip(waveMins, waveMaxs).reduce(Float(0)) { max($0, abs($1.0), abs($1.1)) }
         waveGain = VizMath.gain(forPeak: peak.update(Double(ringPeak)))
+
+        let now = CACurrentMediaTime()
+        if lastPushAt > 0 {
+            let gap = now - lastPushAt
+            if gap < 1 { pushInterval = min(0.3, max(0.01, pushInterval * 0.9 + gap * 0.1)) }
+        }
+        lastPushAt = now
 
         pending += samples
         var offset = 0
@@ -128,8 +141,33 @@ final class LiveVisuals {
         version += 1
     }
 
-    /// The spectrogram as an image, oldest column on the left.
+    /// The spectrogram as an image, oldest column on the left; made once per change, not once per frame.
     func spectrogramImage() -> CGImage? {
+        if let c = cachedImage, c.version == version { return c.image }
+        let image = makeSpectrogramImage()
+        cachedImage = (version, image)
+        return image
+    }
+
+    @ObservationIgnored private var display: (sec: Double, at: CFTimeInterval)?
+
+    /// Stream time the strip shows at its right edge at `time`. Its own clock runs at real speed and is nudged gently
+    /// toward two deliveries behind the newest sound, so uneven deliveries never make it stall or jump; it never
+    /// passes the newest sound (#191). Called once per screen refresh.
+    func displayNow(at time: CFTimeInterval) -> Double {
+        let target = nowSec - 2 * pushInterval
+        guard let d = display, time > d.at, time - d.at < 0.5, abs(target - d.sec) < 1 else {
+            display = (target, time)
+            return target
+        }
+        var sec = d.sec + (time - d.at)
+        sec += (target - sec) * 0.08
+        sec = min(sec, nowSec)
+        display = (sec, time)
+        return sec
+    }
+
+    private func makeSpectrogramImage() -> CGImage? {
         let w = Self.specWidth, h = Self.specRows
         var rowMajor = [UInt8](repeating: 0, count: w * h * 4)
         for x in 0..<w {
