@@ -4931,3 +4931,26 @@ Dec 21, 2026. Sabih: "the spectrograph visualization is jittery".
   frame.
 - **Tests:** `SmoothSpectrogramTests` (the clock moves every frame without jumping, never passes the sound, starts
   again after a reset).
+
+## 192. The Listen widget (iPhone)
+
+Dec 21, 2026. Sabih: "can you build a widget for this app. So that I can quickly click listen if I want it identifying
+rather than having to open the app first". He chose "Open straight into listening" over listening in the background
+from the widget (an `AudioRecordingIntent` with a Live Activity).
+
+- **What:** a widget extension (`BirdbrainWidget`, `com.sabihusman.Birdbrain.Widget`) with a Home Screen widget (small:
+  logo, mic, "Listen"; medium: adds "Tap to start listening. Birds are named on your iPhone."), three Lock Screen
+  widgets (round mic, "Birdbrain · Tap to listen", "Listen for birds") and a Control Center button "Listen for birds",
+  which can also be put on the Action button. All of them open `birdbrain://listen`.
+- **The app's side:** the `birdbrain` URL scheme (`Birdbrain-Info.plist`); `ContentView.onOpenURL` picks the Listen tab,
+  marks the first-visit welcome done and starts listening unless it already is (`WidgetLink`). It works from a closed
+  app too.
+- **Static:** the widget shows nothing that changes (timeline policy `.never`), so it costs no battery and shares no
+  data with the app.
+- **Embedding:** the extension is copied into the app by an "Embed Foundation Extensions" phase that Xcode wrote
+  (Birdbrain target › General › Frameworks, Libraries, and Embedded Content › + › BirdbrainWidget.appex). Xcode 27's
+  `project.xcproj` format stores it as a `copy` phase with `bundle-base-path: plugins-directory` and a
+  `target-membership` entry on the product naming `Birdbrain/copy/Embed Foundation Extensions`.
+- **Tests:** `WidgetTests` (the link is known and nothing else is, the app declares the scheme, the widget is inside the
+  app). Checked in the simulator: the widget in the gallery and on the Home Screen, and a tap on it opening Birdbrain
+  already listening.

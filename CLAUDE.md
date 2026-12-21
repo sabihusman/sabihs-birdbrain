@@ -299,6 +299,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               Help: Settings/HelpView.swift ("How it works", the web app's Help made true for the iPhone; #189).
                               Picked place: Location/PlacePicker.swift (Apple Maps town search), LocationService.picked is the
                               filter's place when location is off; sightings never get it (#190).
+                              Widget: BirdbrainWidget/ (Home Screen, Lock Screen and Control Center "Listen", all opening
+                              birdbrain://listen; ContentView's WidgetLink starts listening; embedded by Xcode's phase; #192).
                               Simulator: `-birdbrain.fakeMic <wav>` (debug builds) plays a file as the microphone (#169).
 ```
 
