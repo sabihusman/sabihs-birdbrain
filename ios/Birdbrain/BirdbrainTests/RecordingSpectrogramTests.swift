@@ -62,3 +62,19 @@ struct RecordingExportTests {
         #expect(try RecordingExport.copy(source, named: "Detection window: Common Redpoll", to: tmp) != copy)
     }
 }
+
+/// A member's clip on Listen's cards (#198): the web app's words and formats.
+struct ListenClipTests {
+    @Test func wordsAsTheWebApp() throws {
+        #expect(ClipText.duration(10.4) == "0:10" && ClipText.duration(62) == "1:02" && ClipText.duration(3723) == "1:02:03")
+        #expect(ClipText.source("live") == "live listening" && ClipText.source("import") == "imported file"
+                && ClipText.source("mic") == "recording")
+        let meta = ClipText.meta(durationSec: 10, time: .now, confidence: 0.954, source: "live")
+        #expect(meta.hasPrefix("0:10 · ") && meta.hasSuffix(" · 95% confidence · live listening"))
+        let web = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../src/ui/components/clip-player.ts").standardized, encoding: .utf8)
+        for s in ["'▶ Play clip'", "'■ Stop'", "'Raw, unfiltered audio'", "confidence · ", "'live listening'", "'imported file'"] {
+            #expect(web.contains(s), "\(s)")
+        }
+    }
+}

@@ -225,7 +225,8 @@ struct ListenView: View {
             NavigationLink(value: bird.species) {
                 ResultCard(species: bird.species, confidence: bird.best, windows: bird.windows, lastHeard: bird.lastHeard,
                            live: model.isActive && model.current.contains { $0.species == bird.species }, large: true,
-                           onAsk: { asking = bird.species }, conditions: model.isActive ? model.conditions?.title : nil)
+                           onAsk: { asking = bird.species }, conditions: model.isActive ? model.conditions?.title : nil,
+                           clip: Clips.collecting, listening: model.isActive)
             }
             .buttonStyle(.plain)
         } else {
@@ -472,7 +473,7 @@ struct ListenView: View {
                 NavigationLink(value: bird.species) {
                     ResultCard(species: bird.species, confidence: bird.best, windows: bird.windows, lastHeard: bird.lastHeard,
                                live: model.isActive && model.current.contains { $0.species == bird.species },
-                               onAsk: { asking = bird.species })
+                               onAsk: { asking = bird.species }, clip: Clips.collecting, listening: model.isActive)
                 }
                 .buttonStyle(.plain)
             }
@@ -601,6 +602,9 @@ private struct ResultCard: View {
     var onAsk: (() -> Void)?
     /// Focus's large card adds the listening conditions ("· Windy"), as the web app's.
     var conditions: String?
+    /// Members: the bird's saved clip under the line (#198); it plays once listening stops.
+    var clip = false
+    var listening = false
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -624,6 +628,7 @@ private struct ResultCard: View {
                 Text("best \(Text("\(Int((confidence * 100).rounded()))%").bold()) · \(windows == 1 ? "Heard once" : "Heard \(windows) times") · \(Self.ago(lastHeard, context.date))\(conditions.map { " · \($0)" } ?? "")")
                     .font(.subheadline).foregroundStyle(palette.muted).monospacedDigit()
             }
+            if clip { ListenClip(species: species, listening: listening) }
         }
         .card()
         .accessibilityElement(children: .contain)

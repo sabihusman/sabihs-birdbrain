@@ -5049,3 +5049,22 @@ Dec 21, 2026. Sabih: "Start Re-analyse" (the first of the gaps listed after #196
   bird and no sighting left, then again with the same birds and no duplicates) and `englishNamesFollowV3` (162 tests
   pass); in the simulator a 16 s "● Record" recording analysed again with V2.4 went from one window at 62% to the
   Redpoll in nearly every window at 97%.
+
+## 198. A member's clip on the iPhone's Listen cards
+
+Dec 21, 2026. Sabih: "Start clip player" (a gap listed after #196; #187 left it out).
+
+- **What it does (as the web app's `clipSlot` on result cards, #99):** for members, each Listen card (Focus's large
+  one and the list's) shows the bird's saved clip under its line: "▶ Play clip" / "■ Stop", "Raw, unfiltered
+  audio", and "0:10 · Dec 20, 2026 at 11:01 PM · 97% confidence · recording". The clip is read through a SwiftData
+  query, so a better one saved while listening shows at once. Tapping it plays on the card and does not open the
+  bird's page.
+- **Not while listening (iPhone only):** the microphone holds the audio session for recording (`.record`,
+  measurement mode), so the button is greyed and the line reads "Stop listening to play it." Playing through the
+  speaker while listening would also let BirdNET hear the clip and save it as a new bird. Starting to listen stops a
+  clip that is playing. The web app plays during listening.
+- **Code:** `Listen/ListenClip.swift` (`ClipText` with the web app's words, `fmtDuration` and source names;
+  `ListenClip`), `ResultCard`'s `clip` and `listening`; looked up under V3.0's name (#193).
+- **Checked:** `ListenClipTests` (words and formats against `clip-player.ts`; 163 tests pass); in the simulator as a
+  member: while listening the card read "Stop listening to play it."; after Stop it played the 10 s Redpoll clip
+  ("■ Stop") and stayed on Listen; Start listening again went ahead normally.
