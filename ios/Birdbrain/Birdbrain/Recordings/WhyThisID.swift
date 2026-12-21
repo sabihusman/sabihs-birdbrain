@@ -43,8 +43,14 @@ final class WhyRunner {
     func cancel() { stop?.set() }
 
     func run(_ recording: RecordingRecord, bird: RecordingBird, grid: Occlusion.Grid) async {
-        guard running == nil, let offset = bird.bestOffset else { return }
-        let sci = bird.species.scientific, common = bird.species.common
+        guard let offset = bird.bestOffset else { return }
+        await run(url: recording.fileURL, offsetSec: offset, species: bird.species, grid: grid)
+    }
+
+    /// "Why this ID" on the 3 s from `offsetSec` of a saved sound (a recording, or a species clip, #187).
+    func run(url: URL, offsetSec offset: Double, species: Species, grid: Occlusion.Grid) async {
+        guard running == nil else { return }
+        let sci = species.scientific, common = species.common
         running = sci
         done = 0
         total = grid.passes
@@ -52,7 +58,7 @@ final class WhyRunner {
         let flag = StopFlag()
         stop = flag
         defer { running = nil; stop = nil }
-        let url = recording.fileURL, lowCut = AppSettings.shared.lowCut
+        let lowCut = AppSettings.shared.lowCut
         do {
             let (window, picture) = try await Task.detached {
                 let samples = try FileImport.decode(url, maxSeconds: ListenModel.maxRecordingSeconds).samples
@@ -78,7 +84,7 @@ final class WhyRunner {
             }
             guard let result = found.0 else { return } // Cancelled.
             Self.perPassMs = Date().timeIntervalSince(began) * 1000 / Double(grid.passes)
-            shot = Shot(scientific: sci, common: common, color: bird.species.color.color, offsetSec: offset, result: result, picture: picture)
+            shot = Shot(scientific: sci, common: common, color: species.color.color, offsetSec: offset, result: result, picture: picture)
         } catch {
             message = "Why this ID failed: \(error.localizedDescription)"
         }

@@ -121,6 +121,7 @@ struct SpeciesHistoryView: View {
 private struct HistoryBody: View {
     let species: Species
     @Query private var sightings: [SightingRecord]
+    @Query private var clips: [SpeciesClipRecord]
     @State private var mode: History.Mode?
     @Environment(\.palette) private var palette
 
@@ -128,6 +129,7 @@ private struct HistoryBody: View {
         self.species = species
         let scientific = species.scientific
         _sightings = Query(filter: #Predicate<SightingRecord> { $0.scientific == scientific }, sort: \SightingRecord.firstTime)
+        _clips = Query(filter: #Predicate<SpeciesClipRecord> { $0.scientific == scientific })
     }
 
     private var located: [SightingRecord] { sightings.filter(\.hasPosition) }
@@ -143,6 +145,7 @@ private struct HistoryBody: View {
                             Text(species.scientific).font(.caption).italic().foregroundStyle(palette.muted)
                         }
                     }
+                    if let clip = clips.first { HistoryClipPlayer(clip: clip) }
                     Text(History.summary(count: sightings.count, windows: sightings.reduce(0) { $0 + $1.hits }, located: located.count,
                                          first: sightings.first?.firstTime, last: sightings.last?.lastTime))
                         .font(.footnote).foregroundStyle(palette.muted)
@@ -228,5 +231,26 @@ private struct HistoryMap: View {
             }
         }
         .mapStyle(.standard(pointsOfInterest: .excludingAll))
+    }
+}
+
+/// The bird's clip at the top of its history (the web app's clip player there, #187).
+private struct HistoryClipPlayer: View {
+    let clip: SpeciesClipRecord
+    @State private var player = ClipPlayer()
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button {
+                player.toggle(clip.fileURL)
+            } label: {
+                Label(player.playing == clip.fileURL ? "Stop" : "Play its clip (\(Int(clip.durationSec.rounded())) s, \(History.percent(clip.confidence)))",
+                      systemImage: player.playing == clip.fileURL ? "stop.fill" : "play.fill")
+            }
+            .buttonStyle(.borderless)
+            if let m = player.message { Text(m).font(.footnote).foregroundStyle(palette.muted) }
+        }
+        .onDisappear { player.stop() }
     }
 }

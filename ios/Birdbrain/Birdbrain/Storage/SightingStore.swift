@@ -13,7 +13,7 @@ final class SightingStore {
     /// The app's store on disk.
     static let container: ModelContainer = {
         do {
-            return try ModelContainer(for: DetectionRecord.self, SightingRecord.self, RecordingRecord.self)
+            return try ModelContainer(for: DetectionRecord.self, SightingRecord.self, RecordingRecord.self, SpeciesClipRecord.self)
         } catch {
             fatalError("The sightings store could not be opened: \(error)")
         }
@@ -22,7 +22,7 @@ final class SightingStore {
     /// A store in memory, for tests and previews.
     static func inMemory() throws -> SightingStore {
         let config = ModelConfiguration(isStoredInMemoryOnly: true)
-        let container = try ModelContainer(for: DetectionRecord.self, SightingRecord.self, RecordingRecord.self,
+        let container = try ModelContainer(for: DetectionRecord.self, SightingRecord.self, RecordingRecord.self, SpeciesClipRecord.self,
                                            configurations: config)
         return SightingStore(context: ModelContext(container))
     }
@@ -191,6 +191,8 @@ final class SightingStore {
         /// Auto-saved 3 s windows left with no bird in them, removed with their sound. Recordings made with "● Record"
         /// or imported stay, whatever is left in them.
         var autoClips = 0
+        /// A member's species sound clip goes too (#187).
+        var speciesClip = false
     }
 
     /// Species page › "Remove from my birds" (the web app's `removeSpecies`, #138): every window and sighting of the
@@ -208,8 +210,10 @@ final class SightingStore {
         let autoClips = Set(gone.compactMap(\.recordingId)).subtracting(stillUsed)
             .compactMap { recording(id: $0) }
             .filter { $0.source == "autoclip" }
-        let plan = RemovalPlan(detections: gone.count, sightings: sightings.count, autoClips: autoClips.count)
+        let plan = RemovalPlan(detections: gone.count, sightings: sightings.count, autoClips: autoClips.count,
+                               speciesClip: clip(for: scientific) != nil)
         if dryRun { return plan }
+        deleteClip(for: scientific)
 
         gone.forEach(context.delete)
         sightings.forEach(context.delete)
@@ -246,6 +250,8 @@ final class SightingStore {
     func deleteAll() throws {
         // Each recording's own file, never the whole folder: only what this store lists goes.
         for rec in try context.fetch(FetchDescriptor<RecordingRecord>()) { try? FileManager.default.removeItem(at: rec.fileURL) }
+        for clip in try context.fetch(FetchDescriptor<SpeciesClipRecord>()) { try? FileManager.default.removeItem(at: clip.fileURL) }
+        try context.delete(model: SpeciesClipRecord.self)
         try context.delete(model: DetectionRecord.self)
         try context.delete(model: SightingRecord.self)
         try context.delete(model: RecordingRecord.self)

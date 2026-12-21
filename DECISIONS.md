@@ -4807,3 +4807,37 @@ he chose **inside Sightings**: the tab keeps its name, with a Sightings | Specie
   search "robin" → American Robin, its page.
 - **Not done:** the ✓ that opens a member's Species ID card (no species clips on the iPhone yet), the share switch and
   the signed-out "why an account helps" banner on this page, and a picked place when location is refused (#105).
+
+## 187. Members' species sound clips on the iPhone
+
+Dec 20, 2026. Sabih asked what the species sound clips are, then: "Build them".
+
+- **What is kept (as the web app's #27, #28, #42):** for approved members only (the web app collects only for them),
+  one raw clip per species, at most 10 s of 16-bit WAV at 48 kHz in Application Support/Clips, centred on the
+  window(s) that identified it and shifted at the edges to keep its length; a new clip replaces the kept one only
+  when strictly more confident (the old file goes). It remembers the identifying windows (offsets from the clip's
+  start, one per start, the most confident) and where and when.
+- **Live:** the last 24 s of raw sound (`Audio/LiveRing.swift`, the web app's `SampleRing`), a waiting clip per bird
+  (a more confident find replaces it; one no better than the kept clip is not waited for), cut once 3.5 s after the
+  window have arrived, or at Stop / Pause; the bird's windows still in the ring are listed. Reset at Start and on
+  resuming (the capture counts from 0 again). **Recordings and imports:** after analysis, one offer per bird, centred
+  on the span of its windows when that fits in 10 s, else on its best window.
+- **Where it shows:** a "Species ID card" section on each bird's page (members; others see the web app's locked
+  line): the most recent sighting with a place (with Plus Code), the clip (Play, its spectrogram with the windows
+  outlined in the bird's colour and labelled with their confidence, "Identified in 3 windows of 3 s: …", "Why this
+  ID? (window at 0:00)" on the best one through the same `WhyRunner`, now able to run on any saved sound, and the
+  web app's "Other birds may be audible too…"), then "Sighting history" (the row that #181 put under Your sightings
+  moved here). Sighting history plays the clip at its top. "Remove from my birds" takes the clip too and says so
+  ("… and its sound clip"); "Delete all" too.
+- **Code:** `Species/SpeciesClips.swift` (`Clips` rules, `SpeciesClipRecord`, `SightingStore.offerClip` /
+  `deleteClip`), `Species/SpeciesIDCard.swift` (`SpeciesIDCard`, `ClipCard`), `Audio/LiveRing.swift`,
+  `ListenModel` (`queueClip`, `flushClips`), `Importer.offerClips`. A fourth SwiftData model in the container.
+- **Tests:** `ClipsTests` against `clips.json` (new in `scripts/export-ios-fixtures.mts`): seven ranges, three focuses,
+  windows in a clip (edges, duplicates, rounding), Why's window, outlines and the windows line for four clips
+  (unknown windows included), the replace rule; the ring; one clip per bird replaced only by a better one, its file
+  removed, and "Remove from my birds" taking it. Checked in the simulator (Helsinki, so the sample's redpolls count):
+  the card with a 7 s clip (the bird was heard just after Start, so 7 s of sound existed; the web app does the same),
+  its three windows outlined, and Why this ID on its best window.
+- **Not done:** Listen's result cards don't have the web app's small clip player yet; no playback cursor or
+  tap-to-seek on the clip's picture; the Species list's ✓ opens the bird's page (where the card is) rather than
+  jumping to the card.

@@ -19,7 +19,8 @@
  * And status-line.json: Listen's status line and the ~1 km cell its town is looked up for (status-line.ts, #184).
  * And conditions.json: the conditions indicator's measurements and verdicts on the sample clip, made windy and made
  * quiet (src/audio/conditions.ts, #185). And species-list.json: the Species tab's search and list rules on V3.0's
- * labels, with the local list from web-v3-local.json (run export-ios-model-fixtures.mts first; #186).
+ * labels, with the local list from web-v3-local.json (run export-ios-model-fixtures.mts first; #186). And clips.json:
+ * the species clip rules (src/species/clips.ts, clip-layout.ts; #187).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -36,6 +37,8 @@ import { assessConditions, ConditionsMeter, measureConditions } from '../src/aud
 import { decodeWav, toMono } from '../src/audio/wav';
 import { parseV3Labels, searchSpecies } from '../src/model/labels';
 import { scopeSpeciesList } from '../src/species/list-scope';
+import { clipFocus, clipRange, clipWindows, shouldReplaceClip, whyWindowFor, windowsInClip } from '../src/species/clips';
+import { describeWindows, outlineSpans, WINDOW_MEANING } from '../src/species/clip-layout';
 import { groupIntoAreas, haversine } from '../src/geo/areas';
 import { formatNear } from '../src/geo/geocode';
 import { eclipseEase, eclipseLook } from '../src/ui/components/eclipse-toggle';
@@ -303,4 +306,31 @@ console.log(`species-colors.tsv: ${colorRows.length} names; birdnet-weeks.tsv: $
   });
   writeFileSync(join(out, 'species-list.json'), JSON.stringify({ spotted: [...spotted], friends: [...friends], searches, cases }) + '\n');
   console.log(`species-list.json: ${searches.length} searches, ${cases.length} cases`);
+}
+
+// Species clips (src/species/clips.ts, clip-layout.ts, #28, #42; iPhone #187).
+{
+  const ranges = [
+    [{ start: 10, end: 13 }, { start: 0, end: 24 }], [{ start: 0.5, end: 3.5 }, { start: 0, end: 24 }], [{ start: 21, end: 24 }, { start: 0, end: 24 }],
+    [{ start: 2, end: 5 }, { start: 0, end: 6 }], [{ start: 0, end: 14 }, { start: 0, end: 30 }], [{ start: 30.25, end: 33.25 }, { start: 14.5, end: 38.5 }],
+    [{ start: 5, end: 8 }, { start: 5, end: 5 }],
+  ].map(([focus, available]) => ({ focus, available, range: clipRange(focus, available) }));
+  const focuses = [
+    [{ offsetSec: 3, confidence: 0.7 }],
+    [{ offsetSec: 1.5, confidence: 0.6 }, { offsetSec: 4.5, confidence: 0.9 }, { offsetSec: 6, confidence: 0.8 }],
+    [{ offsetSec: 0, confidence: 0.6 }, { offsetSec: 15, confidence: 0.95 }, { offsetSec: 30, confidence: 0.7 }],
+  ].map((windows) => ({ windows, focus: clipFocus(windows) }));
+  const inClip = [
+    { windows: [{ startSec: 10, confidence: 0.8 }, { startSec: 11.5, confidence: 0.7 }, { startSec: 14.9, confidence: 0.6 }, { startSec: 3, confidence: 0.9 }, { startSec: 11.5, confidence: 0.75 }, { startSec: 6.95, confidence: 0.5 }], range: { start: 7, end: 17 } },
+    { windows: [{ startSec: 1.2345678, confidence: 0.81 }], range: { start: 0.1, end: 10.1 } },
+  ].map((c) => ({ ...c, out: windowsInClip(c.windows, c.range) }));
+  const clips = [
+    { windows: [{ offsetSec: 3.5, confidence: 0.81 }, { offsetSec: 5, confidence: 0.92 }], durationSec: 10, confidence: 0.92 },
+    { windows: [{ offsetSec: -0.5, confidence: 0.7 }, { offsetSec: 8.2, confidence: 0.75 }], durationSec: 10, confidence: 0.75 },
+    { windows: [], durationSec: 10, confidence: 0.6 },
+    { durationSec: 8, confidence: 0.6 },
+  ].map((c) => ({ ...c, why: whyWindowFor(c as never), spans: outlineSpans(c as never), describe: describeWindows(clipWindows(c as never)) }));
+  const replace = [[null, 0.5], [0.5, 0.5], [0.5, 0.51], [0.9, 0.8]].map(([a, b]) => ({ existing: a, candidate: b, replace: shouldReplaceClip(a == null ? null : { confidence: a as number }, { confidence: b as number }) }));
+  writeFileSync(join(out, 'clips.json'), JSON.stringify({ meaning: WINDOW_MEANING, ranges, focuses, inClip, clips, replace }) + '\n');
+  console.log(`clips.json: ${ranges.length} ranges, ${clips.length} clips`);
 }

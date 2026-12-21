@@ -36,6 +36,12 @@ final class ListenModel {
     }
 
     private(set) var state: State = .idle
+    /// Members' species clips (#187): the last 24 s of raw sound, the clip each bird is waiting for (cut once 3.5 s
+    /// after its window have arrived, or at Stop), and the windows that found it while they are still in the ring.
+    @ObservationIgnored private var clipRing = LiveRing(seconds: 24)
+    @ObservationIgnored private var pendingClips: [String: (species: Species, confidence: Double, time: Date, position: Position?, offsetSamples: Int)] = [:]
+    @ObservationIgnored private var liveWindows: [String: [(startSec: Double, confidence: Double)]] = [:]
+
     /// The listening conditions for the last full second (#185): Good, Windy or Too quiet; nil until measured.
     private(set) var conditions: Conditions.Assessment?
     @ObservationIgnored private var conditionsMeter = Conditions.Meter()
@@ -173,6 +179,7 @@ final class ListenModel {
             saveError = nil
             elapsedBefore = 0
             segmentBase = 0
+            resetClips()
             capture.configure(overlapSeconds: settings.overlapSeconds, lowCut: settings.lowCut)
             try capture.start()
             startedAt = .now
@@ -188,6 +195,7 @@ final class ListenModel {
     func stop() {
         finishRecording()
         capture.stop()
+        flushClips(final: true)
         state = .idle
         meter = 0
         conditionsMeter.reset()
@@ -201,6 +209,7 @@ final class ListenModel {
         guard state == .listening || state == .interrupted else { return }
         finishRecording()
         capture.stop()
+        flushClips(final: true)
         elapsedBefore = elapsed(at: .now)
         startedAt = nil
         meter = 0
@@ -212,6 +221,7 @@ final class ListenModel {
         state = .starting
         do {
             segmentBase = visuals.nowSec
+            resetClips() // The capture counts its samples from 0 again.
             capture.configure(overlapSeconds: settings.overlapSeconds, lowCut: settings.lowCut)
             try capture.start()
             startedAt = .now
@@ -296,7 +306,7 @@ final class ListenModel {
             let kept = Set(notUsual.filter(\.kept).map(\.species))
             let found = newBirds.check((current + held.filter { kept.contains($0.species) }).map(\.species.scientific), at: time)
             if !found.isEmpty { alerter.birdFound() }
-            save(current, keptAgain: held.filter { kept.contains($0.species) }, time: time, raw: raw)
+            save(current, keptAgain: held.filter { kept.contains($0.species) }, time: time, raw: raw, offsetSamples: window.offsetSamples)
         case .failure(let error):
             modelError = error.localizedDescription
         }
@@ -304,7 +314,7 @@ final class ListenModel {
 
     /// Saves a window's birds as detections and sightings, with its raw sound when the web app's clip rule says so
     /// (DECISIONS.md #152). Birds kept with "Keep this sighting" count as sightings for the rest of the session.
-    private func save(_ shown: [Detection], keptAgain: [Detection], time: Date, raw: [Float]) {
+    private func save(_ shown: [Detection], keptAgain: [Detection], time: Date, raw: [Float], offsetSamples: Int) {
         var birds = shown.map { SightingStore.Heard(species: $0.species, confidence: Double($0.confidence)) }
         birds += keptAgain.map { SightingStore.Heard(species: $0.species, confidence: Double($0.confidence), soundOnly: true) }
         guard let best = birds.max(by: { $0.confidence < $1.confidence }) else { return }
@@ -319,12 +329,55 @@ final class ListenModel {
             let saved = try store.saveLive(birds, time: time, position: position, sessionId: sessionId,
                                            model: modelTag, clip: clip)
             savedCount += saved.count
+            if Clips.collecting {
+                for d in shown { queueClip(d, time: time, offsetSamples: offsetSamples) }
+            }
         } catch {
             if saveError == nil { saveError = "Couldn’t save sightings (\(error.localizedDescription)). Identifying still works." }
         }
     }
 
     private var modelTag: String { host.tag }
+
+    // MARK: Species clips (#187; the web app's queueLiveClip / flushPendingClips)
+
+    private func resetClips() {
+        clipRing.reset()
+        pendingClips = [:]
+        liveWindows = [:]
+    }
+
+    /// Remembers a found bird whose clip is cut once the sound after its window has arrived; a more confident find of
+    /// the same bird takes the place of the waiting one, and one no better than the bird's kept clip is not waited for.
+    private func queueClip(_ d: Detection, time: Date, offsetSamples: Int) {
+        let sci = d.species.scientific, confidence = Double(d.confidence)
+        let oldest = Double(clipRing.start) / Double(BirdNETAudio.sampleRate)
+        liveWindows[sci, default: []].removeAll { $0.startSec + Clips.windowSeconds <= oldest }
+        liveWindows[sci, default: []].append((Double(offsetSamples) / Double(BirdNETAudio.sampleRate), confidence))
+        if let waiting = pendingClips[sci] {
+            guard Clips.shouldReplace(existing: waiting.confidence, candidate: confidence) else { return }
+        } else {
+            guard Clips.shouldReplace(existing: store.clip(for: sci)?.confidence, candidate: confidence) else { return }
+        }
+        pendingClips[sci] = (d.species, confidence, time, position, offsetSamples)
+    }
+
+    /// Cuts and offers the clips whose 3.5 s after the window have arrived (or all of them, at Stop or Pause).
+    private func flushClips(final: Bool) {
+        let rate = Double(BirdNETAudio.sampleRate)
+        let pad = Int(((Clips.maxSeconds - Clips.windowSeconds) / 2 * rate).rounded())
+        for (sci, p) in pendingClips {
+            let windowEnd = p.offsetSamples + BirdNETAudio.windowSamples
+            if !final && windowEnd + pad > clipRing.end { continue }
+            pendingClips[sci] = nil
+            let range = Clips.range(focus: .init(start: Double(p.offsetSamples) / rate, end: Double(windowEnd) / rate),
+                                    available: .init(start: Double(clipRing.start) / rate, end: Double(clipRing.end) / rate))
+            guard let samples = clipRing.slice(from: Int((range.start * rate).rounded()), count: Int(((range.end - range.start) * rate).rounded())) else { continue }
+            let windows = Clips.windowsInClip((liveWindows[sci] ?? []) + [(Double(p.offsetSamples) / rate, p.confidence)], range: range)
+            try? store.offerClip(.init(species: p.species, confidence: p.confidence, time: p.time, position: p.position, source: "live",
+                                       recordingId: nil, windows: windows, samples: samples))
+        }
+    }
 
     /// "● Record" / "■ Stop": starts saving what the microphone hears, or saves it to Recordings.
     func toggleRecording() {
@@ -414,6 +467,10 @@ final class ListenModel {
             meter = target > meter ? target : meter * 0.85 + target * 0.15
         case .samples(let samples):
             visuals.push(samples)
+            if Clips.collecting {
+                clipRing.push(samples)
+                if !pendingClips.isEmpty { flushClips(final: false) }
+            }
             // Raw sound, so the verdict sees the rumble the low-cut would hide (the web app's raw tap, #25).
             if state == .listening, let latest = conditionsMeter.push(samples).last, latest != conditions { conditions = latest }
             if isRecording {

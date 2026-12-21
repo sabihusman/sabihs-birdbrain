@@ -78,6 +78,8 @@ final class Importer {
                                                fixTime: recording.fixTime ?? recording.createdAt) }
         }
         var birds = 0
+        /// Each bird's windows, for its species clip (#187).
+        var heard: [String: (species: Species, windows: [(offsetSec: Double, confidence: Double)])] = [:]
         for (i, w) in plan.enumerated() {
             state = .analysing(name: recording.name, done: i, total: plan.count)
             let window = FileImport.extractWindow(analysis, offset: w.offsetSamples)
@@ -85,6 +87,7 @@ final class Importer {
             let ranked = Detections.ranked(confidences, species: species, location: location)
             let found = Detections.selected(ranked, threshold: threshold, includeNonBird: AppSettings.shared.includeNonBird)
             let offset = Double(w.offsetSamples) / Double(BirdNETAudio.sampleRate)
+            for f in found { heard[f.species.scientific, default: (f.species, [])].windows.append((offset, Double(f.confidence))) }
             birds += try store.saveDetections(found.map { SightingStore.Heard(species: $0.species, confidence: Double($0.confidence)) },
                                               time: recording.createdAt.addingTimeInterval(offset), position: position,
                                               sessionId: recording.id, model: host.tag, source: source,
@@ -92,6 +95,27 @@ final class Importer {
         }
         recording.analyzedAt = .now
         try store.context.save()
+        if Clips.collecting { offerClips(heard, samples: samples, recording: recording, position: position, store: store) }
         return birds
+    }
+
+    /// One clip per bird from the recording's raw sound (the web app's offer after analysis): centred on the span of
+    /// its windows when that fits in 10 s, else on its best window; kept only when more confident than its clip.
+    private func offerClips(_ heard: [String: (species: Species, windows: [(offsetSec: Double, confidence: Double)])],
+                            samples: [Float], recording: RecordingRecord, position: Position?, store: SightingStore) {
+        let rate = Double(BirdNETAudio.sampleRate)
+        let available = Clips.Span(start: 0, end: Double(samples.count) / rate)
+        for (_, bird) in heard {
+            guard let focus = Clips.focus(bird.windows),
+                  let best = bird.windows.max(by: { $0.confidence < $1.confidence }) else { continue }
+            let range = Clips.range(focus: focus, available: available)
+            let from = max(0, Int((range.start * rate).rounded())), to = min(samples.count, Int((range.end * rate).rounded()))
+            guard to > from else { continue }
+            let windows = Clips.windowsInClip(bird.windows.map { ($0.offsetSec, $0.confidence) }, range: range)
+            try? store.offerClip(.init(species: bird.species, confidence: best.confidence,
+                                       time: recording.createdAt.addingTimeInterval(best.offsetSec), position: position,
+                                       source: recording.source, recordingId: recording.id, windows: windows,
+                                       samples: Array(samples[from..<to])))
+        }
     }
 }

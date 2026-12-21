@@ -16,8 +16,16 @@ nonisolated enum RemoveBirds {
 
     static func title(_ common: String) -> String { "Remove the \(common) from your birds?" }
 
+    /// What else goes, as the web app's `extras`: "2 auto-saved clips and its sound clip", or "".
+    static func extras(_ plan: SightingStore.RemovalPlan) -> String {
+        var parts: [String] = []
+        if plan.autoClips > 0 { parts.append(count(plan.autoClips, "auto-saved clip")) }
+        if plan.speciesClip { parts.append("its sound clip") }
+        return listNames(parts)
+    }
+
     static func lines(_ plan: SightingStore.RemovalPlan) -> [String] {
-        let more = plan.autoClips > 0 ? " and \(count(plan.autoClips, "auto-saved clip"))" : ""
+        let more = extras(plan).isEmpty ? "" : " and \(extras(plan))"
         return [
             "Takes away \(count(plan.sightings, "sighting"))\(more) on this phone, for example after a bird video played nearby.",
             "Recordings you made or imported stay; analysing one again can find it again.",
@@ -26,7 +34,7 @@ nonisolated enum RemoveBirds {
 
     /// After it ran: "Removed 3 sightings and 2 auto-saved clips."
     static func done(_ plan: SightingStore.RemovalPlan) -> String {
-        "Removed \(count(plan.sightings, "sighting"))\(plan.autoClips > 0 ? " and \(count(plan.autoClips, "auto-saved clip"))" : "")."
+        "Removed \(count(plan.sightings, "sighting"))\(extras(plan).isEmpty ? "" : " and \(extras(plan))")."
     }
 }
 
