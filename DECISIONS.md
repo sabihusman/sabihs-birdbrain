@@ -5091,3 +5091,24 @@ Dec 21, 2026. Sabih: "Start location refresh" (a gap listed after #196; #150 lef
   a night inside one week changes nothing; 168 tests pass). In the simulator with its GPS in Ithaca: a listen moved
   to London, and after going to the Home Screen and back the next windows were stamped in London (51.51, −0.13)
   instead of Ithaca. A first try showed a fix seconds old being reused on return; back on screen now always asks.
+
+## 200. "Why this ID" on the whole recording's spectrogram on the iPhone
+
+Dec 21, 2026. Sabih: "Start Why this ID on whole recordings" (#178 left it as "Not done").
+
+- **What it does (as the web app, `spectrogram.setHeatmap` then `specBox.scrollIntoView`):** when "Why <bird>?"
+  finishes, the result is drawn on the recording's own spectrogram over the window it explains (each part darkened by
+  how little it mattered, the key parts outlined in the bird's colour), and the page scrolls up to it. While it shows,
+  the windows' light colour wash is left out, as on the web (it would tint the explanation); the colour strips stay.
+  The full 3 s grid keeps its scale: a last window that runs past the end is cut at the edge, not squeezed.
+- **Close-up too (iPhone):** a recording longer than two windows (6 s) also keeps the window's own picture in the
+  card (#178), because 3 s of a long recording is a thin sliver; a 3 s clip shows it only once, on the spectrogram.
+- **Code:** `WhyOverlay` in `Recordings/WhyThisID.swift` (the drawing shared by both pictures, `closeUp`), the page's
+  `WhyRunner` passed to the card and `RecordingSpectrogram(why:)`, `ScrollViewReader` on the page. The species ID
+  card (#187) keeps its own runner and picture.
+- **Also fixed (#197):** "Analysed again with …" showed after the first analysis of a "● Record" recording on
+  opening; it now shows only after Re-analyse.
+- **Checked:** `WhyOnRecordingTests` (the close-up rule, the web app's code; 170 tests pass); on the iPhone Air
+  simulator, a 20 s ● Record recording of the sample: "Why Redpoll?" (49 passes) scrolled to the spectrogram and drew
+  the explanation over 0:18–0:21 at the right-hand end, cut at the edge, with the close-up and the web app's three
+  lines in the card.

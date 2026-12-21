@@ -184,12 +184,17 @@ struct RecordingDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
     @State private var player = ClipPlayer()
+    /// Why this ID: its card runs it, the spectrogram shows it (#200).
+    @State private var why = WhyRunner()
+    /// Re-analyse was tapped (its line says "Analysed again"; #197).
+    @State private var reanalysed = false
     @State private var confirmDelete = false
     /// The same birds elsewhere in the listen it came from, counted when Delete is tapped (#195).
     @State private var listen: (plan: SightingStore.RemovalPlan, birds: [String]) = (.init(), [])
     @State private var signingIn = false
 
     var body: some View {
+        ScrollViewReader { proxy in
         List {
             Group {
                 Section {
@@ -207,15 +212,17 @@ struct RecordingDetailView: View {
                     }
                     // Again with the model and settings in use now (the web app's "Re-analyse", #197).
                     if !recording.notAnalysed && !analyser.busy {
-                        Button { analyse() } label: { Label(RecordingText.reanalyse, systemImage: "arrow.clockwise") }
-                        if case .finished = analyser.state {
+                        Button { reanalysed = true; analyse() } label: { Label(RecordingText.reanalyse, systemImage: "arrow.clockwise") }
+                        // Only after Re-analyse, not after the first analysis on opening.
+                        if reanalysed, case .finished = analyser.state {
                             Text(RecordingText.reanalysed(model: BirdModelHost.shared.name ?? "BirdNET", threshold: AppSettings.shared.threshold))
                                 .font(.footnote).foregroundStyle(palette.muted)
                         }
                     }
                 }
                 Section("Spectrogram") {
-                    RecordingSpectrogram(url: recording.fileURL, durationSec: recording.durationSec, marks: marks, player: player)
+                    RecordingSpectrogram(url: recording.fileURL, durationSec: recording.durationSec, marks: marks, player: player, why: why.shot)
+                        .id(Self.spectrogramID)
                     if let top = birds.first {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(RecordingText.confidenceLine(best: top.best, threshold: Double(AppSettings.shared.threshold)))
@@ -267,7 +274,7 @@ struct RecordingDetailView: View {
                         }
                     }
                 }
-                WhyThisIDSection(recording: recording, birds: birds, analysing: analyser.busy, listening: listening)
+                WhyThisIDSection(recording: recording, birds: birds, analysing: analyser.busy, listening: listening, runner: why)
                 // "About this bird" and Ask follow the top bird, as the web app's recording page (#194).
                 if let top = birds.first?.species {
                     AboutBird(species: top) {
@@ -289,6 +296,11 @@ struct RecordingDetailView: View {
             .cardRows()
         }
         .themedList()
+        // As the web app: a finished "Why this ID" brings the spectrogram it is drawn on into view (#200).
+        .onChange(of: why.shot?.id) { _, id in
+            if id != nil { withAnimation { proxy.scrollTo(Self.spectrogramID, anchor: .top) } }
+        }
+        }
         .navigationTitle(birds.first?.species.common ?? recording.name)
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("Delete this recording?", isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -333,6 +345,8 @@ struct RecordingDetailView: View {
         if rest { Task { await FriendsModel.shared.sync(context: context) } }
         dismiss()
     }
+
+    private static let spectrogramID = "spectrogram"
 
     /// "Dec 20, 2026, 9:12 AM · 0:03 · 281 KB · import · 95%", as the web app's.
     static func subtitle(_ r: RecordingRecord, top: RecordingBird?) -> String {

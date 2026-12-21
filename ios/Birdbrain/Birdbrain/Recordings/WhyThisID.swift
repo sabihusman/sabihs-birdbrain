@@ -10,6 +10,7 @@ import SwiftUI
 final class WhyRunner {
     /// What one run found, ready to draw.
     struct Shot {
+        let id = UUID()
         let scientific: String
         let common: String
         let color: Color
@@ -161,10 +162,21 @@ struct WhySpectrogram: View {
     }
 
     private func draw(_ ctx: inout GraphicsContext, _ size: CGSize) {
+        WhyOverlay.draw(&ctx, shot, x0: 0, x1: size.width, height: size.height)
+    }
+}
+
+/// The overlay alone (`why-overlay.ts` as the web app's Spectrogram draws it), between `x0` and `x1`: the whole width
+/// of the window's own picture, or the window's place on the whole recording (#200).
+enum WhyOverlay {
+    /// The window's own picture as well, once the recording is longer than two windows.
+    nonisolated static func closeUp(durationSec: Double) -> Bool { durationSec > 2 * Clips.windowSeconds }
+
+    static func draw(_ ctx: inout GraphicsContext, _ shot: WhyRunner.Shot, x0: CGFloat, x1: CGFloat, height: CGFloat) {
         let r = shot.result, g = r.grid
         let shares = Occlusion.shares(r.map)
-        func x(_ t: Int) -> CGFloat { CGFloat(t) / CGFloat(g.timeSteps) * size.width }
-        func y(_ f: Int) -> CGFloat { WhyPicture.y(r.edges[f], height: size.height) }
+        func x(_ t: Int) -> CGFloat { x0 + CGFloat(t) / CGFloat(g.timeSteps) * (x1 - x0) }
+        func y(_ f: Int) -> CGFloat { WhyPicture.y(r.edges[f], height: height) }
         for t in 0..<g.timeSteps {
             for f in 0..<g.freqBands {
                 let rect = CGRect(x: x(t), y: y(f + 1), width: x(t + 1) - x(t), height: y(f) - y(f + 1))
@@ -187,7 +199,8 @@ struct WhyThisIDSection: View {
     let birds: [RecordingBird]
     let analysing: Bool
     let listening: Bool
-    @State private var runner = WhyRunner()
+    /// The page's: its result is drawn on the whole recording's spectrogram too (#200).
+    let runner: WhyRunner
     @Environment(\.palette) private var palette
     private var settings: AppSettings { .shared }
 
@@ -196,7 +209,8 @@ struct WhyThisIDSection: View {
             Text("Mutes one part of the sound at a time and re-runs the model to show what the ID depends on.")
                 .font(.subheadline).foregroundStyle(palette.muted)
             if let shot = runner.shot {
-                WhySpectrogram(shot: shot)
+                // On the whole recording above; a long one also gets the window close up (3 s would be a sliver).
+                if WhyOverlay.closeUp(durationSec: recording.durationSec) { WhySpectrogram(shot: shot) }
                 let lines = Occlusion.explanation(common: shot.common, result: shot.result, offsetSec: shot.offsetSec)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(lines[0]).font(.subheadline)

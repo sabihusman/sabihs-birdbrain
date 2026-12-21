@@ -41,6 +41,8 @@ struct RecordingSpectrogram: View {
     /// The windows with birds: where each starts, and the colours of the birds found in it.
     let marks: [(startSec: Double, colors: [Color])]
     let player: ClipPlayer
+    /// "Why this ID", drawn over its window as the web app's Spectrogram does (#200).
+    var why: WhyRunner.Shot?
     @State private var picture: CGImage?
     @Environment(\.palette) private var palette
 
@@ -90,11 +92,19 @@ struct RecordingSpectrogram: View {
     private func draw(_ ctx: inout GraphicsContext, _ size: CGSize) {
         guard durationSec > 0 else { return }
         let strip: CGFloat = 6
+        if let why {
+            // The full 3 s grid at its scale, as the web app's: a last window that runs past the end is cut at the
+            // edge, not squeezed.
+            let x0 = why.offsetSec / durationSec * size.width
+            let x1 = (why.offsetSec + Clips.windowSeconds) / durationSec * size.width
+            WhyOverlay.draw(&ctx, why, x0: x0, x1: x1, height: size.height)
+        }
         for m in marks {
             let x0 = m.startSec / durationSec * size.width
             let x1 = min(durationSec, m.startSec + Clips.windowSeconds) / durationSec * size.width
             for (i, c) in m.colors.enumerated() {
-                ctx.fill(Path(CGRect(x: x0, y: 0, width: x1 - x0, height: size.height)), with: .color(c.opacity(0.18)))
+                // The wash goes while "Why this ID" is shown, as the web app's (it would tint the explanation).
+                if why == nil { ctx.fill(Path(CGRect(x: x0, y: 0, width: x1 - x0, height: size.height)), with: .color(c.opacity(0.18))) }
                 ctx.fill(Path(CGRect(x: x0, y: CGFloat(i) * strip, width: x1 - x0, height: strip - 1)), with: .color(c.opacity(0.95)))
             }
         }

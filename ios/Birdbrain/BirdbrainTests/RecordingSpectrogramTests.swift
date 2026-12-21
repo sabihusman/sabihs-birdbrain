@@ -78,3 +78,20 @@ struct ListenClipTests {
         }
     }
 }
+
+/// "Why this ID" on the whole recording (#200).
+struct WhyOnRecordingTests {
+    @Test func closeUpOnlyWhenTheWindowWouldBeASliver() {
+        #expect(!WhyOverlay.closeUp(durationSec: 3))
+        #expect(!WhyOverlay.closeUp(durationSec: 6))
+        #expect(WhyOverlay.closeUp(durationSec: 16))
+    }
+
+    @Test func theWebAppDrawsItOnTheRecordingsSpectrogram() throws {
+        let web = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../src/ui/views/recordings.ts").standardized, encoding: .utf8)
+        #expect(web.contains("spectrogram.setHeatmap({"))
+        #expect(web.contains("startSec: offsetSec, endSec: offsetSec + WINDOW_SECONDS"))
+        #expect(web.contains("specBox.scrollIntoView("))
+    }
+}
