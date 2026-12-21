@@ -295,6 +295,7 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               search, list-scope, local list) and SpeciesBrowser.swift (#186).
                               Species clips (members): Species/SpeciesClips.swift (web clips.ts rules, SpeciesClipRecord, one
                               WAV per bird in Application Support/Clips), Audio/LiveRing.swift, SpeciesIDCard.swift (#187).
+                              Recording spectrogram: Recordings/RecordingSpectrogram.swift (strips per window, seek; #188).
                               Simulator: `-birdbrain.fakeMic <wav>` (debug builds) plays a file as the microphone (#169).
 ```
 

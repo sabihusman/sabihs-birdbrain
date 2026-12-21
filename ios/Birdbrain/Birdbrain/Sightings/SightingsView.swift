@@ -215,6 +215,17 @@ final class ClipPlayer: NSObject, AVAudioPlayerDelegate {
         playing = nil
     }
 
+    /// Where playback is, in seconds (0 when stopped).
+    var currentTime: TimeInterval { player?.currentTime ?? 0 }
+
+    /// Plays `url` from `seconds` (the recording's spectrogram: tap to seek, #188).
+    func play(_ url: URL, from seconds: TimeInterval) {
+        if playing != url { toggle(url) }
+        guard playing == url, let player else { return }
+        player.currentTime = max(0, min(player.duration, seconds))
+        if !player.isPlaying { player.play() }
+    }
+
     nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
         Task { @MainActor in self.stop() }
     }

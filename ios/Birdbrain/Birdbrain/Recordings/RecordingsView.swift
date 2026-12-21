@@ -98,7 +98,8 @@ struct RecordingsView: View {
             RecordingBird(species: Species(index: -1, scientific: sci, common: ds[0].common, isBird: true),
                           best: ds.map(\.confidence).max() ?? 0, windows: ds.count,
                           offsets: ds.compactMap(\.offsetSec).sorted(),
-                          bestOffset: ds.max { $0.confidence < $1.confidence }?.offsetSec)
+                          bestOffset: ds.max { $0.confidence < $1.confidence }?.offsetSec,
+                          matched: ds.compactMap { d in d.offsetSec.map { ($0, d.confidence) } })
         }
         .sorted { $0.best > $1.best }
     }
@@ -111,6 +112,8 @@ struct RecordingBird: Identifiable {
     let offsets: [Double]
     /// Where its most confident window starts, for "Why this ID" (#178).
     var bestOffset: Double? = nil
+    /// Each window it was found in: where it starts and how sure (the Spectrogram card, #188).
+    var matched: [(offsetSec: Double, confidence: Double)] = []
     var id: String { species.scientific }
 }
 
@@ -196,6 +199,24 @@ struct RecordingDetailView: View {
                     }
                     if let m = player.message { Text(m).font(.footnote).foregroundStyle(palette.muted) }
                 }
+                Section("Spectrogram") {
+                    RecordingSpectrogram(url: recording.fileURL, durationSec: recording.durationSec, marks: marks, player: player)
+                    if let top = birds.first {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(RecordingText.confidenceLine(best: top.best, threshold: Double(AppSettings.shared.threshold)))
+                                .font(.subheadline).monospacedDigit()
+                            let lines = RecordingText.windowLines(top.matched, durationSec: recording.durationSec)
+                            if lines.count > 1 {
+                                Text("\(top.species.common) matched in \(lines.count) windows:").font(.footnote).foregroundStyle(palette.muted)
+                                ForEach(lines, id: \.self) { Text("• \($0)").font(.footnote).monospacedDigit() }
+                            } else if let one = lines.first {
+                                Text("Matched in one 3 s window (\(one.components(separatedBy: " · ")[0])).").font(.footnote).foregroundStyle(palette.muted)
+                            }
+                        }
+                    } else if !recording.notAnalysed {
+                        Text("No bird reached your minimum of \(Occlusion.percent(AppSettings.shared.threshold)).").font(.footnote).foregroundStyle(palette.muted)
+                    }
+                }
                 if recording.notAnalysed || analyser.busy {
                     Section("Not analysed yet") {
                         if case .analysing(_, let done, let total) = analyser.state {
@@ -253,6 +274,13 @@ struct RecordingDetailView: View {
         .onDisappear { player.stop() }
         // As the web app: opened, a recording that was never analysed is analysed when the model is already loaded.
         .task { if recording.notAnalysed && BirdModelHost.shared.classifier != nil { analyse() } }
+    }
+
+    /// The windows with birds, each with the colours of the birds found in it, most confident first.
+    private var marks: [(startSec: Double, colors: [Color])] {
+        var byStart: [Double: [(Double, Color)]] = [:]
+        for b in birds { for w in b.matched { byStart[w.offsetSec, default: []].append((w.confidence, b.species.color.color)) } }
+        return byStart.keys.sorted().map { start in (start, byStart[start]!.sorted { $0.0 > $1.0 }.map(\.1)) }
     }
 
     private func analyse() {

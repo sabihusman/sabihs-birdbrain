@@ -20,7 +20,8 @@
  * And conditions.json: the conditions indicator's measurements and verdicts on the sample clip, made windy and made
  * quiet (src/audio/conditions.ts, #185). And species-list.json: the Species tab's search and list rules on V3.0's
  * labels, with the local list from web-v3-local.json (run export-ios-model-fixtures.mts first; #186). And clips.json:
- * the species clip rules (src/species/clips.ts, clip-layout.ts; #187).
+ * the species clip rules (src/species/clips.ts, clip-layout.ts; #187). And recording-spectrogram.json: the recording
+ * page's confidence line, matched-window lines and tap-to-seek (confidence-text.ts, clip-layout.ts; #188).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -39,6 +40,8 @@ import { parseV3Labels, searchSpecies } from '../src/model/labels';
 import { scopeSpeciesList } from '../src/species/list-scope';
 import { clipFocus, clipRange, clipWindows, shouldReplaceClip, whyWindowFor, windowsInClip } from '../src/species/clips';
 import { describeWindows, outlineSpans, WINDOW_MEANING } from '../src/species/clip-layout';
+import { confidenceLine, windowLines } from '../src/ui/confidence-text';
+import { seekSecAt } from '../src/species/clip-layout';
 import { groupIntoAreas, haversine } from '../src/geo/areas';
 import { formatNear } from '../src/geo/geocode';
 import { eclipseEase, eclipseLook } from '../src/ui/components/eclipse-toggle';
@@ -333,4 +336,17 @@ console.log(`species-colors.tsv: ${colorRows.length} names; birdnet-weeks.tsv: $
   const replace = [[null, 0.5], [0.5, 0.5], [0.5, 0.51], [0.9, 0.8]].map(([a, b]) => ({ existing: a, candidate: b, replace: shouldReplaceClip(a == null ? null : { confidence: a as number }, { confidence: b as number }) }));
   writeFileSync(join(out, 'clips.json'), JSON.stringify({ meaning: WINDOW_MEANING, ranges, focuses, inClip, clips, replace }) + '\n');
   console.log(`clips.json: ${ranges.length} ranges, ${clips.length} clips`);
+}
+
+// The recording page's Spectrogram card (src/ui/views/recordings.ts, confidence-text.ts; iPhone #188).
+{
+  const lines = [[0.954, 0.6], [0.605, 0.6], [1, 0.05]].map(([best, threshold]) => ({ best, threshold, text: confidenceLine(best, threshold) }));
+  const windowSets = [
+    { duration: 3, windows: [{ offsetSec: 0, confidence: 0.95 }] },
+    { duration: 7.2, windows: [{ offsetSec: 4.5, confidence: 0.81 }, { offsetSec: 0, confidence: 0.72 }, { offsetSec: 1.5, confidence: 0.9 }] },
+    { duration: 125.5, windows: [{ offsetSec: 61.5, confidence: 0.6649 }, { offsetSec: 123, confidence: 0.7 }] },
+  ].map((w) => ({ ...w, lines: windowLines(w.windows, w.duration) }));
+  const seeks = [[0, 300, 10], [150, 300, 10], [310, 300, 10], [-5, 300, 10], [100, 0, 10], [100, 300, 0]].map(([x, width, d]) => ({ x, width, d, sec: seekSecAt(x, width, d) }));
+  writeFileSync(join(out, 'recording-spectrogram.json'), JSON.stringify({ lines, windowSets, seeks }) + '\n');
+  console.log(`recording-spectrogram.json: ${lines.length} lines, ${windowSets.length} window sets`);
 }

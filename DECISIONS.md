@@ -4841,3 +4841,24 @@ Dec 20, 2026. Sabih asked what the species sound clips are, then: "Build them".
 - **Not done:** Listen's result cards don't have the web app's small clip player yet; no playback cursor or
   tap-to-seek on the clip's picture; the Species list's ✓ opens the bird's page (where the card is) rather than
   jumping to the card.
+
+## 188. The recording page's Spectrogram card (iPhone)
+
+Dec 20, 2026. Sabih: "Start the recording page's spectrogram".
+
+- **What it shows (as the web app's Spectrogram card, #42, #62):** under the player, "Spectrogram": the whole
+  recording (our FFT, 0–15 kHz, Inferno colours, at most 1,200 columns, about 50 per second), with, for each window
+  where birds were found, a 6 pt strip per bird along the top in its colour (most confident first) and a light wash
+  of the colour over the window; a white playback line that follows the sound; a tap plays from that point. Then
+  "Close to what the model sees. Colour strips: species per window. Tap to seek.", "Confidence 95% · your minimum
+  60%" for the top bird, and its matched windows ("Common Redpoll matched in 3 windows:" and "0:00–0:03 · 72%" lines,
+  or "Matched in one 3 s window (0:13–0:16)."); analysed with no bird, "No bird reached your minimum of 60%."
+- **Code:** `Recordings/RecordingSpectrogram.swift` (`RecordingText` words and seek, the view), `RecordingBird.matched`,
+  `ClipPlayer.currentTime` / `play(_:from:)`.
+- **Found in the simulator:** the playback line drawn in a `Canvas` inside a `TimelineView` stayed put (a Canvas that
+  reads nothing new is not drawn again); it is now a shape moved on each frame.
+- **Tests:** `RecordingSpectrogramTests` against `recording-spectrogram.json` (new in `scripts/export-ios-fixtures.mts`):
+  the confidence line, matched-window lines (end clipped to the recording, minutes) and tap-to-seek equal the web
+  app's.
+- **Differences:** the web app also washes analysed windows with no bird faintly, and draws "Why this ID" on this
+  picture; the iPhone keeps no record of windows without birds, and its Why this ID keeps its own 3 s picture below.
