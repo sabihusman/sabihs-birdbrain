@@ -21,7 +21,6 @@ enum ListenLink {
 /// The app's colours: the light "Field Guide" and dark "Forest Night" palettes (Theme.swift).
 private enum Look {
     static func accent(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color(red: 0x5F / 255, green: 0xCB / 255, blue: 0x97 / 255) : Color(red: 0x2F / 255, green: 0x5A / 255, blue: 0x48 / 255) }
-    static func onAccent(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color(red: 0x0B / 255, green: 0x1F / 255, blue: 0x16 / 255) : .white }
     static func text(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color(red: 0xE4 / 255, green: 0xED / 255, blue: 0xE8 / 255) : Color(red: 0x24 / 255, green: 0x30 / 255, blue: 0x2A / 255) }
     static func muted(_ scheme: ColorScheme) -> Color { scheme == .dark ? Color(red: 0x93 / 255, green: 0xA3 / 255, blue: 0x9C / 255) : Color(red: 0x5F / 255, green: 0x66 / 255, blue: 0x5C / 255) }
 }
@@ -74,42 +73,48 @@ struct ListenWidgetView: View {
         case .accessoryInline:
             Label("Listen for birds", systemImage: "mic.fill")
         case .systemMedium:
-            HStack(spacing: 16) {
+            HStack(spacing: 14) {
+                HStack(spacing: 2) {
+                    logo(100)
+                    waves(.right, size: 36)
+                }
                 VStack(alignment: .leading, spacing: 6) {
-                    logo
-                    Text("Sabih’s Birdbrain").font(.headline).foregroundStyle(Look.text(scheme))
-                    Text("Tap to start listening. Birds are named on your iPhone.").font(.caption).foregroundStyle(Look.muted(scheme))
+                    Text("What’s singing?").font(.system(size: 19, weight: .bold)).foregroundStyle(Look.text(scheme))
+                    Text("Tap to listen and name the birds near you.").font(.system(size: 13)).foregroundStyle(Look.muted(scheme))
                 }
                 Spacer(minLength: 0)
-                micButton(size: 96)
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("What’s singing? Tap to listen and name the birds near you.")
         default:
-            VStack(alignment: .leading, spacing: 8) {
-                logo
-                Spacer(minLength: 0)
-                HStack {
-                    micButton(size: 58)
-                    Spacer(minLength: 0)
+            VStack(spacing: 8) {
+                HStack(spacing: 4) {
+                    waves(.left, size: 26)
+                    logo(76)
+                    waves(.right, size: 26)
                 }
-                Text("Listen").font(.headline).foregroundStyle(Look.text(scheme))
+                Text("Tap to listen").font(.system(size: 14, weight: .semibold)).foregroundStyle(Look.text(scheme))
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Tap to listen for birds")
         }
     }
 
-    private var logo: some View {
-        Image("Logo").resizable().scaledToFit().frame(width: 28, height: 28).clipShape(RoundedRectangle(cornerRadius: 7))
+    /// The app's bird, large: Sabih chose this look (#192).
+    private func logo(_ size: CGFloat) -> some View {
+        Image("Logo").resizable().scaledToFit().frame(width: size, height: size)
+            .clipShape(RoundedRectangle(cornerRadius: size * 0.25, style: .continuous))
             .accessibilityHidden(true)
     }
 
-    /// The app's Start button in small: an accent circle with a soft ring and the microphone.
-    private func micButton(size: CGFloat) -> some View {
-        ZStack {
-            Circle().fill(Look.accent(scheme).opacity(0.22))
-            Circle().fill(Look.accent(scheme)).padding(size * 0.07)
-            Image(systemName: "mic.fill").font(.system(size: size * 0.38, weight: .semibold)).foregroundStyle(Look.onAccent(scheme))
-        }
-        .frame(width: size, height: size)
-        .accessibilityLabel("Start listening")
+    private enum Side { case left, right }
+
+    /// Sound coming from the bird.
+    private func waves(_ side: Side, size: CGFloat) -> some View {
+        Image(systemName: side == .left ? "wave.3.left" : "wave.3.right")
+            .font(.system(size: size, weight: .semibold))
+            .foregroundStyle(Look.accent(scheme).opacity(0.7))
+            .accessibilityHidden(true)
     }
 }
 

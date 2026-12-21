@@ -4939,7 +4939,8 @@ rather than having to open the app first". He chose "Open straight into listenin
 from the widget (an `AudioRecordingIntent` with a Live Activity).
 
 - **What:** a widget extension (`BirdbrainWidget`, `com.sabihusman.Birdbrain.Widget`) with a Home Screen widget (small:
-  logo, mic, "Listen"; medium: adds "Tap to start listening. Birds are named on your iPhone."), three Lock Screen
+  the logo's bird large with sound waves either side and "Tap to listen"; medium: the bird with waves, "What's
+  singing?" and "Tap to listen and name the birds near you."), three Lock Screen
   widgets (round mic, "Birdbrain · Tap to listen", "Listen for birds") and a Control Center button "Listen for birds",
   which can also be put on the Action button. All of them open `birdbrain://listen`.
 - **The app's side:** the `birdbrain` URL scheme (`Birdbrain-Info.plist`); `ContentView.onOpenURL` picks the Listen tab,
@@ -4951,6 +4952,9 @@ from the widget (an `AudioRecordingIntent` with a Live Activity).
   (Birdbrain target › General › Frameworks, Libraries, and Embedded Content › + › BirdbrainWidget.appex). Xcode 27's
   `project.xcproj` format stores it as a `copy` phase with `bundle-base-path: plugins-directory` and a
   `target-membership` entry on the product naming `Birdbrain/copy/Embed Foundation Extensions`.
+- **Look:** Sabih chose the bird look from four drawn options (a bold green tile, a coloured sound wave with a Listen
+  button, the bird, and the eclipse switch's gold and brown). The first version was a cream card with a mic button.
+  Lock Screen and Control Center stay iOS's one-colour style.
 - **Tests:** `WidgetTests` (the link is known and nothing else is, the app declares the scheme, the widget is inside the
   app). Checked in the simulator: the widget in the gallery and on the Home Screen, and a tap on it opening Birdbrain
   already listening.
