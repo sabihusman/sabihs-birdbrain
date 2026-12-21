@@ -66,6 +66,8 @@ final class ListenModel {
     private(set) var current: [Detection] = []
     /// The newest window's most confident bird, whatever its confidence (shown small, as a hint).
     private(set) var bestGuess: Detection?
+    /// The latest window's matches, ranked, for "sounds below your minimum" (#202).
+    private(set) var lastRanked: [Detection] = []
     /// Birds heard since Start, most recent first.
     private(set) var heard: [HeardBird] = []
     /// Birds matched at or above the threshold that the location model does not expect here this week: held back
@@ -171,6 +173,7 @@ final class ListenModel {
             skipped = 0
             current = []
             bestGuess = nil
+            lastRanked = []
             heard = []
             notUsual = []
             sessionId = UUID().uuidString
@@ -339,6 +342,7 @@ final class ListenModel {
             modelError = nil
             let ranked = Detections.ranked(confidences, species: species, location: locationConfidences)
             current = Detections.selected(ranked, threshold: threshold, includeNonBird: settings.includeNonBird)
+            lastRanked = ranked
             visuals.addResult(startSec: segmentBase + Double(window.offsetSamples) / Double(BirdNETAudio.sampleRate), ranked: ranked, found: current)
             bestGuess = ranked.first { $0.species.isBird && $0.inRange }
             let held = Detections.selected(ranked, threshold: threshold, applyLocation: false,

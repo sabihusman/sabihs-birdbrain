@@ -5124,3 +5124,22 @@ Dec 21, 2026. Sabih: "Start Why this ID on species clips".
   0:00–0:03. Muting the outlined part drops it by 4%. 8×6 grid." (`Occlusion.clipLine`).
 - **Checked:** `WhyOnClipTests` (the line, and the web app's code; 171 tests pass); on the iPhone Air simulator, the
   Redpoll's 7 s clip: 49 passes, the outline and darkening over 0:00–0:03 on the clip, and the line.
+
+## 202. "Sounds below your minimum" on the iPhone's Listen
+
+Dec 21, 2026. Sabih: "Start Not expected here rows" (#180 left "the web app's 'not expected here' rows elsewhere on
+Listen" as Not done).
+
+- **What it was:** the web app's rows are part of a line under Listen's cards, "N more sounds below your minimum ·
+  show" (`listen.ts`). The iPhone had neither.
+- **What it does (as the web app):** the line counts the latest window's in-range matches from 10 % (`LOW_FLOOR`) up
+  to the minimum (birds only unless non-birds are on), and shows only when there is at least one. Tapping it lists
+  that window's matches from 10 % up to the minimum that are not already shown: each with its colour, names,
+  confidence and "below your minimum", or "not expected here (location filter)" for one the location model holds
+  back (dimmed, as the web app's out-of-range chip). The line then reads "Hide sounds below your minimum". A row opens
+  the bird's page; a held-back one opens it with the "Not usual here" card (#180), as the web app's `notUsual` chip.
+  Both layouts show it (it sits in the shared results list).
+- **Code:** `Listen/LowSounds.swift` (`LowSounds`, `LowSoundRow`), `ListenModel.lastRanked`, `ListenView.lowSounds`.
+- **Checked:** `LowSoundsTests` (count and rows, words against `listen.ts`; 173 tests pass); on the iPhone 18 Pro Max
+  simulator with the minimum at 95 %: "1 more sound below your minimum · show", then the Redpoll at 90 % "below your
+  minimum" and "Hide sounds below your minimum" (the minimum was set back to 60 % after).

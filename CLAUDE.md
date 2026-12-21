@@ -283,6 +283,7 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               whole recording's spectrogram too (WhyOverlay, #200) and on a member's species clip (#201).
                               Remove from my birds: SightingStore.removeSpecies, Storage/RemoveBirds.swift (#179).
                               Not usual here: Species/NotUsualCard.swift, pushed as NotUsualBird from Listen (#180).
+                              Sounds below your minimum on Listen: Listen/LowSounds.swift (#202).
                               Sighting history (members): Species/SpeciesHistory.swift, list + pins/heat map;
                               `-birdbrain.debugMember YES` unlocks it in debug builds (#181).
                               Plus Codes: Location/PlusCode.swift (Open Location Code encoder, LocationDetails; #182).

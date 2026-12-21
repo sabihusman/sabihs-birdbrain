@@ -16,6 +16,8 @@ struct ListenView: View {
     @State private var howOpen = false
     /// Focus: the other birds open under the latest one with a tap (#83).
     @State private var earlierOpen = false
+    /// "… below your minimum · show" (#202).
+    @State private var showLow = false
     /// The bird whose "Ask" sheet is open (#175).
     @State private var asking: Species?
     /// While the visuals are open and on screen, a new bird card above them must not move them (#169): the page is
@@ -477,6 +479,7 @@ struct ListenView: View {
                 }
                 .buttonStyle(.plain)
             }
+            lowSounds
             if showNotUsual && !model.notUsual.isEmpty {
                 NotUsualList(model: model).card()
             }
@@ -490,6 +493,24 @@ struct ListenView: View {
                 Text("Saved to Sightings: \(model.savedCount) window\(model.savedCount == 1 ? "" : "s") · kept on this phone only")
                     .font(.footnote).foregroundStyle(palette.muted)
             }
+        }
+    }
+
+    /// The latest window's weaker matches: the line, and the rows once it is opened (the web app's, #202).
+    @ViewBuilder private var lowSounds: some View {
+        let threshold = model.threshold, nonBird = AppSettings.shared.includeNonBird
+        let count = LowSounds.count(model.lastRanked, threshold: threshold, includeNonBird: nonBird)
+        if count > 0 {
+            if showLow {
+                let shown = Set(model.current.map(\.species.scientific)) // the window's own shown birds, as the web app's
+                VStack(alignment: .leading, spacing: Metrics.s2) {
+                    ForEach(LowSounds.rows(model.lastRanked, threshold: threshold, includeNonBird: nonBird, shown: shown)) { LowSoundRow(row: $0) }
+                }
+                .card()
+            }
+            Button(LowSounds.toggle(count: count, open: showLow)) { showLow.toggle() }
+                .font(.subheadline.weight(.semibold))
+                .buttonStyle(.borderless)
         }
     }
 
