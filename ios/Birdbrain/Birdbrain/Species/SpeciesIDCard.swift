@@ -6,6 +6,9 @@ import SwiftUI
 /// spectrogram with the identifying windows outlined, the windows line, "Why this ID" on the best one), and
 /// "Sighting history ›". Read from this phone only.
 struct SpeciesIDCard: View {
+    /// The card's heading, for the ✓ in the Species list to scroll to (#207).
+    static let scrollID = "species-id-card"
+
     let species: Species
     @Query private var sightings: [SightingRecord]
     @Query private var clips: [SpeciesClipRecord]
@@ -24,7 +27,7 @@ struct SpeciesIDCard: View {
     }
 
     var body: some View {
-        Section("Species ID card") {
+        Section {
             if access != .member {
                 Text(History.lockedNote(access, feature: "the species ID card")).font(.subheadline).foregroundStyle(palette.muted)
                 if access == .signedOut { Button("Sign in or create an account") { signingIn = true } }
@@ -51,9 +54,16 @@ struct SpeciesIDCard: View {
                 }
                 NavigationLink { SpeciesHistoryView(species: species) } label: { Text("Sighting history") }
             }
+        } header: {
+            Text("Species ID card").id(Self.scrollID)
         }
         .sheet(isPresented: $signingIn) { SignInSheet(account: .shared) }
     }
+}
+
+/// A bird's page opened at its Species ID card (the ✓ in the Species list, #207; the web app's `focusIdCardOnOpen`).
+struct SpeciesCardLink: Hashable {
+    let species: Species
 }
 
 /// The clip: play it, see it (the identifying windows outlined and labelled with their confidence), read which windows

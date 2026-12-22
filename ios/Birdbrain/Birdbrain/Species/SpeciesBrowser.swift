@@ -5,6 +5,8 @@ import SwiftUI
 /// Species tab. A search box; "Spotted by Me / Friends" filters; birds that live near you at any time of year, or all
 /// of them; ✓ on the ones you have heard. Each opens its species page. It never changes what Listen identifies.
 struct SpeciesBrowser: View {
+    /// ✓ on a bird you have spotted: its page, at the Species ID card (members, #207).
+    let openCard: (Species) -> Void
     @Query private var sightings: [SightingRecord]
     @AppStorage("birdbrain.species.showAll") private var showAll = false
     @AppStorage("birdbrain.species.spottedOnly") private var spottedOnly = false
@@ -15,6 +17,8 @@ struct SpeciesBrowser: View {
     @State private var loadError: String?
     @AppStorage(ShareBanner.key) private var banner = ""
     @State private var signIn: SignInSheet.Mode?
+    /// The bird whose ✓ someone without the ID card tapped: the note shows under its row.
+    @State private var locked: String?
     @Environment(\.palette) private var palette
     private let local = LocalSpecies.shared
     private let friends = FriendsModel.shared
@@ -75,7 +79,17 @@ struct SpeciesBrowser: View {
                         .font(.footnote).foregroundStyle(palette.muted)
                 }
                 ForEach(results.prefix(shown)) { sp in
-                    NavigationLink(value: sp) { row(sp, spotted: mine.contains(sp.scientific)) }
+                    let ticked = mine.contains(sp.scientific)
+                    NavigationLink(value: sp) { row(sp, spotted: ticked) }
+                        .accessibilityActions { if ticked { Button("Open the species ID card") { tick(sp) } } }
+                    if locked == sp.scientific && ticked && access != .member {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(History.lockedNote(access, feature: "the species ID card")).font(.footnote).foregroundStyle(palette.muted)
+                            if access == .signedOut {
+                                Button("Sign in or create an account") { signIn = .signIn }.font(.footnote.weight(.semibold)).buttonStyle(.borderless)
+                            }
+                        }
+                    }
                 }
                 if results.count > shown {
                     Button("Show more") { shown += Self.page }.frame(maxWidth: .infinity)
@@ -89,6 +103,12 @@ struct SpeciesBrowser: View {
     }
 
     private var account: Account { .shared }
+
+    private var access: History.Access { Clips.collecting ? .member : History.access(status: account.user?.status) }
+
+    private func tick(_ sp: Species) {
+        if access == .member { openCard(sp) } else { locked = sp.scientific }
+    }
 
     /// This phone's birds, and a member's birds from their other devices.
     private var spotted: Set<String> {
@@ -122,7 +142,13 @@ struct SpeciesBrowser: View {
             }
             Spacer()
             if spotted {
-                Text("✓").font(.headline).foregroundStyle(palette.accent).accessibilityLabel("Spotted by you")
+                Button { tick(sp) } label: {
+                    Text("✓").font(.headline).foregroundStyle(palette.accent)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless) // its own taps, apart from the row's
+                .padding(.vertical, -8) // a full-size target without a taller row
+                .accessibilityLabel("Spotted by you")
             }
         }
         .accessibilityElement(children: .combine)

@@ -5215,3 +5215,19 @@ Dec 21, 2026. Sabih: "Start the playback line and tap-to-jump on species clips" 
 - **Checked:** `JumpInSoundTests` (from stopped, back while playing, stop; 177 tests pass). On the iPhone Air
   simulator, the Redpoll's 7 s clip: a tap a quarter in started there, the line kept pace with the sound over three
   pictures, and went at the end.
+
+## 207. The ✓ in the iPhone's Species list opens the Species ID card
+
+Dec 21, 2026. Sabih: "Start the ✓ in the Species list" (#186, #187 left it as Not done).
+
+- **What it does (the web app's `spotted-tick`):** for members, ✓ on a bird you have spotted opens its page at the
+  Species ID card. For anyone else it shows "Sign in to unlock the species ID card." under that row, with "Sign in or
+  create an account" (or the waiting-for-approval words). The rest of the row still opens the page at the top.
+- **Staying on the card:** About this bird sits above it (#203) and its text arrives later, so the page scrolls to the
+  card when it opens and again when Wikipedia has answered, unless the reader has started scrolling.
+- **Scrolling in a `List`:** only `.top` worked as wanted; an anchor of 0.1 put the card mid-screen. `.top` puts the
+  card's first row under the page's bar, so its heading is just out of sight; the card then fits the screen.
+- **Code:** `SpeciesCardLink`, `SpeciesPage(toCard:)`, `SpeciesBrowser.tick`, a `NavigationPath` in `SightingsView`.
+  VoiceOver has "Open the species ID card" as an action on the row.
+- **Checked:** by hand on the iPhone Air simulator: as a member with the Wikipedia pages saved and with none saved,
+  signed out (the note), and the row itself. 177 tests pass; there is no automatic test of the scroll.

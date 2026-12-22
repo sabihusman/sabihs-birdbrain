@@ -296,6 +296,7 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               Species: a Sightings | Species switch in the Sightings tab; Species/SpeciesList.swift (web
                               search, list-scope, local list) and SpeciesBrowser.swift (#186).
                               Account banner (signed out) and share switch there: Friends/ShareBirds.swift (#205).
+                              ✓ there opens the bird's page at its ID card: SpeciesCardLink, SpeciesPage(toCard:) (#207).
                               Species clips (members): Species/SpeciesClips.swift (web clips.ts rules, SpeciesClipRecord, one
                               WAV per bird in Application Support/Clips), Audio/LiveRing.swift, SpeciesIDCard.swift (#187);
                               its picture shares PlaybackLine and tap-to-jump with a recording's (#206).

@@ -11,9 +11,10 @@ struct SightingsView: View {
     @Environment(\.modelContext) private var context
     @State private var dayToDelete: Date?
     @AppStorage("birdbrain.sightings.view") private var view = "sightings"
+    @State private var path = NavigationPath()
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 PageTitle(view == "species" ? "Species" : "Sightings")
                     .listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 8, leading: 4, bottom: 0, trailing: 4))
@@ -25,7 +26,7 @@ struct SightingsView: View {
                 .listRowBackground(Color.clear).listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                 Group {
                     if view == "species" {
-                        SpeciesBrowser()
+                        SpeciesBrowser(openCard: { path.append(SpeciesCardLink(species: $0)) })
                     } else if sightings.isEmpty {
                         ContentUnavailableView("No sightings yet", systemImage: "binoculars",
                                                description: Text("Birds heard on Listen are saved here, on this phone only."))
@@ -53,6 +54,7 @@ struct SightingsView: View {
                 if let s = sightings.first(where: { $0.id == id }) { SightingDetailView(sighting: s) } else { GonePage() }
             }
             .navigationDestination(for: Species.self) { SpeciesPage(species: $0) }
+            .navigationDestination(for: SpeciesCardLink.self) { SpeciesPage(species: $0.species, toCard: true) }
         }
     }
 
