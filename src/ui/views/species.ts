@@ -23,7 +23,7 @@ import { hrefFor, speciesHref } from '../router';
 import { createMiniMap } from './map';
 import { aboutBird } from '../components/about-bird';
 import { notUsualCard } from '../components/not-usual-card';
-import { askBox } from '../components/ask-box';
+import { openAskSheet } from '../components/ask-sheet';
 import { locationBlock } from '../components/location-block';
 import { speciesIdCard } from '../components/species-id-card';
 import { lockedNoteEl } from '../components/member-gate';
@@ -236,23 +236,22 @@ export function speciesDetailView(ctx: ViewContext, scientific: string, opts: { 
       return;
     }
     const color = speciesColor(sp.scientific);
-    const about = aboutBird(sp);
+    // "Ask" sits on the bird's picture and opens the chat sheet, as on Listen's cards (DECISIONS.md #208).
+    const about = aboutBird(sp, { onAsk: () => openAskSheet(ctx.api, sp, () => controller.location.get().location) });
     disposers.push(about.dispose);
-    const ask = askBox(ctx.api, sp, () => controller.location.get().location);
-    disposers.push(ask.dispose);
     const idCard = speciesIdCard(ctx, sp);
     disposers.push(idCard.dispose);
     const myBox = el('div', null, el('p', { class: 'muted' }, 'Loading your detections…'));
     const spottedBy = ctx.friends.available ? spottedByBlock(ctx, sp, () => idCard.el.querySelector<HTMLElement>('[data-testid="species-id-card"]')) : null;
     if (spottedBy) disposers.push(spottedBy.dispose);
     root.replaceChildren(
+      // About this bird first (Sabih, as on the iPhone, #203 and #208); the names, sightings and the members' card follow.
+      about.el,
       el('section', { class: 'card' }, el('div', { class: 'row' }, el('span', { class: 'swatch', style: `background:${color.css};width:22px;height:22px`, 'aria-hidden': 'true' }), el('div', null, el('h2', { style: 'margin:0' }, sp.common), el('div', { class: 'muted', style: 'font-style:italic' }, sp.scientific)))),
       // Opened from Listen's "Not usual here" (DECISIONS.md #140): say so, and where it usually lives.
       ...(opts.notUsual ? [notUsualCard(sp)] : []),
       ...(spottedBy ? [spottedBy.el] : []),
       idCard.el,
-      about.el,
-      ask.el,
       el('section', { class: 'card' }, el('h2', null, 'Your sightings'), myBox),
     );
     mine = { sp, box: myBox };

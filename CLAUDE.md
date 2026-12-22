@@ -61,6 +61,9 @@ Key modules:
   iPhones cannot (no Vibration API, switch-tick workaround closed in iOS 26.5): do not re-add it. The flash sets plain
   styles and a Web Animations fade (no CSS variables or `color-mix()`, #137); Settings › Detection › "Show me" plays it.
   Auto-save uses the confidence threshold itself (`sanitize()` sets `autoSaveMinConfidence` to `threshold`, #137).
+- The website follows the iPhone app where it can (DECISIONS.md #208 has the plan and what is done). Ask is a chat
+  sheet opened from "Ask" on a bird's picture (`src/ui/components/ask-sheet.ts`: species page, Focus's large card);
+  `ask-box.ts` remains on a recording's page. e2e without Playwright's Chromium: `PLAYWRIGHT_CHANNEL=chrome`.
 - Removing birds (DECISIONS.md #138): `removeSpecies` / `removeListenBirds` / `removeDetections` in `src/storage/db.ts`
   (a sighting with windows left is rebuilt, never orphaned), the species page's "Remove from my birds", and the
   recording Delete sheet (`src/ui/components/choice-sheet.ts`, words in `src/ui/remove-birds-text.ts`).

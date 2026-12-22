@@ -5231,3 +5231,44 @@ Dec 21, 2026. Sabih: "Start the ✓ in the Species list" (#186, #187 left it as 
   VoiceOver has "Open the species ID card" as an action on the row.
 - **Checked:** by hand on the iPhone Air simulator: as a member with the Wikipedia pages saved and with none saved,
   signed out (the note), and the row itself. 177 tests pass; there is no automatic test of the scroll.
+
+## 208. The website follows the iPhone app: the plan, and batch 1 (Ask on the bird's picture, About this bird first)
+
+Dec 21, 2026. Sabih: "There is a lot of stuff that I have refined on the iOS app. I would like the web-based app to
+match the ios app whereever possible."
+
+- **Where the iPhone is ahead** (from #146–#207, each checked against `src/`), in the order to build:
+  1. *Bird page and Ask (this entry).*
+  2. *Sightings:* the Species tab becomes Sightings with a Sightings | Species switch (#152, #186), a page per
+     sighting, and delete-a-day (#168). Sabih chose "Same as iPhone".
+  3. *Recordings by day* with delete-a-day (he chose by day over #97's by-bird cards), the iPhone's three delete
+     choices with "keep the birds" (#157, #195), the playback line and tap-to-play on a clip's picture (#206).
+  4. *One name per bird, V3.0's* (#193, #197), in place of #136's show-under-the-running-model.
+  5. *Listen:* the location filter kept right during a long listen (#199), a smooth spectrogram (#191), the page
+     holding still under the visuals (#169, #170), a chime when a bird is found (#153), no waveform (#166).
+  6. *The 3D view* in the chart's place (#165–#170), last, measured: the bird model uses the same graphics chip on the
+     web, so a device it slows keeps the line chart. Sabih chose "Yes, but last".
+- **Cannot match:** listening with the screen off, the widget, vibration on iPhones (#134), Apple Maps.
+- **Batch 1, done:** a bird's page opens with "About this bird"; its picture carries the translucent "Ask" (as #175,
+  #203), which opens a chat sheet from the bottom: the bird's photo and names, "Ask anything about this bird…", the
+  iPhone's four questions to tap, then a thread (question in an accent bubble, answer in a card with its sources and
+  the eBird / NatureServe credit of #66), a text box with a send arrow (Enter sends), and the "Sends: …" note. Signed
+  out it says "Asking is for members." with the way in; waiting accounts get the approval words. Focus's large card
+  on Listen has the same "Ask" on its photo. With no Wikipedia picture, a plain "Ask about this bird" button stands
+  in. The species page's Ask box is gone; a recording's page keeps its box (as the iPhone, #194).
+- **Not done in this batch:** Listen's small list cards (64 px thumbnails) have no "Ask": the iPhone's list cards have
+  big photos, and making the web's the same is a look change to settle with Sabih. The Wikipedia sections stay folded
+  inside the About card (the iPhone puts them after the ID card).
+- **Code:** `src/ui/components/ask-sheet.ts` (`openAskSheet`, `askPill`, the words), `about-bird.ts` (`onAsk`),
+  `result-card.ts`, `views/species.ts`. Escape closes the sheet wherever the focus is (found by the test: the send
+  button drops the focus when it is disabled).
+- **Also fixed:** every sheet's ✕ was cream on beige in the light theme (`.layout-sheet-close` now uses the text
+  colour).
+- **Tests:** `tests/ask-sheet.test.ts` (the sent note, the locked words, the words against `AskSheet.swift`); e2e: the
+  credits test now asks three questions through the sheet, and a new signed-out test. `PLAYWRIGHT_CHANNEL=chrome` runs
+  the e2e tests in an installed Chrome where Playwright's Chromium is not downloaded.
+- **Checked on this Mac:** lint, typecheck, 503 unit tests; in Chrome: both Ask tests, import-and-explain, the member
+  ID card, the layout picker and sheet, the header test; screenshots of the page and sheet in both themes. **Not
+  verified here:** three listening tests (Focus, not-usual, no-flicker) found no bird in this Chrome, and a check
+  against the unchanged code could not finish on a Mac busy with another session's tests. CI's Chromium has the final
+  word on those.

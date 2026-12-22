@@ -326,6 +326,44 @@ textarea { color: inherit; }
 .result-card.large .result-thumb { width: 100%; height: 220px; }
 .result-card.large .result-name { font-size: var(--text-xl); }
 .result-clip { margin-left: var(--space-3); }
+/* "Ask" on a bird's picture (src/ui/components/ask-sheet.ts, DECISIONS.md #208): translucent, white on any photo. */
+.ask-pill { position: relative; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border-radius: var(--radius-pill); border: 1px solid rgb(255 255 255 / 0.35); background: rgb(20 24 22 / 0.55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); color: #fff; font: inherit; font-size: var(--text-sm); font-weight: var(--weight-semibold); cursor: pointer; }
+.btn[hidden] { display: none; }
+.ask-pill svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+/* A 44 px target round the 36 px pill. */
+.ask-pill::after { content: ""; position: absolute; inset: -4px; }
+.wiki-figure { position: relative; }
+.wiki-figure .wiki-thumb { display: block; }
+.wiki-figure .ask-pill { position: absolute; right: 10px; bottom: 10px; }
+.result-wrap { position: relative; }
+.result-wrap > .ask-pill { display: none; position: absolute; right: calc(var(--space-3) + 10px); top: calc(var(--space-3) + 220px - 46px); }
+.result-wrap.large > .ask-pill { display: inline-flex; }
+/* The chat sheet. */
+.layout-sheet.ask-sheet { height: min(640px, 88%); gap: 0; padding-left: 0; padding-right: 0; padding-bottom: 0; overflow: hidden; }
+.ask-sheet .layout-sheet-grab { margin-bottom: var(--space-1); }
+.ask-sheet-head { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) calc(var(--space-3) + var(--sar)) var(--space-2) calc(var(--space-3) + var(--sal)); border-bottom: 1px solid var(--line); }
+.ask-sheet-thumb { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; background: var(--sage); display: flex; align-items: center; justify-content: center; }
+.ask-sheet-thumb.placeholder svg { width: 24px; height: 24px; fill: none; stroke: var(--text); stroke-width: 1.5; opacity: 0.7; }
+.ask-sheet-names { flex: 1; min-width: 0; }
+.ask-sheet-title { margin: 0; font-size: var(--text-md); overflow-wrap: anywhere; }
+.ask-sheet-sci { font-size: var(--text-xs); font-style: italic; color: var(--muted); }
+.ask-sheet-thread { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3) calc(var(--space-3) + var(--sar)) var(--space-3) calc(var(--space-3) + var(--sal)); }
+.ask-sheet-intro { display: flex; flex-direction: column; gap: var(--space-2); }
+.ask-sheet-intro p, .ask-sheet-locked { margin: 0; }
+.ask-suggestion { min-height: 44px; padding: 10px 14px; text-align: left; border-radius: var(--radius-control); border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; font-size: var(--text-sm); cursor: pointer; }
+.ask-turn { display: flex; flex-direction: column; gap: var(--space-2); }
+.ask-question { align-self: flex-end; max-width: 85%; margin: 0; padding: 10px 14px; border-radius: 18px; background: var(--accent); color: var(--on-accent); overflow-wrap: anywhere; }
+.ask-answer { align-self: flex-start; max-width: 92%; padding: 10px 14px; border-radius: 18px; border: 1px solid var(--line); background: var(--card); overflow-wrap: anywhere; }
+.ask-answer p { margin: 0 0 8px; }
+.ask-answer p:last-child { margin-bottom: 0; }
+.ask-sheet-composer { flex: none; display: flex; flex-direction: column; gap: 6px; margin: 0; padding: var(--space-2) calc(var(--space-3) + var(--sar)) calc(var(--space-2) + var(--sab)) calc(var(--space-3) + var(--sal)); background: var(--surface-2); }
+.ask-sheet-row { display: flex; align-items: flex-end; gap: var(--space-2); }
+.ask-sheet-input { flex: 1; min-width: 0; min-height: 44px; padding: 10px 14px; border-radius: 22px; border: 1px solid var(--line); background: var(--card); color: var(--text); font: inherit; resize: none; }
+.ask-sheet-send { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--accent); color: var(--on-accent); cursor: pointer; }
+.ask-sheet-send:disabled { opacity: 0.4; cursor: default; }
+.ask-sheet-send svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.ask-sheet-print { margin: 0; font-size: var(--text-xs); color: var(--muted); }
+@media (min-width: 1024px) { .layout-sheet.ask-sheet { height: min(640px, 80%); padding-bottom: 0; } }
 .btn.text { background: transparent; border-color: transparent; color: var(--accent); min-height: 44px; }
 .fold { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-card); padding: 0 var(--space-3); margin-bottom: var(--space-3); }
 .fold > summary { list-style: none; display: flex; align-items: center; justify-content: space-between; min-height: 48px; font-weight: var(--weight-semibold); cursor: pointer; }
@@ -588,7 +626,7 @@ button.row-item, a.row-item, label.row-item { cursor: pointer; }
 .layout-sheet-top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .layout-sheet-title { margin: 0; font-size: var(--text-lg); }
 .layout-sheet-intro { margin: 0; }
-.layout-sheet-close { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2); color: var(--on-panel); font: inherit; cursor: pointer; }
+.layout-sheet-close { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; cursor: pointer; }
 .layout-sheet-close:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 /* A question with several answers (src/ui/components/choice-sheet.ts, DECISIONS.md #138). */
 .choice-sheet-buttons { margin-top: var(--space-1); }

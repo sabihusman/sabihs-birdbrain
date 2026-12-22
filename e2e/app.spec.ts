@@ -1598,35 +1598,71 @@ test('an answer credits eBird and NatureServe only when its sources include them
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...a, source: { title: 'Lesser redpoll', url: wiki.url }, citations: [], context: 'article', region: 'US-IA' }) });
   });
   await page.goto('./#/species/Acanthis%20cabaret');
-  const box = page.getByTestId('ask-box');
+  // The bird's page opens with About this bird; "Ask" sits on its picture and opens the chat sheet (DECISIONS.md #208).
+  // Wikipedia is not reachable from every test machine, so the picture may be missing: then a plain button asks.
+  await expect(page.getByTestId('about-bird')).toBeVisible({ timeout: 60_000 });
+  expect(await page.locator('.app-scroll section.card').first().getAttribute('data-testid')).toBe('about-bird');
+  await expect(page.getByTestId('ask-box')).toHaveCount(0);
+  const opener = page.getByTestId('about-bird').locator('[data-testid="ask-pill"], [data-testid="ask-open"]:not([hidden])');
+  await expect(opener).toBeVisible({ timeout: 60_000 });
+  await opener.click();
+  const box = page.getByTestId('ask-sheet');
+  await expect(box).toBeVisible();
+  await expect(box.getByRole('heading', { name: /^Ask about the (Lesser )?Redpoll$/ })).toBeVisible(); // V3.0, a member's model, says Redpoll (#136)
+  await expect(box.getByTestId('ask-suggestion')).toHaveText(['What does its song sound like?', 'Is it common near me this time of year?', 'How do I tell it apart from similar birds?', 'What does it eat?']);
+  await expect(box.getByTestId('ask-sent-note')).toContainText('Sends: species, question, region');
   const question = box.getByLabel('Your question');
-  await expect(question).toBeVisible({ timeout: 60_000 });
   const askOnce = async (q: string) => {
+    const turns = await box.getByTestId('ask-turn').count();
     await question.fill(q);
-    await box.getByRole('button', { name: 'Ask' }).click();
-    await expect(box.getByTestId('ask-sources')).toBeVisible();
+    await box.getByRole('button', { name: 'Ask', exact: true }).click();
+    await expect(box.getByTestId('ask-turn')).toHaveCount(turns + 1);
+    await expect(box.getByTestId('ask-turn').last().getByTestId('ask-sources')).toBeVisible();
   };
 
   // 1. eBird and NatureServe used: both credited, in that order, with the right links.
   await askOnce('Seen in my state recently?');
-  const credits = box.getByTestId('answer-credits');
+  await expect(box.getByTestId('ask-intro')).toHaveCount(0); // the questions to tap go once one is asked
+  const credits = box.getByTestId('ask-turn').last().getByTestId('answer-credits');
   await expect(credits).toHaveText('Local sightings in answers: eBird.org · Conservation status: NatureServe Explorer');
   await expect(credits.getByRole('link', { name: 'eBird.org' })).toHaveAttribute('href', 'https://ebird.org');
   await expect(credits.getByRole('link', { name: 'NatureServe Explorer' })).toHaveAttribute('href', 'https://explorer.natureserve.org');
   await expect(credits).toHaveClass(/answer-credit/);
   // 75% of the answer paragraph's text size, muted.
-  const sizes = await box.getByTestId('ask-answer').evaluate((e) => ({ answer: parseFloat(getComputedStyle(e.querySelector('p')!).fontSize), credit: parseFloat(getComputedStyle(e.querySelector('.answer-credit')!).fontSize) }));
+  const sizes = await box.getByTestId('ask-answer').last().evaluate((e) => ({ answer: parseFloat(getComputedStyle(e.querySelector('p')!).fontSize), credit: parseFloat(getComputedStyle(e.querySelector('.answer-credit')!).fontSize) }));
   expect(sizes.credit).toBeCloseTo(sizes.answer * 0.75, 1);
 
   // 2. NatureServe only: no eBird text anywhere in the answer.
   await askOnce('Is it threatened?');
   await expect(credits).toHaveText('Conservation status: NatureServe Explorer');
-  expect(await box.getByTestId('ask-answer').innerText()).not.toMatch(/ebird/i);
+  expect(await box.getByTestId('ask-answer').last().innerText()).not.toMatch(/ebird/i);
 
-  // 3. Wikipedia only: no credit element at all.
+  // 3. Wikipedia only: no credit element at all. The thread keeps all three questions.
   await askOnce('What does it eat?');
-  await expect(box.getByTestId('ask-sources')).toContainText('Wikipedia');
-  await expect(box.getByTestId('answer-credits')).toHaveCount(0);
+  await expect(box.getByTestId('ask-turn').last().getByTestId('ask-sources')).toContainText('Wikipedia');
+  await expect(box.getByTestId('ask-turn').last().getByTestId('answer-credits')).toHaveCount(0);
+  await expect(box.locator('.ask-question')).toHaveText(['Seen in my state recently?', 'Is it threatened?', 'What does it eat?']);
+  // Inside the screen at phone width, and Escape closes it, back on the bird's page.
+  const size = await box.evaluate((e) => ({ right: e.getBoundingClientRect().right, bottom: e.getBoundingClientRect().bottom, w: window.innerWidth, h: window.innerHeight }));
+  expect(size.right).toBeLessThanOrEqual(size.w);
+  expect(size.bottom).toBeLessThanOrEqual(size.h);
+  await page.keyboard.press('Escape');
+  await expect(box).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/species\/Acanthis%20cabaret$/);
+});
+
+test('signed out, Ask on a bird’s page says it is for members and offers the way in', async ({ page }) => {
+  await page.route(/\/v1\//, (route) => route.abort());
+  await page.goto('./#/species/Acanthis%20cabaret');
+  const opener = page.getByTestId('about-bird').locator('[data-testid="ask-pill"], [data-testid="ask-open"]:not([hidden])');
+  await expect(opener).toBeVisible({ timeout: 60_000 });
+  await opener.click();
+  const sheet = page.getByTestId('ask-sheet');
+  await expect(sheet.getByTestId('ask-locked')).toHaveText('Asking is for members. Sign in or create an account.');
+  await expect(sheet.getByLabel('Your question')).toHaveCount(0);
+  await sheet.getByRole('link', { name: 'Sign in or create an account.' }).click();
+  await expect(page).toHaveURL(/#\/signin$/);
+  await expect(sheet).toHaveCount(0);
 });
 
 test('a browser without WebAssembly is told which browsers work, and no model byte is requested', async ({ browser }) => {
