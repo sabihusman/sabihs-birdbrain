@@ -1,9 +1,10 @@
 import type { AppController, Notice } from '../app/controller';
 import { el, clear } from './dom';
-import { hrefFor, noteInAppNavigation, parseHash, tabFor, type Route } from './router';
+import { hrefFor, noteInAppNavigation, parseHash, SIGHTINGS_VIEW_KEY, sightingsViewOf, tabFor, type Route } from './router';
 import { listenView } from './views/listen';
 import { recordingsView, recordingDetailView } from './views/recordings';
 import { speciesListView, speciesDetailView } from './views/species';
+import { sightingDetailView, sightingsListView } from './views/sightings';
 import { speciesHistoryView } from './views/species-history';
 import { mapView } from './views/map';
 import { settingsView } from './views/settings';
@@ -53,6 +54,7 @@ export interface ViewContext {
 const ICONS: Record<string, string> = {
   listen: '<svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
   recordings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>',
+  sightings: '<svg viewBox="0 0 24 24"><circle cx="7" cy="15.5" r="3.5"/><circle cx="17" cy="15.5" r="3.5"/><path d="M3.5 15.5 6 6h3l1.5 6M20.5 15.5 18 6h-3l-1.5 6M10.5 12h3"/></svg>',
   species: '<svg viewBox="0 0 24 24"><path d="M4 20c2-8 8-13 16-14-1 8-6 14-14 14H4zM4 20l6-6"/></svg>',
   map: '<svg viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg>',
   settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
@@ -64,7 +66,8 @@ export const WIDE_SCREEN = '(min-width: 1024px)';
 const TABS: Array<{ route: Route; label: string; icon: string }> = [
   { route: { name: 'listen' }, label: 'Listen', icon: 'listen' },
   { route: { name: 'recordings' }, label: 'Recordings', icon: 'recordings' },
-  { route: { name: 'species' }, label: 'Species', icon: 'species' },
+  // Sightings holds the Species list too, behind a switch (DECISIONS.md #209).
+  { route: { name: 'sightings' }, label: 'Sightings', icon: 'sightings' },
   { route: { name: 'map' }, label: 'Map', icon: 'map' },
   { route: { name: 'settings' }, label: 'Settings', icon: 'settings' },
 ];
@@ -228,6 +231,21 @@ export function mountApp(root: HTMLElement, controller: AppController, api: ApiC
     current?.dispose?.();
     clear(main);
     for (const [name, a] of tabLinks) a.classList.toggle('active', name === tabFor(route));
+    // The Sightings tab opens on the view used last: Sightings or Species (DECISIONS.md #209).
+    if (route.name === 'sightings' || route.name === 'species') {
+      try {
+        localStorage.setItem(SIGHTINGS_VIEW_KEY, route.name);
+      } catch {
+        /* private mode: the tab opens on Sightings */
+      }
+    }
+    let lastView: string | null = null;
+    try {
+      lastView = localStorage.getItem(SIGHTINGS_VIEW_KEY);
+    } catch {
+      /* as above */
+    }
+    tabLinks.get('sightings')?.setAttribute('href', hrefFor({ name: sightingsViewOf(lastView) }));
     switch (route.name) {
       case 'listen':
         current = listenView(ctx);
@@ -237,6 +255,12 @@ export function mountApp(root: HTMLElement, controller: AppController, api: ApiC
         break;
       case 'recording':
         current = recordingDetailView(ctx, route.id);
+        break;
+      case 'sightings':
+        current = sightingsListView(ctx);
+        break;
+      case 'sighting':
+        current = sightingDetailView(ctx, route.id);
         break;
       case 'species':
         current = speciesListView(ctx);

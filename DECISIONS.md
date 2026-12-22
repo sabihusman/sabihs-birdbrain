@@ -5272,3 +5272,33 @@ match the ios app whereever possible."
   verified here:** three listening tests (Focus, not-usual, no-flicker) found no bird in this Chrome, and a check
   against the unchanged code could not finish on a Mac busy with another session's tests. CI's Chromium has the final
   word on those.
+
+## 209. Sightings on the website: by day, a page per sighting, delete a day (batch 2 of #208)
+
+Dec 21, 2026. Sabih: "Same as iPhone" for how the website gets a list of sightings (the iPhone's #152, #168, #186).
+
+- **The tab:** "Species" is now "Sightings" (binoculars), with a Sightings | Species switch at the top of both views.
+  The switch is two links (`#/sightings`, `#/species`), so each view keeps its address and Back works; the tab opens
+  on the view used last (`birdbrain.sightings.view`, the iPhone's key). A sighting, the Species list, a species page
+  and its history all light the Sightings tab (`tabFor`).
+- **Sightings** (`#/sightings`): every sighting by the day it was last heard, newest first: the day ("Monday, December
+  21") with a trash button, then a card of rows (colour dot, name, "4:47 PM · 13 windows · sound only", confidence).
+  Empty: "No sightings yet". Foot: "Kept on this phone only."
+- **A sighting** (`#/sightings/<id>`): names, Confidence, Heard (with " – 4:52 PM" from a minute up), Windows, the
+  sound-only note, "About this bird" (the species page), Sound (play its saved recording from the identifying window,
+  or open the recording), Where (the map preview and location block), and "Delete this sighting" ("Its 13 windows
+  and saved sound are deleted too.").
+- **Delete a day:** the question counts first ("2 sightings and 1 recording will be deleted from this phone. This
+  can’t be undone."), then "Delete this day". `deleteDay` goes through `removeDetections` (#138): the day's sightings
+  with their windows, the day's recordings with their sound and windows, any other window heard that day; a sighting
+  across midnight is rebuilt from its other day's windows. The account's bird list follows through
+  `detections-changed`, as after any removal on the web (the iPhone leaves the account's list alone).
+- **Usage counts:** the pages `sightings` and `sighting` are counted by route name only, never the id (#120).
+- **Code:** `src/ui/views/sightings.ts`, `src/species/sighting-days.ts` (days, words), `getSighting`, `deleteSighting`,
+  `dayContents`, `deleteDay` in `src/storage/db.ts`, `SIGHTINGS_VIEW_KEY` in the router.
+- **Tests:** `tests/sightings-by-day.test.ts` (grouping, words against the Swift files, routes, deleting one sighting,
+  deleting a day with a sighting across midnight); e2e: the import test goes on through the tab, the switch, the
+  sighting's page and delete-a-day; four tests that tapped "Species" now tap Sightings then Species.
+- **Checked:** lint, typecheck, unit tests; in Chrome: the import test with the new steps, welcome, UX-audit
+  headings, no-WebAssembly, Help, header; screenshots of the list, a sighting, the question and Species. Batch 1's
+  CI run (b6d7537) passed in full, so its three listening tests were this Mac's Chrome, not the change.

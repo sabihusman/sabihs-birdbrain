@@ -18,6 +18,7 @@ import { speciesChip } from '../components/species-chip';
 import { foldHint } from '../components/rows';
 import { locationRecovery } from '../components/location-recovery';
 import { pageTitle } from '../components/page-title';
+import { sightingsSwitch } from './sightings';
 import { el, fmtDateTime, pct } from '../dom';
 import { hrefFor, speciesHref } from '../router';
 import { createMiniMap } from './map';
@@ -212,7 +213,8 @@ export function speciesListView(ctx: ViewContext): View {
   // Each bird's square is its own colour (src/species/colors.ts), not a status: say so once, above the list.
   const colourNote = el('p', { class: 'small muted colour-note', 'data-testid': 'colour-note' }, COLOUR_NOTE);
   const head = el('div', { class: 'page-head' }, pageTitle('Species'), scopeFold);
-  const root = el('div', null, head, bannerSlot, el('section', { class: 'card' }, input, chipRow, recovery.el, friendsNote, shareBox, toggle, statusNote, count), colourNote, list, el('div', { class: 'center', style: 'margin-top:12px' }, more));
+  // Species is the second view of the Sightings tab (DECISIONS.md #209).
+  const root = el('div', null, head, sightingsSwitch('species'), bannerSlot, el('section', { class: 'card' }, input, chipRow, recovery.el, friendsNote, shareBox, toggle, statusNote, count), colourNote, list, el('div', { class: 'center', style: 'margin-top:12px' }, more));
   return {
     el: root,
     dispose() {

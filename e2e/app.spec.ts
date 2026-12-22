@@ -132,7 +132,9 @@ test('first visit: the welcome layer shows before any download, the tabs work be
   const scroll = await page.evaluate(() => ({ sw: Math.max(document.documentElement.scrollWidth, document.querySelector('.app-scroll')?.scrollWidth ?? 0), iw: window.innerWidth }));
   expect(scroll.sw).toBeLessThanOrEqual(scroll.iw);
   // The tabs keep working behind the layer, and the species list loads without the model.
-  await page.getByRole('link', { name: 'Species' }).click();
+  // Species is the second view of the Sightings tab (DECISIONS.md #209).
+  await page.locator('nav.tabs').getByRole('link', { name: 'Sightings' }).click();
+  await page.getByTestId('sightings-switch-species').click();
   await page.getByRole('searchbox', { name: 'Search species' }).fill('redpoll');
   await expect(page.getByTestId('species-list')).toContainText('Lesser Redpoll');
   await page.getByRole('link', { name: 'Listen' }).click();
@@ -256,7 +258,7 @@ test('loads the model and identifies the bundled BirdNET sample clip played as t
 
   await page.goto('./');
   await expect(page.getByRole('heading', { name: 'Sabih’s Birdbrain' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Species' })).toBeVisible();
+  await expect(page.locator('nav.tabs').getByRole('link', { name: 'Sightings' })).toBeVisible();
 
   const status = page.getByTestId('model-status');
   await expect(status, logs.join('\n')).toContainText('Model ready', { timeout: 200_000 });
@@ -265,7 +267,9 @@ test('loads the model and identifies the bundled BirdNET sample clip played as t
   await expect(page.getByTestId('results'), logs.join('\n')).toContainText('Redpoll');
 
   // Offline species browser works from the bundled label list.
-  await page.getByRole('link', { name: 'Species' }).click();
+  // Species is the second view of the Sightings tab (DECISIONS.md #209).
+  await page.locator('nav.tabs').getByRole('link', { name: 'Sightings' }).click();
+  await page.getByTestId('sightings-switch-species').click();
   await page.getByRole('searchbox', { name: 'Search species' }).fill('redpoll');
   await expect(page.getByTestId('species-list')).toContainText('Lesser Redpoll');
 
@@ -883,6 +887,51 @@ test('imports a recording, analyses it and explains an identification', async ({
   await page.goto('./#/species/Acanthis%20cabaret');
   await expect(page.locator('.kv')).toContainText('Sightings', { timeout: 30_000 });
   await expect(page.getByRole('heading', { name: 'Recordings' })).toBeVisible();
+
+  // Sightings (DECISIONS.md #209). The tab opens on the view used last, here Species; the switch goes to Sightings.
+  const tab = page.locator('nav.tabs').getByRole('link', { name: 'Sightings' });
+  await expect(tab).toHaveClass(/active/); // a species page sits under the Sightings tab
+  await tab.click();
+  await expect(page).toHaveURL(/#\/species$/);
+  await expect(page.getByTestId('sightings-switch-species')).toHaveAttribute('aria-current', 'page');
+  await page.getByTestId('sightings-switch-sightings').click();
+  await expect(page).toHaveURL(/#\/sightings$/);
+  await expect(page.getByTestId('page-title')).toHaveText('Sightings');
+  // By day: one heading with its delete button, the bird's row with its time and confidence.
+  await expect(page.getByTestId('day-heading')).toHaveCount(1);
+  // The sample clip gives two sightings (Lesser and Common Redpoll), most confident first here as both began together.
+  const row = page.getByTestId('sighting-row').filter({ hasText: 'Lesser Redpoll' });
+  await expect(row).toHaveCount(1);
+  await expect(page.getByTestId('sightings-day')).toHaveCount(1);
+  await expect(row).toContainText(/\d+%/);
+  // Now the tab remembers Sightings.
+  await page.goto('./#/listen');
+  await tab.click();
+  await expect(page).toHaveURL(/#\/sightings$/);
+  // The sighting's page: names, numbers, its sound, where, and the way to the bird's page.
+  await row.click();
+  await expect(page).toHaveURL(/#\/sightings\/.+/);
+  await expect(page.getByTestId('sighting-title')).toHaveText('Lesser Redpoll');
+  await expect(page.getByTestId('sighting-card')).toContainText('Confidence');
+  await expect(page.getByTestId('sighting-card')).toContainText('Heard');
+  await expect(page.getByTestId('sighting-play')).toBeVisible();
+  await expect(page.getByTestId('sighting-location').getByTestId('map-preview')).toBeVisible();
+  await expect(tab).toHaveClass(/active/);
+  await expect(page.getByTestId('sighting-about')).toHaveAttribute('href', '#/species/Acanthis%20cabaret');
+  expect(await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.querySelector('.app-scroll')?.scrollWidth ?? 0) - window.innerWidth)).toBeLessThanOrEqual(0);
+  // Delete the whole day: the question counts what goes; Cancel keeps it; then the day, its sighting and recording go.
+  await page.goto('./#/sightings');
+  await page.getByTestId('day-delete').click();
+  const sheet = page.getByTestId('delete-day-sheet');
+  await expect(sheet).toContainText(/^Delete everything from \w+, \w+ \d+\?/);
+  await expect(sheet).toContainText(/\d+ sightings? and 1 recording will be deleted from this phone\. This can’t be undone\./);
+  await sheet.getByTestId('choice-cancel').click();
+  await expect(row).toHaveCount(1);
+  await page.getByTestId('day-delete').click();
+  await page.getByTestId('delete-day-sheet').getByTestId('choice-delete').click();
+  await expect(page.getByTestId('sightings-empty')).toContainText('No sightings yet');
+  await page.goto('./#/recordings');
+  await expect(page.getByTestId('recordings-list')).toContainText('No recordings yet');
 });
 
 test('approved member (cached session, API unreachable) gets the ID card, a clip and the sighting history', async ({ page }) => {
@@ -1692,7 +1741,9 @@ test('a browser without WebAssembly is told which browsers work, and no model by
   await page.waitForTimeout(2000);
   expect(modelRequests).toEqual([]);
   // The rest of the app still works, and the text fits at 320 px in both themes.
-  await page.getByRole('link', { name: 'Species' }).click();
+  // Species is the second view of the Sightings tab (DECISIONS.md #209).
+  await page.locator('nav.tabs').getByRole('link', { name: 'Sightings' }).click();
+  await page.getByTestId('sightings-switch-species').click();
   await page.getByRole('searchbox', { name: 'Search species' }).fill('redpoll');
   await expect(page.getByTestId('species-list')).toContainText('Lesser Redpoll');
   await page.setViewportSize({ width: 320, height: 640 });
@@ -3623,7 +3674,7 @@ test('UX-audit tidy-up: page headings, the status said once, Settings jump butto
     await expect(page.getByTestId('card-model-status')).toBeHidden();
     await expect(title).toHaveCount(0);
     // The four other main pages each open with their name.
-    for (const [hash, name] of [['recordings', 'Recordings'], ['species', 'Species'], ['map', 'Map'], ['settings', 'Settings']] as const) {
+    for (const [hash, name] of [['recordings', 'Recordings'], ['sightings', 'Sightings'], ['species', 'Species'], ['map', 'Map'], ['settings', 'Settings']] as const) {
       await page.goto(`./#/${hash}`);
       await expect(title, `${theme} ${hash}`).toHaveText(name);
       expect(await title.evaluate((e) => e.tagName)).toBe('H1');

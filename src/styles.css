@@ -537,6 +537,25 @@ button.row-item, a.row-item, label.row-item { cursor: pointer; }
 .segmented { display: flex; gap: 4px; margin: var(--space-3) 0 var(--space-2); padding: 4px; border-radius: var(--radius-pill); background: var(--surface-2); border: 1px solid var(--line); }
 .segmented [role="tab"] { flex: 1; min-height: 44px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--muted); font-weight: var(--weight-semibold); font-size: var(--text-md); }
 .segmented [role="tab"][aria-selected="true"] { background: var(--card); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
+/* The same switch made of links: the Sightings tab's two views (DECISIONS.md #209). */
+.segmented-links { margin-top: 0; }
+.segmented-links a { flex: 1; min-height: 44px; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-pill); color: var(--muted); font-weight: var(--weight-semibold); text-decoration: none; }
+.segmented-links a[aria-current="page"] { background: var(--card); color: var(--text); box-shadow: 0 0 0 1px var(--line); }
+/* Sightings by day: a heading with its delete button, then the day's rows in one card. */
+.day-heading { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); margin: var(--space-3) 2px var(--space-1); }
+.day-heading h2 { margin: 0; font-size: var(--text-md); color: var(--muted); }
+.day-delete { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--error); cursor: pointer; }
+.day-delete svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.day-card { gap: 0; padding: 0 var(--space-3); }
+.day-card .sighting-row { display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: 10px 0; border: 0; border-radius: 0; background: transparent; }
+.day-card .sighting-row + .sighting-row { border-top: 1px solid var(--line); }
+.sighting-row::after { content: "›"; color: var(--muted); font-size: var(--text-lg); }
+.sighting-names { flex: 1; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.sighting-conf { font-weight: var(--weight-semibold); }
+.swatch.round { border-radius: 50%; }
+.sighting-title { margin: 0; font-size: var(--text-xl); }
+.empty-state { text-align: center; padding: var(--space-4) var(--space-3); }
+.empty-state h2 { margin: 0 0 var(--space-1); }
 .map-count { margin: 0 2px var(--space-2); overflow-wrap: anywhere; }
 .link-button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; border: 0; background: transparent; color: var(--accent); font: inherit; font-weight: var(--weight-semibold); text-decoration: underline; vertical-align: middle; }
 .map-places-status { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; margin: 0 0 var(--space-2); padding: 8px 12px; border-radius: var(--radius-control); background: var(--surface-2); border-left: 4px solid var(--warn); font-size: var(--text-sm); }

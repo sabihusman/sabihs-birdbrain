@@ -351,6 +351,49 @@ export async function removeDetections(match: (d: DetectionRecord) => boolean, o
   return plan;
 }
 
+// One sighting, one day (DECISIONS.md #209; the iPhone app's #152 and #168) --------------
+
+export async function getSighting(id: string): Promise<SightingRecord | undefined> {
+  const db = await getDB();
+  const row = await db.get('sightings', id);
+  return row ? renamed(row) : undefined;
+}
+
+/**
+ * Delete one sighting with its windows; an auto-saved clip left with no bird goes with it. A sighting saved before
+ * its windows were linked to it (DB version 3) has none to find, so its row is removed directly.
+ */
+export async function deleteSighting(id: string): Promise<void> {
+  await removeDetections((d) => d.sightingId === id);
+  const db = await getDB();
+  await db.delete('sightings', id);
+}
+
+/** What a day holds: sightings last heard that day and recordings made that day. `range` is [start, end) in ms. */
+export async function dayContents(range: readonly [number, number]): Promise<{ sightings: number; recordings: number }> {
+  const db = await getDB();
+  const within = IDBKeyRange.bound(range[0], range[1], false, true);
+  return { sightings: await db.countFromIndex('sightings', 'by-last', within), recordings: await db.countFromIndex('recordings', 'by-created', within) };
+}
+
+/**
+ * Delete everything from one day: its sightings with their windows, its recordings with their sound and windows, and
+ * any other window heard that day. A sighting from another day that lost windows is rebuilt from the rest (a sighting
+ * across midnight keeps its other day's windows), or goes if none are left. Returns what `dayContents` counted.
+ */
+export async function deleteDay(range: readonly [number, number]): Promise<{ sightings: number; recordings: number }> {
+  const db = await getDB();
+  const within = IDBKeyRange.bound(range[0], range[1], false, true);
+  const sightingIds = new Set(await db.getAllKeysFromIndex('sightings', 'by-last', within));
+  const recordingIds = new Set(await db.getAllKeysFromIndex('recordings', 'by-created', within));
+  await removeDetections((d) => (d.time >= range[0] && d.time < range[1]) || (!!d.sightingId && sightingIds.has(d.sightingId)) || (!!d.recordingId && recordingIds.has(d.recordingId)), { alsoRecordings: [...recordingIds] });
+  // Sightings with no linked window (saved before DB version 3) were not reached through their windows.
+  const tx = db.transaction('sightings', 'readwrite');
+  for (const id of sightingIds) await tx.store.delete(id);
+  await tx.done;
+  return { sightings: sightingIds.size, recordings: recordingIds.size };
+}
+
 /** "Remove from my birds" on a species page: every window of the bird on this phone, under any of its names. */
 export function removeSpecies(scientific: string, dryRun = false): Promise<RemovalPlan> {
   const names = new Set(storedNames(scientific));

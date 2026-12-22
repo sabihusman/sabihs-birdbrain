@@ -64,6 +64,10 @@ Key modules:
 - The website follows the iPhone app where it can (DECISIONS.md #208 has the plan and what is done). Ask is a chat
   sheet opened from "Ask" on a bird's picture (`src/ui/components/ask-sheet.ts`: species page, Focus's large card);
   `ask-box.ts` remains on a recording's page. e2e without Playwright's Chromium: `PLAYWRIGHT_CHANNEL=chrome`.
+- Sightings tab (DECISIONS.md #209): `#/sightings` (by day, delete-a-day) and `#/sightings/<id>` in
+  `src/ui/views/sightings.ts`; the Species list (`#/species`) is its second view behind `sightingsSwitch`; the tab
+  opens on the view used last. Day rules and words: `src/species/sighting-days.ts`; `deleteDay` / `deleteSighting`
+  in `src/storage/db.ts`.
 - Removing birds (DECISIONS.md #138): `removeSpecies` / `removeListenBirds` / `removeDetections` in `src/storage/db.ts`
   (a sighting with windows left is rebuilt, never orphaned), the species page's "Remove from my birds", and the
   recording Delete sheet (`src/ui/components/choice-sheet.ts`, words in `src/ui/remove-birds-text.ts`).
