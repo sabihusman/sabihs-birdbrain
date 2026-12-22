@@ -33,6 +33,26 @@ nonisolated enum RecordingText {
     }
 }
 
+/// The playback line over a sound's picture (a recording's, #188, or a species clip's, #206): one shape, moved on every
+/// screen refresh while `url` plays (#191: a new shape each frame, as at first, made it stutter).
+struct PlaybackLine: View {
+    let player: ClipPlayer
+    let url: URL
+    let durationSec: Double
+    let width: CGFloat
+
+    var body: some View {
+        TimelineView(.animation(paused: player.playing != url)) { context in
+            let at = player.playing == url && durationSec > 0 ? min(1, player.currentTime / durationSec) : nil
+            Rectangle().fill(.white.opacity(0.9)).frame(width: 2)
+                .offset(x: (at ?? 0) * width - 1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .opacity(at == nil ? 0 : 1)
+                .animation(nil, value: context.date)
+        }
+    }
+}
+
 /// The whole recording as a spectrogram (the web app's Spectrogram card): a strip per bird found in each window along
 /// the top with a light wash of its colour, the playback line, and a tap to play from there.
 struct RecordingSpectrogram: View {
@@ -52,16 +72,7 @@ struct RecordingSpectrogram: View {
                 ZStack {
                     if let picture { Image(decorative: picture, scale: 1).resizable().interpolation(.medium) } else { Color.black }
                     Canvas { ctx, size in draw(&ctx, size) }
-                    // The playback line: one shape, moved on every screen refresh while this recording plays (#191: a new
-                    // shape each frame, as at first, made it stutter).
-                    TimelineView(.animation(paused: player.playing != url)) { context in
-                        let at = player.playing == url && durationSec > 0 ? player.currentTime / durationSec : nil
-                        Rectangle().fill(.white.opacity(0.9)).frame(width: 2)
-                            .offset(x: (at ?? 0) * geo.size.width - 1)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .opacity(at == nil ? 0 : 1)
-                            .animation(nil, value: context.date)
-                    }
+                    PlaybackLine(player: player, url: url, durationSec: durationSec, width: geo.size.width)
                 }
                 .contentShape(Rectangle())
                 .onTapGesture { p in

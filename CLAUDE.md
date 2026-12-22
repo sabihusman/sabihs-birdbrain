@@ -51,7 +51,8 @@ Key modules:
 - BirdNET+ V3.0 is the default for registered accounts (approved or pending; V2.4 when signed out or chosen; DECISIONS.md
   #133, #136): Settings › Detection › "Bird model" (`model-choice.ts`, `effectiveModel`/`isRegistered` in `src/app/access.ts`).
   Saved birds show under the running model's name through `src/species/names.ts` and `v24-names.json`
-  (`scripts/prepare-names-v3.mts`); read stored names through `src/storage/db.ts`, never raw. The server's Ask knows
+  (`scripts/prepare-names-v3.mts`); read stored names through `src/storage/db.ts`, never raw (`renamed()` also gives
+  the running model's English name, #211). The server's Ask knows
   both lists (`addV3Labels`, `LABELS_V3_PATH`); `src/model/v3.ts`, `v3-runner.ts` (ONNX Runtime Web, worker only),
   `src/audio/resample-32k.ts`; `AppController.setModel()` restarts the worker (`InferenceClient.restart()`). Weights are
   not in git: `scripts/fetch-model-v3.sh`, then `scripts/server/publish-model.sh --version birdnet-v3.0`. Keep
@@ -61,6 +62,23 @@ Key modules:
   iPhones cannot (no Vibration API, switch-tick workaround closed in iOS 26.5): do not re-add it. The flash sets plain
   styles and a Web Animations fade (no CSS variables or `color-mix()`, #137); Settings › Detection › "Show me" plays it.
   Auto-save uses the confidence threshold itself (`sanitize()` sets `autoSaveMinConfidence` to `threshold`, #137).
+- The website follows the iPhone app where it can (DECISIONS.md #208 has the plan and what is done). Ask is a chat
+  sheet opened from "Ask" on a bird's picture (`src/ui/components/ask-sheet.ts`: species page, Focus's large card);
+  `ask-box.ts` remains on a recording's page. e2e without Playwright's Chromium: `PLAYWRIGHT_CHANNEL=chrome`.
+- Sightings tab (DECISIONS.md #209): `#/sightings` (by day, delete-a-day) and `#/sightings/<id>` in
+  `src/ui/views/sightings.ts`; the Species list (`#/species`) is its second view behind `sightingsSwitch`; the tab
+  opens on the view used last. Day rules and words: `src/species/sighting-days.ts`; `deleteDay` / `deleteSighting`
+  in `src/storage/db.ts`.
+- Recordings by day (DECISIONS.md #210): `recordingsView` lists a card per recording under day headings
+  (`groupByDayOf`, `dayHeading` / `confirmDeleteDay` from `sightings.ts`, words in `src/species/recording-text.ts`);
+  Delete offers "keep the birds" (`deleteRecordingKeepBirds`); a tap on a spectrogram or clip picture plays from there.
+- Listen follows the iPhone (DECISIONS.md #212): `LocationManager.recheck()` every 5 min and back on screen while
+  listening (1 km or a new week changes the filter); the chime (`chime()` in `bird-alert.ts`, setting `birdSound`);
+  the live spectrogram draws by `src/ui/viz/display-clock.ts`; no waveform outside BirdAmp; `holdingStill` in
+  `listen.ts` keeps open visuals in place when a card arrives.
+- 3D view on Listen (DECISIONS.md #213): `src/ui/viz3d/` (`scene3d.ts` ports the iPhone's `Scene3D.swift`,
+  `renderer3d.ts` WebGL 1, `view.ts` `BirdField3D` with labels); in the confidence chart's place in Consolidated;
+  `FrameMeter` puts the chart back on a slow phone. After changing `Scene3D.swift`, change `scene3d.ts` to match.
 - Removing birds (DECISIONS.md #138): `removeSpecies` / `removeListenBirds` / `removeDetections` in `src/storage/db.ts`
   (a sighting with windows left is rebuilt, never orphaned), the species page's "Remove from my birds", and the
   recording Delete sheet (`src/ui/components/choice-sheet.ts`, words in `src/ui/remove-birds-text.ts`).
@@ -296,8 +314,10 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               Species: a Sightings | Species switch in the Sightings tab; Species/SpeciesList.swift (web
                               search, list-scope, local list) and SpeciesBrowser.swift (#186).
                               Account banner (signed out) and share switch there: Friends/ShareBirds.swift (#205).
+                              ✓ there opens the bird's page at its ID card: SpeciesCardLink, SpeciesPage(toCard:) (#207).
                               Species clips (members): Species/SpeciesClips.swift (web clips.ts rules, SpeciesClipRecord, one
-                              WAV per bird in Application Support/Clips), Audio/LiveRing.swift, SpeciesIDCard.swift (#187).
+                              WAV per bird in Application Support/Clips), Audio/LiveRing.swift, SpeciesIDCard.swift (#187);
+                              its picture shares PlaybackLine and tap-to-jump with a recording's (#206).
                               Recording spectrogram: Recordings/RecordingSpectrogram.swift (strips per window, seek; #188).
                               Help: Settings/HelpView.swift ("How it works", the web app's Help made true for the iPhone; #189).
                               Picked place: Location/PlacePicker.swift (Apple Maps town search), LocationService.picked is the

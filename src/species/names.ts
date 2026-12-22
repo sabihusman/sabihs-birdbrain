@@ -57,10 +57,15 @@ export function setCommonNames(fn: (scientific: string) => string | undefined): 
   commonOf = fn;
 }
 
-/** A stored row as the app shows it: under the running model's name (and English name), unchanged otherwise. */
+/**
+ * A stored row as the app shows it: under the running model's name and English name, unchanged otherwise. The English
+ * name follows the model even when the scientific name is the same in both (V2.4's "Common Redpoll" and "Gray Catbird"
+ * are V3.0's "Redpoll" and "Grey Catbird", 1,075 birds in all), so a bird saved with either model has one name
+ * (DECISIONS.md #211, the iPhone app's #193 and #197).
+ */
 export function renamed<T extends { scientific: string; common: string; label?: string }>(row: T): T {
   const scientific = canonicalName(row.scientific);
-  if (scientific === row.scientific) return row;
   const common = commonOf(scientific) ?? row.common;
+  if (scientific === row.scientific && common === row.common) return row;
   return { ...row, scientific, common, ...(row.label === undefined ? {} : { label: `${scientific}_${common}` }) };
 }

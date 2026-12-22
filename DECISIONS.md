@@ -5201,3 +5201,217 @@ Dec 21, 2026. Sabih: "Start the species page banner and share switch" (#186 left
   signed out, against the fake server); 176 tests pass. In the simulator, signed out: both buttons open their form, ×
   hides the banner and it stays hidden after reopening. The switch was only drawn with made-up accounts (on, off, not
   known yet), not used on the real server.
+
+## 206. Playback line and tap-to-jump on a species clip (iPhone)
+
+Dec 21, 2026. Sabih: "Start the playback line and tap-to-jump on species clips" (#187 left both as Not done).
+
+- **What it does:** on the Species ID card, a white line crosses the clip's picture while it plays, and a tap plays
+  from that point, playing or stopped. The caption adds "Tap to play from there."
+- **Same as a recording's picture (#188), a little different from the web app:** there a tap on a stopped clip moves
+  the line and waits for Play (`clip-card.ts`); the iPhone's two pictures both play at once.
+- **Code:** `PlaybackLine` (out of `RecordingSpectrogram`, now used by both), `ClipCard`, `ClipPlayer.play(_:from:)`.
+  While Listen has the microphone it still says "Stop listening to play it."
+- **Checked:** `JumpInSoundTests` (from stopped, back while playing, stop; 177 tests pass). On the iPhone Air
+  simulator, the Redpoll's 7 s clip: a tap a quarter in started there, the line kept pace with the sound over three
+  pictures, and went at the end.
+
+## 207. The ✓ in the iPhone's Species list opens the Species ID card
+
+Dec 21, 2026. Sabih: "Start the ✓ in the Species list" (#186, #187 left it as Not done).
+
+- **What it does (the web app's `spotted-tick`):** for members, ✓ on a bird you have spotted opens its page at the
+  Species ID card. For anyone else it shows "Sign in to unlock the species ID card." under that row, with "Sign in or
+  create an account" (or the waiting-for-approval words). The rest of the row still opens the page at the top.
+- **Staying on the card:** About this bird sits above it (#203) and its text arrives later, so the page scrolls to the
+  card when it opens and again when Wikipedia has answered, unless the reader has started scrolling.
+- **Scrolling in a `List`:** only `.top` worked as wanted; an anchor of 0.1 put the card mid-screen. `.top` puts the
+  card's first row under the page's bar, so its heading is just out of sight; the card then fits the screen.
+- **Code:** `SpeciesCardLink`, `SpeciesPage(toCard:)`, `SpeciesBrowser.tick`, a `NavigationPath` in `SightingsView`.
+  VoiceOver has "Open the species ID card" as an action on the row.
+- **Checked:** by hand on the iPhone Air simulator: as a member with the Wikipedia pages saved and with none saved,
+  signed out (the note), and the row itself. 177 tests pass; there is no automatic test of the scroll.
+
+## 208. The website follows the iPhone app: the plan, and batch 1 (Ask on the bird's picture, About this bird first)
+
+Dec 21, 2026. Sabih: "There is a lot of stuff that I have refined on the iOS app. I would like the web-based app to
+match the ios app whereever possible."
+
+- **Where the iPhone is ahead** (from #146–#207, each checked against `src/`), in the order to build:
+  1. *Bird page and Ask (this entry).*
+  2. *Sightings:* the Species tab becomes Sightings with a Sightings | Species switch (#152, #186), a page per
+     sighting, and delete-a-day (#168). Sabih chose "Same as iPhone".
+  3. *Recordings by day* with delete-a-day (he chose by day over #97's by-bird cards), the iPhone's three delete
+     choices with "keep the birds" (#157, #195), the playback line and tap-to-play on a clip's picture (#206).
+  4. *One name per bird, V3.0's* (#193, #197), in place of #136's show-under-the-running-model.
+  5. *Listen:* the location filter kept right during a long listen (#199), a smooth spectrogram (#191), the page
+     holding still under the visuals (#169, #170), a chime when a bird is found (#153), no waveform (#166).
+  6. *The 3D view* in the chart's place (#165–#170), last, measured: the bird model uses the same graphics chip on the
+     web, so a device it slows keeps the line chart. Sabih chose "Yes, but last".
+- **Cannot match:** listening with the screen off, the widget, vibration on iPhones (#134), Apple Maps.
+- **Batch 1, done:** a bird's page opens with "About this bird"; its picture carries the translucent "Ask" (as #175,
+  #203), which opens a chat sheet from the bottom: the bird's photo and names, "Ask anything about this bird…", the
+  iPhone's four questions to tap, then a thread (question in an accent bubble, answer in a card with its sources and
+  the eBird / NatureServe credit of #66), a text box with a send arrow (Enter sends), and the "Sends: …" note. Signed
+  out it says "Asking is for members." with the way in; waiting accounts get the approval words. Focus's large card
+  on Listen has the same "Ask" on its photo. With no Wikipedia picture, a plain "Ask about this bird" button stands
+  in. The species page's Ask box is gone; a recording's page keeps its box (as the iPhone, #194).
+- **Not done in this batch:** Listen's small list cards (64 px thumbnails) have no "Ask": the iPhone's list cards have
+  big photos, and making the web's the same is a look change to settle with Sabih. The Wikipedia sections stay folded
+  inside the About card (the iPhone puts them after the ID card).
+- **Code:** `src/ui/components/ask-sheet.ts` (`openAskSheet`, `askPill`, the words), `about-bird.ts` (`onAsk`),
+  `result-card.ts`, `views/species.ts`. Escape closes the sheet wherever the focus is (found by the test: the send
+  button drops the focus when it is disabled).
+- **Also fixed:** every sheet's ✕ was cream on beige in the light theme (`.layout-sheet-close` now uses the text
+  colour).
+- **Tests:** `tests/ask-sheet.test.ts` (the sent note, the locked words, the words against `AskSheet.swift`); e2e: the
+  credits test now asks three questions through the sheet, and a new signed-out test. `PLAYWRIGHT_CHANNEL=chrome` runs
+  the e2e tests in an installed Chrome where Playwright's Chromium is not downloaded.
+- **Checked on this Mac:** lint, typecheck, 503 unit tests; in Chrome: both Ask tests, import-and-explain, the member
+  ID card, the layout picker and sheet, the header test; screenshots of the page and sheet in both themes. **Not
+  verified here:** three listening tests (Focus, not-usual, no-flicker) found no bird in this Chrome, and a check
+  against the unchanged code could not finish on a Mac busy with another session's tests. CI's Chromium has the final
+  word on those.
+
+## 209. Sightings on the website: by day, a page per sighting, delete a day (batch 2 of #208)
+
+Dec 21, 2026. Sabih: "Same as iPhone" for how the website gets a list of sightings (the iPhone's #152, #168, #186).
+
+- **The tab:** "Species" is now "Sightings" (binoculars), with a Sightings | Species switch at the top of both views.
+  The switch is two links (`#/sightings`, `#/species`), so each view keeps its address and Back works; the tab opens
+  on the view used last (`birdbrain.sightings.view`, the iPhone's key). A sighting, the Species list, a species page
+  and its history all light the Sightings tab (`tabFor`).
+- **Sightings** (`#/sightings`): every sighting by the day it was last heard, newest first: the day ("Monday, December
+  21") with a trash button, then a card of rows (colour dot, name, "4:47 PM · 13 windows · sound only", confidence).
+  Empty: "No sightings yet". Foot: "Kept on this phone only."
+- **A sighting** (`#/sightings/<id>`): names, Confidence, Heard (with " – 4:52 PM" from a minute up), Windows, the
+  sound-only note, "About this bird" (the species page), Sound (play its saved recording from the identifying window,
+  or open the recording), Where (the map preview and location block), and "Delete this sighting" ("Its 13 windows
+  and saved sound are deleted too.").
+- **Delete a day:** the question counts first ("2 sightings and 1 recording will be deleted from this phone. This
+  can’t be undone."), then "Delete this day". `deleteDay` goes through `removeDetections` (#138): the day's sightings
+  with their windows, the day's recordings with their sound and windows, any other window heard that day; a sighting
+  across midnight is rebuilt from its other day's windows. The account's bird list follows through
+  `detections-changed`, as after any removal on the web (the iPhone leaves the account's list alone).
+- **Usage counts:** the pages `sightings` and `sighting` are counted by route name only, never the id (#120).
+- **Code:** `src/ui/views/sightings.ts`, `src/species/sighting-days.ts` (days, words), `getSighting`, `deleteSighting`,
+  `dayContents`, `deleteDay` in `src/storage/db.ts`, `SIGHTINGS_VIEW_KEY` in the router.
+- **Tests:** `tests/sightings-by-day.test.ts` (grouping, words against the Swift files, routes, deleting one sighting,
+  deleting a day with a sighting across midnight); e2e: the import test goes on through the tab, the switch, the
+  sighting's page and delete-a-day; four tests that tapped "Species" now tap Sightings then Species.
+- **Checked:** lint, typecheck, unit tests; in Chrome: the import test with the new steps, welcome, UX-audit
+  headings, no-WebAssembly, Help, header; screenshots of the list, a sighting, the question and Species. Batch 1's
+  CI run (b6d7537) passed in full, so its three listening tests were this Mac's Chrome, not the change.
+
+## 210. Recordings by day, "keep the birds", a tap on a picture plays (batch 3 of #208)
+
+Dec 21, 2026. Sabih: "By day, as iPhone" for the website's Recordings (the iPhone's #157, #168, #188, #206).
+
+- **By day:** Recordings lists every recording under its day ("Monday, December 21", newest first), each day with
+  the trash button and the same question as on Sightings (`confirmDeleteDay`, #209). One card per recording: its top
+  bird (else its name), "birdnet-sample · Dec 21, 2026, 11:42 PM · 0:03 · 281 KB · import · 95%", up to three birds
+  with their bars, "Also: …" for the rest; "Not analysed yet · open it to find the birds" or "No bird found" when it
+  has none. An auto-saved window reads "kept while listening". This replaces one card per bird (#97):
+  `recording-groups.ts` is gone. A file's own name moves to the line under the title when a bird takes the title
+  (the iPhone drops it there; kept on the web so an import can still be told apart).
+- **Deleting a recording** asks as the iPhone does: "Delete the sound and its birds" or "Delete the sound, keep the
+  birds" ("Keep the birds: they stay in Sightings without this sound. Or remove them with it."). After a listen that
+  heard the same birds again, the third choice from #138 is still first. With no bird in it: "The sound file is
+  deleted from this phone." and one Delete. `deleteRecordingKeepBirds` clears `recordingId` / `offsetSec` on its
+  windows and sightings in one transaction; the sighting's page then shows no Sound card.
+- **A tap on a picture plays from there**, playing or stopped: a recording's spectrogram ("Tap to play from there.")
+  and a member's species clip (`clip-card.ts`), where a tap on a stopped clip used to move the line and wait (#206
+  noted the difference).
+- **Tests:** `tests/recordings-by-day.test.ts` (days, the card's words, the delete words against
+  `RecordingsView.swift`, keep-the-birds in the database); e2e "Recordings by day…" (two imports: cards, keep the
+  birds, with its birds, delete a day); the listen-and-remove test now finds cards, not groups.
+- **Checked:** lint, typecheck, 509 unit tests; in Chrome the new e2e test and the import test; screenshots in both
+  themes. Not run here: the listening tests (CI only, see #209).
+
+## 211. One name per bird on the website: the English name follows the model too (batch 4 of #208)
+
+Dec 22, 2026. Sabih: "Start it" (one name per bird, the iPhone's #193 and #197).
+
+- **What was missing:** #136 already shows a saved bird under the running model's scientific name. But 1,075 birds
+  have the same scientific name in both models and another English one (V2.4's "Common Redpoll" and "Gray Catbird"
+  are V3.0's "Redpoll" and "Grey Catbird"), and those rows kept the English name they were saved with. So a member on
+  V3.0 with birds saved by V2.4 saw "Common Redpoll" beside "Redpoll" for one bird.
+- **Now:** `renamed()` in `src/species/names.ts` also takes the running model's English name (and rebuilds the
+  label). Every read of saved birds already goes through it (`src/storage/db.ts`, the recording cards), so
+  Sightings, Recordings, the map, exports and the species clip all follow. Nothing stored changes.
+- **Not the iPhone's way, on purpose:** the iPhone rewrites what is stored to V3.0's names and shows them even with
+  V2.4 running. The website keeps #136 (Sabih's option 2): stored names stay, and the name shown is the running
+  model's, so a registered account that chose the smaller V2.4, and every signed-out visitor, reads V2.4's names in
+  Listen, Species and their saved birds alike. Showing V3.0's names with V2.4 running was looked at and left: Listen,
+  the Species list, the ticks, BirdAmp's library and the bird-found alert all compare against the running model's
+  list, and signed-out visitors would have to fetch V3.0's 690 KB name list for it.
+- **Tests:** `tests/names.test.ts` (English-only renames from the real V3.0 list, the three redpolls read as one, an
+  unchanged row comes back itself). e2e "BirdNET+ V3.0 for registered accounts" still expects "Common Redpoll" on
+  the page with V2.4 chosen.
+- **Checked:** lint, typecheck, 510 unit tests.
+
+## 212. Listen on the website follows the iPhone: location on long listens, a chime, a smooth spectrogram, no waveform, visuals that hold still (batch 5 of #208)
+
+Dec 22, 2026. Sabih: "Start Listen" (the iPhone's #199, #153, #191, #166, #169).
+
+- **Location during a long listen (#199):** the website took one fix per page load. Now, while listening, the
+  position is read again every 5 minutes, when the page comes back on screen, and on a Start after BirdAmp's pause
+  (`LocationManager.recheck`, a fix at most a minute old). The filter is worked out again only when the phone is 1 km
+  or more from where it was worked out, or a new BirdNET week has begun (`needsRefilter`, `RECHECK_MS`,
+  `REFILTER_KM`); otherwise nothing changes and nothing is announced. No fix: the place stays and only a new week
+  changes it. A typed or picked place is never replaced. Unlike the iPhone the website cannot check with the screen
+  off (the browser stops it), so "back on screen" is the check that matters on a phone.
+- **A chime when a bird is found (#153):** the iPhone's two notes, E6 then A6, 90 ms each, soft edges, a quarter of
+  full scale, at the same moments as the flash (`NewBirdTracker`). Made with Web Audio on the context listening
+  already runs (`AudioEngine.audioContext`), so no file and no change to the CSP. Its own switch, Settings ›
+  Detection › "Play a sound when a bird is found" (`birdSound`, on by default as on the iPhone); "Show me" plays it
+  too. Not checked on an iPhone: whether Safari plays it while the microphone is open, and how loud.
+- **A smooth spectrogram (#191):** the picture was redrawn each frame but only moved when sound arrived, about ten
+  times a second. `DisplayClock` (`src/ui/viz/display-clock.ts`) is the iPhone's clock: real speed, nudged toward two
+  deliveries behind the newest sound, never past it. `SpectrogramView` keeps one extra second of columns and draws
+  the part the clock shows; marks and the dashed box follow the same clock. BirdAmp's strip is the same view.
+- **No waveform on Listen (#166):** "See the sound" opens on the spectrogram. BirdAmp keeps the waveform as its
+  oscilloscope (`WaveformView` is drawn only there).
+- **The visuals hold still (#169):** in Consolidated on a phone a new bird card arrives above the open visuals and
+  pushed them down. `holdingStill` in `listen.ts` scrolls `.app-scroll` by exactly what the change added (the
+  browser's own scroll anchoring off for that change, so it is never corrected twice). Closed, off screen, or beside
+  the cards on a wide screen, nothing is done. Only the cards and the "not usual here" box are covered; the status
+  lines that appear in the first seconds of a listen still move the page once.
+- **Tests:** `tests/location-recheck.test.ts`, `tests/listen-match-ios.test.ts` (the clock, the chime's notes and
+  switch); e2e: the no-flicker listening test also checks no waveform, the frame before and after the first card
+  (visuals within 2 px, page scrolled) and the chime's two notes.
+- **Checked:** lint, typecheck, 521 unit tests; in Chrome with the sample clip as the microphone, three runs: the
+  visuals stayed within 0.25 px while the page scrolled 91 to 130 px, the chime's notes played once per bird;
+  Settings, UX-audit, folds and tabs e2e tests. Not measured: the spectrogram's smoothness on a real screen.
+
+## 213. The iPhone's 3D view on the website's Listen (batch 6 of #208, the last)
+
+Dec 22, 2026. Sabih: "Start the 3D view" ("Yes, but last" in #208; the iPhone's #165, #166, #170).
+
+- **Where:** in Consolidated's "See the sound", in the confidence chart's place under the spectrogram, 320 px high
+  on black in both themes; the chart's legend stays under it with "Your minimum: N%". Each bird's "Redpoll 0.93" rides
+  above its box. Drag sideways to turn it (up and down still scrolls the page, so there is no tilt by finger here).
+- **The same scene:** `src/ui/viz3d/scene3d.ts` is `Scene3D.swift` line for line: 64 bands of the spectrogram's
+  newest column on the golden-angle spiral, pushed out and lit by their energy (`punch`, then `respond`: up in about
+  25 ms, down in about 110 ms), the web between bands, the newest window's top five birds (from 3%) as boxes on a
+  ring of 1.5, sized and raised by confidence (gliding in 0.35 s), lines from loud bands to each bird, the grid, the
+  drifting camera at 5.4. A bird sits where the iPhone puts it: both hash its scientific name the same way.
+- **Drawing:** `renderer3d.ts`, the Metal shaders in GLSL for WebGL 1 (strips with a bright core and a halo, soft
+  round lights, additive blending, the browser's antialiasing in place of 4× multisampling), up to 3 device pixels
+  per CSS pixel. Labels are spans over the canvas, moved with `transform` (CSSOM, so the CSP is untouched), kept
+  inside the picture and off each other (`keepInside`, `unclutter`).
+- **Speed check and the way back:** the view is built the first time the visuals open. No WebGL: the chart stays.
+  While listening, `FrameMeter` skips 30 frames, then takes the middle frame time of the next 90; under 24 frames a
+  second the 3D view is removed, the chart returns with "Showing the chart: this phone drew the 3D view too slowly.",
+  and it is not tried again this visit (`sessionStorage`, `birdbrain.viz3d.slow`). Gaps of a quarter second or more
+  are pauses, not frames.
+- **Reduce motion:** the camera does not drift; the sound still moves the points.
+- **Not done:** BirdAmp's Confidence window keeps the line chart (the iPhone's shows the 3D view there); Focus has no
+  visuals on either the website or here.
+- **Tests:** `tests/scene3d.test.ts` (the iPhone's `Scene3DTests` in TypeScript: bands, birds and lines, quick and
+  smooth motion, every box in view from 24 directions on two shapes, labels; and the speed check); e2e: the
+  listening test checks the view replaces the chart, "Your minimum", and a bird's label (or the slow note).
+- **Checked:** lint, typecheck, 529 unit tests; in Chrome with the sample clip as the microphone: three birds
+  labelled, confidences following each window; Settings, UX-audit and tabs e2e tests. Headless Chrome draws with
+  software, about 13 to 20 frames a second, so smoothness and the speed check's verdict on real phones are not
+  measured.

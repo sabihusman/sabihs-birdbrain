@@ -26,8 +26,11 @@ describe('UX-audit tidy-up (DECISIONS.md #131)', () => {
     expect(tabFor({ name: 'whats-new' })).toBe('settings');
     expect(tabFor({ name: 'admin-usage' })).toBe('settings');
     expect(tabFor({ name: 'recording', id: 'r1' })).toBe('recordings');
-    expect(tabFor({ name: 'species-history', scientific: 'Turdus migratorius' })).toBe('species');
-    for (const name of ['listen', 'recordings', 'species', 'map', 'settings'] as const) expect(tabFor({ name })).toBe(name);
+    // Species and its pages sit under the Sightings tab (DECISIONS.md #209).
+    expect(tabFor({ name: 'species-history', scientific: 'Turdus migratorius' })).toBe('sightings');
+    expect(tabFor({ name: 'species' })).toBe('sightings');
+    expect(tabFor({ name: 'sighting', id: 's1' })).toBe('sightings');
+    for (const name of ['listen', 'recordings', 'sightings', 'map', 'settings'] as const) expect(tabFor({ name })).toBe(name);
   });
 
   it('names the layout on its button', () => {

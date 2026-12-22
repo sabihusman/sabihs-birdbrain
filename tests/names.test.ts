@@ -2,7 +2,6 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildNameView, canonicalName, IDENTITY_VIEW, renamed, setCommonNames, setNameView, storedNames } from '../src/species/names';
-import { groupRecordingsByBird } from '../src/species/recording-groups';
 
 const root = path.resolve(import.meta.dirname, '..');
 const table = JSON.parse(fs.readFileSync(path.join(root, 'public/models/birdnet-v3.0/v24-names.json'), 'utf8')) as Record<string, string>;
@@ -51,13 +50,21 @@ describe('one bird, one name across the two models (DECISIONS.md #136)', () => {
     expect(renamed(row)).toBe(row);
   });
 
-  it('groups recordings of one bird saved with either model together', () => {
+  it('gives a saved bird the running model’s English name when only that differs (DECISIONS.md #211)', () => {
     setNameView(buildNameView(table, true));
-    setCommonNames((s) => (s === 'Astur cooperii' ? 'Cooper’s Hawk' : undefined));
-    const rec = (id: string, scientific: string, createdAt: number) => ({ id, createdAt, summary: [{ scientific, common: 'Cooper’s Hawk', maxConfidence: 0.8, windows: 1 }] });
-    const groups = groupRecordingsByBird([rec('a', 'Accipiter cooperii', 1), rec('b', 'Astur cooperii', 2)] as never);
-    expect(groups).toHaveLength(1);
-    expect(groups[0]).toMatchObject({ scientific: 'Astur cooperii', recordings: [{ id: 'b' }, { id: 'a' }] });
+    const v3Common = new Map((JSON.parse(fs.readFileSync(path.join(root, 'public/models/birdnet-v3.0/labels.json'), 'utf8')) as { classes: Array<[string, string]> }).classes.map(([sci, common]) => [sci, common]));
+    setCommonNames((s) => v3Common.get(s));
+    // Saved with V2.4, the same scientific name in both models: V3.0's English name, and the label with it.
+    expect(renamed({ scientific: 'Acanthis flammea', common: 'Common Redpoll', label: 'Acanthis flammea_Common Redpoll' })).toEqual({ scientific: 'Acanthis flammea', common: 'Redpoll', label: 'Acanthis flammea_Redpoll' });
+    expect(renamed({ scientific: 'Dumetella carolinensis', common: 'Gray Catbird' })).toEqual({ scientific: 'Dumetella carolinensis', common: 'Grey Catbird' });
+    // So the three redpolls V2.4 told apart read as one bird.
+    expect(new Set(['Acanthis cabaret', 'Acanthis hornemanni', 'Acanthis flammea'].map((sci) => renamed({ scientific: sci, common: 'x' }).common))).toEqual(new Set(['Redpoll']));
+    // Same name in both, or a bird the running model does not know: the row itself comes back.
+    const robin = { scientific: 'Turdus migratorius', common: 'American Robin' };
+    expect(renamed(robin)).toBe(robin);
+    const unknown = { scientific: 'Not a bird', common: 'Kept' };
+    expect(renamed(unknown)).toBe(unknown);
+    setCommonNames(() => undefined);
   });
 
   it('changes nothing until a table is loaded', () => {

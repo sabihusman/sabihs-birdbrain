@@ -132,7 +132,9 @@ test('first visit: the welcome layer shows before any download, the tabs work be
   const scroll = await page.evaluate(() => ({ sw: Math.max(document.documentElement.scrollWidth, document.querySelector('.app-scroll')?.scrollWidth ?? 0), iw: window.innerWidth }));
   expect(scroll.sw).toBeLessThanOrEqual(scroll.iw);
   // The tabs keep working behind the layer, and the species list loads without the model.
-  await page.getByRole('link', { name: 'Species' }).click();
+  // Species is the second view of the Sightings tab (DECISIONS.md #209).
+  await page.locator('nav.tabs').getByRole('link', { name: 'Sightings' }).click();
+  await page.getByTestId('sightings-switch-species').click();
   await page.getByRole('searchbox', { name: 'Search species' }).fill('redpoll');
   await expect(page.getByTestId('species-list')).toContainText('Lesser Redpoll');
   await page.getByRole('link', { name: 'Listen' }).click();
@@ -256,7 +258,7 @@ test('loads the model and identifies the bundled BirdNET sample clip played as t
 
   await page.goto('./');
   await expect(page.getByRole('heading', { name: 'Sabih’s Birdbrain' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Species' })).toBeVisible();
+  await expect(page.locator('nav.tabs').getByRole('link', { name: 'Sightings' })).toBeVisible();
 
   const status = page.getByTestId('model-status');
   await expect(status, logs.join('\n')).toContainText('Model ready', { timeout: 200_000 });
@@ -265,7 +267,9 @@ test('loads the model and identifies the bundled BirdNET sample clip played as t
   await expect(page.getByTestId('results'), logs.join('\n')).toContainText('Redpoll');
 
   // Offline species browser works from the bundled label list.
-  await page.getByRole('link', { name: 'Species' }).click();
+  // Species is the second view of the Sightings tab (DECISIONS.md #209).
+  await page.locator('nav.tabs').getByRole('link', { name: 'Sightings' }).click();
+  await page.getByTestId('sightings-switch-species').click();
   await page.getByRole('searchbox', { name: 'Search species' }).fill('redpoll');
   await expect(page.getByTestId('species-list')).toContainText('Lesser Redpoll');
 
@@ -883,6 +887,51 @@ test('imports a recording, analyses it and explains an identification', async ({
   await page.goto('./#/species/Acanthis%20cabaret');
   await expect(page.locator('.kv')).toContainText('Sightings', { timeout: 30_000 });
   await expect(page.getByRole('heading', { name: 'Recordings' })).toBeVisible();
+
+  // Sightings (DECISIONS.md #209). The tab opens on the view used last, here Species; the switch goes to Sightings.
+  const tab = page.locator('nav.tabs').getByRole('link', { name: 'Sightings' });
+  await expect(tab).toHaveClass(/active/); // a species page sits under the Sightings tab
+  await tab.click();
+  await expect(page).toHaveURL(/#\/species$/);
+  await expect(page.getByTestId('sightings-switch-species')).toHaveAttribute('aria-current', 'page');
+  await page.getByTestId('sightings-switch-sightings').click();
+  await expect(page).toHaveURL(/#\/sightings$/);
+  await expect(page.getByTestId('page-title')).toHaveText('Sightings');
+  // By day: one heading with its delete button, the bird's row with its time and confidence.
+  await expect(page.getByTestId('day-heading')).toHaveCount(1);
+  // The sample clip gives two sightings (Lesser and Common Redpoll), most confident first here as both began together.
+  const row = page.getByTestId('sighting-row').filter({ hasText: 'Lesser Redpoll' });
+  await expect(row).toHaveCount(1);
+  await expect(page.getByTestId('sightings-day')).toHaveCount(1);
+  await expect(row).toContainText(/\d+%/);
+  // Now the tab remembers Sightings.
+  await page.goto('./#/listen');
+  await tab.click();
+  await expect(page).toHaveURL(/#\/sightings$/);
+  // The sighting's page: names, numbers, its sound, where, and the way to the bird's page.
+  await row.click();
+  await expect(page).toHaveURL(/#\/sightings\/.+/);
+  await expect(page.getByTestId('sighting-title')).toHaveText('Lesser Redpoll');
+  await expect(page.getByTestId('sighting-card')).toContainText('Confidence');
+  await expect(page.getByTestId('sighting-card')).toContainText('Heard');
+  await expect(page.getByTestId('sighting-play')).toBeVisible();
+  await expect(page.getByTestId('sighting-location').getByTestId('map-preview')).toBeVisible();
+  await expect(tab).toHaveClass(/active/);
+  await expect(page.getByTestId('sighting-about')).toHaveAttribute('href', '#/species/Acanthis%20cabaret');
+  expect(await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.querySelector('.app-scroll')?.scrollWidth ?? 0) - window.innerWidth)).toBeLessThanOrEqual(0);
+  // Delete the whole day: the question counts what goes; Cancel keeps it; then the day, its sighting and recording go.
+  await page.goto('./#/sightings');
+  await page.getByTestId('day-delete').click();
+  const sheet = page.getByTestId('delete-day-sheet');
+  await expect(sheet).toContainText(/^Delete everything from \w+, \w+ \d+\?/);
+  await expect(sheet).toContainText(/\d+ sightings? and 1 recording will be deleted from this phone\. This can’t be undone\./);
+  await sheet.getByTestId('choice-cancel').click();
+  await expect(row).toHaveCount(1);
+  await page.getByTestId('day-delete').click();
+  await page.getByTestId('delete-day-sheet').getByTestId('choice-delete').click();
+  await expect(page.getByTestId('sightings-empty')).toContainText('No sightings yet');
+  await page.goto('./#/recordings');
+  await expect(page.getByTestId('recordings-list')).toContainText('No recordings yet');
 });
 
 test('approved member (cached session, API unreachable) gets the ID card, a clip and the sighting history', async ({ page }) => {
@@ -1598,35 +1647,71 @@ test('an answer credits eBird and NatureServe only when its sources include them
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...a, source: { title: 'Lesser redpoll', url: wiki.url }, citations: [], context: 'article', region: 'US-IA' }) });
   });
   await page.goto('./#/species/Acanthis%20cabaret');
-  const box = page.getByTestId('ask-box');
+  // The bird's page opens with About this bird; "Ask" sits on its picture and opens the chat sheet (DECISIONS.md #208).
+  // Wikipedia is not reachable from every test machine, so the picture may be missing: then a plain button asks.
+  await expect(page.getByTestId('about-bird')).toBeVisible({ timeout: 60_000 });
+  expect(await page.locator('.app-scroll section.card').first().getAttribute('data-testid')).toBe('about-bird');
+  await expect(page.getByTestId('ask-box')).toHaveCount(0);
+  const opener = page.getByTestId('about-bird').locator('[data-testid="ask-pill"], [data-testid="ask-open"]:not([hidden])');
+  await expect(opener).toBeVisible({ timeout: 60_000 });
+  await opener.click();
+  const box = page.getByTestId('ask-sheet');
+  await expect(box).toBeVisible();
+  await expect(box.getByRole('heading', { name: /^Ask about the (Lesser )?Redpoll$/ })).toBeVisible(); // V3.0, a member's model, says Redpoll (#136)
+  await expect(box.getByTestId('ask-suggestion')).toHaveText(['What does its song sound like?', 'Is it common near me this time of year?', 'How do I tell it apart from similar birds?', 'What does it eat?']);
+  await expect(box.getByTestId('ask-sent-note')).toContainText('Sends: species, question, region');
   const question = box.getByLabel('Your question');
-  await expect(question).toBeVisible({ timeout: 60_000 });
   const askOnce = async (q: string) => {
+    const turns = await box.getByTestId('ask-turn').count();
     await question.fill(q);
-    await box.getByRole('button', { name: 'Ask' }).click();
-    await expect(box.getByTestId('ask-sources')).toBeVisible();
+    await box.getByRole('button', { name: 'Ask', exact: true }).click();
+    await expect(box.getByTestId('ask-turn')).toHaveCount(turns + 1);
+    await expect(box.getByTestId('ask-turn').last().getByTestId('ask-sources')).toBeVisible();
   };
 
   // 1. eBird and NatureServe used: both credited, in that order, with the right links.
   await askOnce('Seen in my state recently?');
-  const credits = box.getByTestId('answer-credits');
+  await expect(box.getByTestId('ask-intro')).toHaveCount(0); // the questions to tap go once one is asked
+  const credits = box.getByTestId('ask-turn').last().getByTestId('answer-credits');
   await expect(credits).toHaveText('Local sightings in answers: eBird.org · Conservation status: NatureServe Explorer');
   await expect(credits.getByRole('link', { name: 'eBird.org' })).toHaveAttribute('href', 'https://ebird.org');
   await expect(credits.getByRole('link', { name: 'NatureServe Explorer' })).toHaveAttribute('href', 'https://explorer.natureserve.org');
   await expect(credits).toHaveClass(/answer-credit/);
   // 75% of the answer paragraph's text size, muted.
-  const sizes = await box.getByTestId('ask-answer').evaluate((e) => ({ answer: parseFloat(getComputedStyle(e.querySelector('p')!).fontSize), credit: parseFloat(getComputedStyle(e.querySelector('.answer-credit')!).fontSize) }));
+  const sizes = await box.getByTestId('ask-answer').last().evaluate((e) => ({ answer: parseFloat(getComputedStyle(e.querySelector('p')!).fontSize), credit: parseFloat(getComputedStyle(e.querySelector('.answer-credit')!).fontSize) }));
   expect(sizes.credit).toBeCloseTo(sizes.answer * 0.75, 1);
 
   // 2. NatureServe only: no eBird text anywhere in the answer.
   await askOnce('Is it threatened?');
   await expect(credits).toHaveText('Conservation status: NatureServe Explorer');
-  expect(await box.getByTestId('ask-answer').innerText()).not.toMatch(/ebird/i);
+  expect(await box.getByTestId('ask-answer').last().innerText()).not.toMatch(/ebird/i);
 
-  // 3. Wikipedia only: no credit element at all.
+  // 3. Wikipedia only: no credit element at all. The thread keeps all three questions.
   await askOnce('What does it eat?');
-  await expect(box.getByTestId('ask-sources')).toContainText('Wikipedia');
-  await expect(box.getByTestId('answer-credits')).toHaveCount(0);
+  await expect(box.getByTestId('ask-turn').last().getByTestId('ask-sources')).toContainText('Wikipedia');
+  await expect(box.getByTestId('ask-turn').last().getByTestId('answer-credits')).toHaveCount(0);
+  await expect(box.locator('.ask-question')).toHaveText(['Seen in my state recently?', 'Is it threatened?', 'What does it eat?']);
+  // Inside the screen at phone width, and Escape closes it, back on the bird's page.
+  const size = await box.evaluate((e) => ({ right: e.getBoundingClientRect().right, bottom: e.getBoundingClientRect().bottom, w: window.innerWidth, h: window.innerHeight }));
+  expect(size.right).toBeLessThanOrEqual(size.w);
+  expect(size.bottom).toBeLessThanOrEqual(size.h);
+  await page.keyboard.press('Escape');
+  await expect(box).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/species\/Acanthis%20cabaret$/);
+});
+
+test('signed out, Ask on a bird’s page says it is for members and offers the way in', async ({ page }) => {
+  await page.route(/\/v1\//, (route) => route.abort());
+  await page.goto('./#/species/Acanthis%20cabaret');
+  const opener = page.getByTestId('about-bird').locator('[data-testid="ask-pill"], [data-testid="ask-open"]:not([hidden])');
+  await expect(opener).toBeVisible({ timeout: 60_000 });
+  await opener.click();
+  const sheet = page.getByTestId('ask-sheet');
+  await expect(sheet.getByTestId('ask-locked')).toHaveText('Asking is for members. Sign in or create an account.');
+  await expect(sheet.getByLabel('Your question')).toHaveCount(0);
+  await sheet.getByRole('link', { name: 'Sign in or create an account.' }).click();
+  await expect(page).toHaveURL(/#\/signin$/);
+  await expect(sheet).toHaveCount(0);
 });
 
 test('a browser without WebAssembly is told which browsers work, and no model byte is requested', async ({ browser }) => {
@@ -1656,7 +1741,9 @@ test('a browser without WebAssembly is told which browsers work, and no model by
   await page.waitForTimeout(2000);
   expect(modelRequests).toEqual([]);
   // The rest of the app still works, and the text fits at 320 px in both themes.
-  await page.getByRole('link', { name: 'Species' }).click();
+  // Species is the second view of the Sightings tab (DECISIONS.md #209).
+  await page.locator('nav.tabs').getByRole('link', { name: 'Sightings' }).click();
+  await page.getByTestId('sightings-switch-species').click();
   await page.getByRole('searchbox', { name: 'Search species' }).fill('redpoll');
   await expect(page.getByTestId('species-list')).toContainText('Lesser Redpoll');
   await page.setViewportSize({ width: 320, height: 640 });
@@ -2283,7 +2370,7 @@ test('a bird matched by sound but not usual here is counted, can be kept, is mar
   await expect(page.getByTestId('species-list').locator(`[href*="${encodeURIComponent(kept)}"]`).first()).toBeVisible();
   // And its 3 s window is in Recordings, like any auto-saved detection (DECISIONS.md #102).
   await page.goto('./#/recordings');
-  await expect(page.locator(`[data-testid="recording-group"][data-species="${kept}"]`)).toBeVisible();
+  await expect(page.locator(`[data-testid="recording-row"][data-species="${kept}"]`).first()).toBeVisible();
   // Its species page, opened from "Not usual here", says so and where it lives in Wikipedia's words (DECISIONS.md #140).
   await context.route(/wikipedia\.org\/w\/api\.php.*prop=extracts/, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ query: { pages: [{ title: 'Lesser redpoll', extract: 'The lesser redpoll is a finch.\n\n== Distribution and habitat ==\nIt breeds in Britain and central Europe, and winters further south.\n\nA second paragraph.' }] } }) }),
@@ -2330,7 +2417,7 @@ test('the header title never sits under the account button, at 320 and 375 px, s
   }
 });
 
-test('Recordings shows one card per bird that opens to its recordings (DECISIONS.md #97)', async ({ page }) => {
+test('Recordings by day: a card per recording, "keep the birds" when deleting, delete a day (DECISIONS.md #210)', async ({ page }) => {
   await page.goto('./#/recordings');
   await expect(page.getByTestId('model-status')).toContainText('Model ready', { timeout: 200_000 });
   for (let i = 0; i < 2; i++) {
@@ -2340,19 +2427,53 @@ test('Recordings shows one card per bird that opens to its recordings (DECISIONS
     await expect(page.getByText(/Analysed \d+ windows/)).toBeVisible({ timeout: 120_000 });
   }
   await page.goto('./#/recordings');
-  const groups = page.getByTestId('recording-group');
-  await expect(groups).toHaveCount(1);
-  const redpoll = page.locator('[data-testid="recording-group"][data-species="Acanthis cabaret"]');
-  await expect(redpoll.locator('summary')).toContainText('Lesser Redpoll');
-  await expect(redpoll.locator('summary')).toContainText('2 recordings');
-  await expect(redpoll).not.toHaveAttribute('open', /.*/);
-  await redpoll.locator('summary').click();
-  await expect(redpoll.getByTestId('recording-row')).toHaveCount(2);
-  await expect(redpoll.getByTestId('recording-row').first()).toContainText('birdnet-sample');
-  await expect(redpoll.getByTestId('recording-row').first()).toContainText('Also: Common Redpoll');
-  // A row opens that recording.
-  await redpoll.getByTestId('recording-row').first().click();
+  // One day, its heading with the delete button, a card per recording: top bird, the facts, its birds with their bars.
+  await expect(page.getByTestId('recordings-day')).toHaveCount(1);
+  await expect(page.getByTestId('recordings-day').getByTestId('day-heading')).toHaveCount(1);
+  const cards = page.getByTestId('recording-row');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first().locator('.title')).toHaveText('Lesser Redpoll');
+  await expect(cards.first()).toContainText(/birdnet-sample · .* · 0:03 · .* · import · \d+%/);
+  await expect(cards.first().locator('.chip')).toHaveCount(2);
+  await expect(cards.first()).toContainText('Common Redpoll');
+  expect(await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.querySelector('.app-scroll')?.scrollWidth ?? 0) - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  // A card opens that recording. A tap on its picture plays from there.
+  await cards.first().click();
   await expect(page).toHaveURL(/#\/recordings\/.+/);
+  await expect(page.getByText('Tap to play from there.')).toBeVisible();
+
+  // Delete the sound, keep the birds: the recording goes, its sightings stay without a sound.
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  const sheet = page.getByTestId('delete-recording-sheet');
+  await expect(sheet).toContainText('Keep the birds: they stay in Sightings without this sound. Or remove them with it.');
+  await expect(sheet.getByTestId('choice-one')).toHaveText('Delete the sound and its birds');
+  await sheet.getByTestId('choice-keep').click();
+  await expect(page).toHaveURL(/#\/recordings$/);
+  await expect(cards).toHaveCount(1);
+  await page.goto('./#/sightings');
+  await expect(page.getByTestId('sighting-row')).toHaveCount(4);
+  // Delete the sound and its birds: the other recording's two sightings go with it.
+  await page.goto('./#/recordings');
+  await cards.first().click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByTestId('delete-recording-sheet').getByTestId('choice-one').click();
+  await expect(page.getByTestId('recordings-list')).toContainText('No recordings yet');
+  await page.goto('./#/sightings');
+  await expect(page.getByTestId('sighting-row')).toHaveCount(2);
+
+  // Delete a day from Recordings: the same question as on Sightings, and everything from that day goes.
+  await page.goto('./#/recordings');
+  await page.locator('#import-file').setInputFiles('public/samples/birdnet-sample.wav');
+  await page.waitForURL(/#\/recordings\/.+/, { timeout: 60_000 });
+  await expect(page.getByText(/Analysed \d+ windows/)).toBeVisible({ timeout: 120_000 });
+  await page.goto('./#/recordings');
+  await page.getByTestId('day-delete').click();
+  await expect(page.getByTestId('delete-day-sheet')).toContainText('4 sightings and 1 recording will be deleted from this phone.');
+  await page.getByTestId('delete-day-sheet').getByTestId('choice-delete').click();
+  await expect(page.getByTestId('recordings-list')).toContainText('No recordings yet');
+  await page.goto('./#/sightings');
+  await expect(page.getByTestId('sightings-empty')).toBeVisible();
 });
 
 test('the Species tab has the "Share my species list" switch for members, the same setting as My account (DECISIONS.md #98)', async ({ browser }) => {
@@ -2396,13 +2517,61 @@ test('live listening updates the result cards in place, so they do not flicker (
     localStorage.setItem('birdbrain.settings.v1', JSON.stringify({ listenLayout: 'consolidated', locationMode: 'off' }));
     localStorage.setItem('birdbrain.model.v1', 'wanted');
     localStorage.setItem('birdbrain.whatsnew.v1', JSON.stringify({ seen: [], muted: true, opened: null }));
+    // The bird-found chime (DECISIONS.md #212): every note it starts, with its pitch.
+    const w = window as unknown as { chimeNotes: number[] };
+    w.chimeNotes = [];
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (this: OscillatorNode, when?: number) {
+      w.chimeNotes.push(Math.round(this.frequency.value));
+      return start.call(this, when);
+    };
   });
   const page = await context.newPage();
   await page.goto('./#/listen');
   await expect(page.getByTestId('model-status')).toContainText('Model ready', { timeout: 200_000 });
+  // The visuals open, as on the iPhone (DECISIONS.md #212): the spectrogram first, no waveform.
+  await page.getByTestId('pipeline').getByText('See the sound').click();
+  await expect(page.locator('.see-views canvas.waveform')).toHaveCount(0);
+  await expect(page.locator('.see-views canvas').first()).toHaveAttribute('aria-label', 'Live spectrogram');
+  // The 3D view in the confidence chart's place (DECISIONS.md #213), the chart's legend and "Your minimum" under it.
+  await expect(page.getByTestId('field3d')).toBeVisible();
+  await expect(page.getByTestId('field3d').locator('canvas')).toHaveAttribute('aria-label', '3D view of the live sound and BirdNET’s top birds');
+  await expect(page.locator('.see-views canvas.timeline')).toBeHidden();
+  await expect(page.getByTestId('field3d-min')).toHaveText('Your minimum: 60%');
   await page.getByTestId('start-stop').click();
+  await expect(page.getByTestId('stop')).toBeVisible({ timeout: 30_000 });
+  // Bring the visuals on screen before the first bird; its card arrives above them. Every frame notes where the
+  // visuals are, so the frame before the first card can be set against the frame it appeared in.
+  await page.evaluate(() => {
+    const w = window as unknown as { held: { before: { top: number; scrolled: number } | null; after: { top: number; scrolled: number } | null } };
+    w.held = { before: null, after: null };
+    const visuals = document.querySelector('[data-testid="pipeline"]')!;
+    const scroller = document.querySelector('.app-scroll')!;
+    visuals.scrollIntoView({ block: 'center' });
+    const frame = () => {
+      const now = { top: visuals.getBoundingClientRect().top, scrolled: scroller.scrollTop };
+      if (document.querySelector('[data-testid="results"] [data-testid="result-card"]')) {
+        w.held.after = now;
+        return;
+      }
+      w.held.before = now;
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
   const card = page.getByTestId('results').getByTestId('result-card').first();
   await expect(card).toBeVisible({ timeout: 90_000 });
+  // The page scrolled by what the card added, so the visuals held still.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { held: { after: unknown } }).held.after !== null)).toBe(true);
+  const held = await page.evaluate(() => (window as unknown as { held: { before: { top: number; scrolled: number }; after: { top: number; scrolled: number } } }).held);
+  expect(Math.abs(held.after.top - held.before.top), `visuals moved from ${held.before.top} to ${held.after.top}`).toBeLessThanOrEqual(2);
+  expect(held.after.scrolled - held.before.scrolled, 'the page scrolled with the new card').toBeGreaterThan(40);
+  // The 3D view names the bird over its box, or, on a machine too slow to draw it, the chart is back and says why.
+  await expect(page.locator('.field3d-label, [data-testid="field3d-slow"]:not([hidden])').first()).toBeVisible({ timeout: 30_000 });
+  if (!(await page.getByTestId('field3d-slow').isVisible())) await expect(page.locator('.field3d-label').first()).toHaveText(/Redpoll \d\.\d\d/);
+  if (await page.getByTestId('field3d-slow').isVisible()) await expect(page.locator('.see-views canvas.timeline')).toBeVisible();
+  // And the chime played once: E6 then A6.
+  expect(await page.evaluate(() => (window as unknown as { chimeNotes: number[] }).chimeNotes)).toEqual([1319, 1760]);
   // Mark today's card and count every card the page throws away from now on, and every window that reaches
   // the Result step (its chip lights up once per window).
   await page.evaluate(() => {
@@ -3587,7 +3756,7 @@ test('UX-audit tidy-up: page headings, the status said once, Settings jump butto
     await expect(page.getByTestId('card-model-status')).toBeHidden();
     await expect(title).toHaveCount(0);
     // The four other main pages each open with their name.
-    for (const [hash, name] of [['recordings', 'Recordings'], ['species', 'Species'], ['map', 'Map'], ['settings', 'Settings']] as const) {
+    for (const [hash, name] of [['recordings', 'Recordings'], ['sightings', 'Sightings'], ['species', 'Species'], ['map', 'Map'], ['settings', 'Settings']] as const) {
       await page.goto(`./#/${hash}`);
       await expect(title, `${theme} ${hash}`).toHaveText(name);
       expect(await title.evaluate((e) => e.tagName)).toBe('H1');
@@ -3790,6 +3959,7 @@ test('a bird is found: one flash in its colour and one buzz, not every window; o
   await expect(page.getByText('Flash when a bird is found')).toBeVisible();
   await expect(page.getByText('And a short buzz on this phone')).toBeVisible();
   // "Show me": the flash right now, a tint and a thick edge set as plain styles (DECISIONS.md #137), gone after 1 s.
+  await expect(page.getByText('Play a sound when a bird is found')).toBeVisible();
   await page.getByTestId('flash-preview').click();
   const preview = page.getByTestId('bird-flash');
   await expect(preview).toBeAttached();
@@ -3895,16 +4065,15 @@ test('deleting a recording can take its birds out of that listen; "Remove from m
   // 1. Delete the auto-saved clip and, when asked, the rest of that listen's redpolls.
   await listen();
   await page.goto('./#/recordings');
-  const group = page.locator('[data-testid="recording-group"][data-species="Acanthis cabaret"]');
-  await group.locator('summary').click();
-  await group.getByTestId('recording-row').first().click();
+  await page.locator('[data-testid="recording-row"][data-species="Acanthis cabaret"]').first().click();
   await expect(page).toHaveURL(/#\/recordings\/.+/);
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   const sheet = page.getByTestId('delete-recording-sheet');
   await expect(sheet).toBeVisible();
   await expect(sheet).toContainText('Delete this recording?');
   await expect(sheet).toContainText(/The same listen heard the .*Lesser Redpoll.* \d+ more times?/);
-  await expect(sheet.getByTestId('choice-one')).toHaveText('Delete only this recording');
+  await expect(sheet.getByTestId('choice-one')).toHaveText('Delete the sound and its birds');
+  await expect(sheet.getByTestId('choice-keep')).toHaveText('Delete the sound, keep the birds');
   // Cancel first: nothing goes.
   await sheet.getByTestId('choice-cancel').click();
   await expect(sheet).toHaveCount(0);
@@ -3925,7 +4094,7 @@ test('deleting a recording can take its birds out of that listen; "Remove from m
   await ask.getByTestId('choice-remove').click();
   await expect(page.getByText('You haven’t spotted it yet.')).toBeVisible();
   await page.goto('./#/recordings');
-  await expect(page.locator('[data-testid="recording-group"][data-species="Acanthis cabaret"]')).toHaveCount(0);
+  await expect(page.locator('[data-testid="recording-row"][data-species="Acanthis cabaret"]')).toHaveCount(0);
   await context.close();
 });
 

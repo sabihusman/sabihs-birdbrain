@@ -12,7 +12,7 @@ import { accountSection } from './account';
 import { whatWeStoreFold } from '../components/what-we-store';
 import { privacyCard } from '../components/privacy-card';
 import { pageTitle } from '../components/page-title';
-import { buzz, canVibrate } from '../../app/bird-alert';
+import { buzz, canVibrate, chime } from '../../app/bird-alert';
 import { flashForBird } from '../components/bird-flash';
 import { modelChoice } from '../components/model-choice';
 import { jumpRow, type Jump } from '../components/jump-row';
@@ -37,6 +37,8 @@ export const SETTINGS_JUMPS: readonly Jump[] = [
 
 /** The fold under "Flash when a bird is found" (DECISIONS.md #134). */
 export const BIRD_ALERT_MORE = 'Once per bird while listening, and again if it comes back after 30 seconds. The edge of the screen glows in the bird’s colour. Android phones also buzz; iPhones do not let websites vibrate.';
+
+export const BIRD_SOUND_MORE = 'A two-note chime, at the same moments as the flash. Short and quiet because the microphone hears it too. Your phone’s silent switch or volume can mute it.';
 
 export function settingsView(ctx: ViewContext): View {
   const { controller } = ctx;
@@ -81,11 +83,12 @@ export function settingsView(ctx: ViewContext): View {
   showMe.addEventListener('click', () => {
     flashForBird(getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || 'rgb(47, 122, 85)');
     buzz();
+    if (settings.get().birdSound) chime();
   });
   const flashPreview = el('div', { class: 'row' }, showMe);
 
   // A tick box keeps one short line; the rest opens under it, outside the label, so tapping it never flips the box (DECISIONS.md #100).
-  const toggle = (label: string, key: 'autoSaveClips' | 'includeNonBird' | 'lowCut' | 'birdAlert', line: string, more: string) => {
+  const toggle = (label: string, key: 'autoSaveClips' | 'includeNonBird' | 'lowCut' | 'birdAlert' | 'birdSound', line: string, more: string) => {
     const input = el('input', { type: 'checkbox', checked: s[key] });
     input.addEventListener('change', () => settings.update({ [key]: input.checked }));
     return el('div', { class: 'switch-folded' }, el('label', { class: 'switch' }, el('span', null, label), input), foldHint(line, [el('p', null, more)]));
@@ -199,6 +202,7 @@ export function settingsView(ctx: ViewContext): View {
       slider('Window overlap', 'overlapSeconds', 0, 2.5, 0.5, (v) => `${v.toFixed(1)} s`),
       toggle('Show non-bird classes', 'includeNonBird', 'Dogs, engines, voices…', 'Dog, engine, siren, human voice and similar.'),
       toggle('Flash when a bird is found', 'birdAlert', canVibrate() ? 'And a short buzz on this phone' : 'The phone buzzes too on Android', BIRD_ALERT_MORE),
+      toggle('Play a sound when a bird is found', 'birdSound', 'Two short, quiet notes', BIRD_SOUND_MORE),
       flashPreview,
     ),
     el(

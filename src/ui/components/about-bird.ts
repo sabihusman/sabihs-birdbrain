@@ -2,18 +2,22 @@ import type { Species } from '../../model/labels';
 import { getSpeciesSummary, type WikiResult } from '../../species/wiki';
 import { getSpeciesSections, SECTION_LABELS, type WikiSectionsResult } from '../../species/wiki-sections';
 import { el } from '../dom';
+import { askPill } from './ask-sheet';
 
 /**
  * "About this bird": the Wikipedia summary (text, thumbnail with Commons
  * attribution, link to the article) plus short collapsed sections from the
  * full article (Description, Song and calls, Habitat, Diet). Both come from
  * en.wikipedia.org and are cached in IndexedDB, so a species seen once works
- * offline. Used by the sighting card and the species page.
+ * offline. Used by the sighting card and the species page. With `onAsk`, the picture carries the translucent "Ask"
+ * of Listen's cards (DECISIONS.md #208); with no picture to put it on, a plain button under the summary does the same.
  */
-export function aboutBird(species: Species): { el: HTMLElement; dispose: () => void } {
+export function aboutBird(species: Species, opts: { onAsk?: () => void } = {}): { el: HTMLElement; dispose: () => void } {
   const summaryBox = el('div', { 'data-testid': 'wiki' }, el('p', { class: 'muted' }, 'Loading Wikipedia summary…'));
   const sectionsBox = el('div', { class: 'wiki-sections', 'data-testid': 'wiki-sections' }, el('p', { class: 'small muted' }, 'Loading article sections…'));
-  const root = el('section', { class: 'card', 'data-testid': 'about-bird' }, el('h2', null, 'About this bird'), summaryBox, sectionsBox);
+  const askFallback = el('button', { class: 'btn small', type: 'button', 'data-testid': 'ask-open', hidden: true }, 'Ask about this bird');
+  askFallback.addEventListener('click', () => opts.onAsk?.());
+  const root = el('section', { class: 'card', 'data-testid': 'about-bird' }, el('h2', null, 'About this bird'), summaryBox, askFallback, sectionsBox);
   let alive = true;
 
   const renderSummary = async (force = false) => {
@@ -26,9 +30,13 @@ export function aboutBird(species: Species): { el: HTMLElement; dispose: () => v
     if (!alive) return;
     const retry = el('button', { class: 'btn small', type: 'button' }, 'Retry');
     retry.addEventListener('click', () => void renderSummary(true));
+    const onAsk = opts.onAsk;
+    const pictured = result.status === 'ok' && !!result.thumbnail;
+    askFallback.hidden = !onAsk || pictured;
     switch (result.status) {
       case 'ok': {
-        const img = result.thumbnail ? el('img', { class: 'wiki-thumb', src: result.thumbnail.source, alt: `${result.title} (Wikipedia image)`, loading: 'lazy' }) : null;
+        const picture = result.thumbnail ? el('img', { class: 'wiki-thumb', src: result.thumbnail.source, alt: `${result.title} (Wikipedia image)`, loading: 'lazy' }) : null;
+        const img = picture && onAsk ? el('div', { class: 'wiki-figure' }, picture, askPill(species.common, onAsk)) : picture;
         const attribution = result.image
           ? el('p', { class: 'small muted' }, 'Image: ', result.image.artist ? `${result.image.artist}, ` : '', result.image.license ? (result.image.licenseUrl ? el('a', { href: result.image.licenseUrl, target: '_blank', rel: 'noopener' }, result.image.license) : result.image.license) : 'see licence on Commons', ' · ', el('a', { href: result.image.filePageUrl, target: '_blank', rel: 'noopener' }, 'image file page'))
           : null;

@@ -20,6 +20,8 @@ export const PAGES = [
   'listen',
   'recordings',
   'recording',
+  'sightings',
+  'sighting',
   'species',
   'species-detail',
   'species-history',

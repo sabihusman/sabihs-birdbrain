@@ -2,6 +2,9 @@ export type Route =
   | { name: 'listen' }
   | { name: 'recordings' }
   | { name: 'recording'; id: string }
+  /** The Sightings tab's first view: every sighting, by day (DECISIONS.md #209). */
+  | { name: 'sightings' }
+  | { name: 'sighting'; id: string }
   | { name: 'species' }
   /** `from: 'not-usual'`: opened from Listen's "Not usual here" list (DECISIONS.md #140). */
   | { name: 'species-detail'; scientific: string; from?: 'not-usual' }
@@ -40,6 +43,8 @@ export function parseHash(hash: string): Route {
   switch (head) {
     case 'recordings':
       return tail ? { name: 'recording', id: tail } : { name: 'recordings' };
+    case 'sightings':
+      return tail ? { name: 'sighting', id: tail } : { name: 'sightings' };
     case 'species': {
       if (!tail) return { name: 'species' };
       if (rest.length >= 2 && rest[rest.length - 1] === 'history') return { name: 'species-history', scientific: rest.slice(0, -1).map(decodeURIComponent).join('/') };
@@ -74,23 +79,25 @@ export function parseHash(hash: string): Route {
 
 /**
  * The tab that lights up for a page, or 'none'. A page opened from inside a tab keeps that tab (a recording, a
- * species page, My account and What's new under Settings). Help is reached from Listen and from Settings › About, so
+ * sighting, the Species list and a species page, which sit under Sightings since DECISIONS.md #209, My account and What's new under Settings). Help is reached from Listen and from Settings › About, so
  * no tab lights up there (Sabih's option 1, DECISIONS.md #114). Sign in, Create account and the two password pages
  * are opened from the header button on any page, so they light none either (DECISIONS.md #131).
  */
-export function tabFor(route: Route): 'listen' | 'recordings' | 'species' | 'map' | 'settings' | 'none' {
+export function tabFor(route: Route): 'listen' | 'recordings' | 'sightings' | 'map' | 'settings' | 'none' {
   switch (route.name) {
     case 'listen':
     case 'recordings':
-    case 'species':
+    case 'sightings':
     case 'map':
     case 'settings':
       return route.name;
     case 'recording':
       return 'recordings';
+    case 'sighting':
+    case 'species':
     case 'species-detail':
     case 'species-history':
-      return 'species';
+      return 'sightings';
     case 'help':
     case 'signin':
     case 'signup':
@@ -114,6 +121,10 @@ export function hrefFor(route: Route): string {
       return '#/recordings';
     case 'recording':
       return `#/recordings/${encodeURIComponent(route.id)}`;
+    case 'sightings':
+      return '#/sightings';
+    case 'sighting':
+      return `#/sightings/${encodeURIComponent(route.id)}`;
     case 'species':
       return '#/species';
     case 'species-detail':
@@ -170,4 +181,14 @@ export function goBack(fallback: string, h: Pick<History, 'back'> = history, loc
 /** Tests only. */
 export function resetInAppNavigationForTest(): void {
   movedInApp = false;
+}
+
+/**
+ * The Sightings tab has two views, Sightings and Species, and opens on the one used last (the iPhone app's
+ * `birdbrain.sightings.view`, DECISIONS.md #209).
+ */
+export const SIGHTINGS_VIEW_KEY = 'birdbrain.sightings.view';
+export type SightingsView = 'sightings' | 'species';
+export function sightingsViewOf(stored: string | null | undefined): SightingsView {
+  return stored === 'species' ? 'species' : 'sightings';
 }

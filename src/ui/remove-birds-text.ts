@@ -34,8 +34,13 @@ export function speciesRemovalText(common: string, plan: RemovalPlan): { title: 
 
 export const DELETE_RECORDING_TITLE = 'Delete this recording?';
 
-/** No listen behind it, or nothing else from it: the plain question. */
-export const DELETE_RECORDING_ONLY = { lines: ['Removes the recording and the birds found in it.'], confirm: 'Delete' };
+/** The iPhone app's two ways to delete a recording that found birds (DECISIONS.md #210). */
+export const DELETE_SOUND_AND_BIRDS = 'Delete the sound and its birds';
+export const DELETE_SOUND_KEEP_BIRDS = 'Delete the sound, keep the birds';
+/** No listen behind it, or nothing else from it. */
+export const DELETE_RECORDING_WITH_BIRDS = 'Keep the birds: they stay in Sightings without this sound. Or remove them with it.';
+/** No bird was found in it: there is only the sound to delete. */
+export const DELETE_RECORDING_ONLY = { lines: ['The sound file is deleted from this phone.'], confirm: 'Delete' };
 
 /**
  * The recording came from a listen that heard the same birds in other windows: offer those too. `names` are the birds'
@@ -51,6 +56,6 @@ export function listenRemovalText(plan: RemovalPlan, names: readonly string[]): 
       'If they were not real birds (a video or a recording playing nearby), remove them too.',
     ],
     both: `Delete it and the rest of that listen’s ${listNames(names)}`,
-    one: 'Delete only this recording',
+    one: DELETE_SOUND_AND_BIRDS,
   };
 }

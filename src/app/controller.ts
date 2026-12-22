@@ -18,7 +18,7 @@ import { InferenceClient, type ModelStatus } from '../model/worker-client';
 import { Emitter } from '../shared/emitter';
 import { getClipMeta, newId, putRecording, recordDetections } from '../storage/db';
 import type { ClipRecord, DetectionRecord, RecordingRecord, SpeciesSummary } from '../storage/types';
-import { LocationManager, type LocationState } from './location';
+import { LocationManager, RECHECK_MS, type LocationState } from './location';
 import { PositionWatch, positionStamp, type PositionStamp } from './position-watch';
 import { shouldAutoSaveClip, type LastAutoClip } from './autoclip';
 import { SettingsStore, type Settings } from './settings';
@@ -181,6 +181,7 @@ export class AppController extends Emitter<ControllerEvents> {
   /** True while loading a model that is already saved on the phone: the Listen panel says so instead of "Downloading". */
   modelFromCache = false;
   private localCache = new LocalSpeciesCache();
+  private locationTimer: ReturnType<typeof setInterval> | null = null;
   private micError: StartError | null = null;
   private localComputing: Promise<void> | null = null;
   /** Live position watch, running only while listening. */
@@ -566,6 +567,9 @@ export class AppController extends Emitter<ControllerEvents> {
       this.windowCounter = 0;
     }
     this.segmentStartedAt = now;
+    // A long listen keeps its location filter right (DECISIONS.md #212): checked every 5 minutes, back on screen, and on a Start after a pause.
+    if (this.locationTimer == null) this.locationTimer = setInterval(() => void this.location.recheck(), RECHECK_MS);
+    if (resuming) void this.location.recheck();
     this.conditions.reset();
     // The engine starts its sample count again at 0, so the clip ring and its window list start afresh too.
     this.liveRing.reset();
@@ -622,6 +626,10 @@ export class AppController extends Emitter<ControllerEvents> {
   /** Release the mic, the GPS and the wake lock, and save what the stretch left pending. */
   private async endStretch(): Promise<void> {
     this.positions.stop();
+    if (this.locationTimer != null) {
+      clearInterval(this.locationTimer);
+      this.locationTimer = null;
+    }
     await this.engine.stop();
     await this.flushPendingClips(true);
     if (this.timer != null) {
@@ -1064,6 +1072,7 @@ export class AppController extends Emitter<ControllerEvents> {
     if (this.listening) {
       await this.engine.resume();
       if (!this.wakeLock) await this.requestWakeLock();
+      void this.location.recheck();
     }
   }
 }

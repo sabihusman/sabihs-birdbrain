@@ -107,3 +107,22 @@ struct WhyOnClipTests {
         #expect(web.contains("spectrogram.setHeatmap({"))
     }
 }
+
+/// Tapping a sound's picture plays from there (#188, and a species clip's, #206).
+@MainActor
+struct JumpInSoundTests {
+    @Test func jumpsWhileStoppedAndWhilePlaying() throws {
+        let sound = try #require(Bundle(for: Fixture.Token.self).url(forResource: "birdnet-sample", withExtension: "wav")) // 3 s
+        let player = ClipPlayer()
+        defer { player.stop() }
+        // Halfway across a 300-point picture, from stopped: starts there.
+        player.play(sound, from: RecordingText.seekSec(x: 150, width: 300, durationSec: 3))
+        #expect(player.playing == sound && player.message == nil)
+        #expect(player.currentTime >= 1.45 && player.currentTime < 2.5)
+        // Back again while it plays: the same sound goes on from there.
+        player.play(sound, from: RecordingText.seekSec(x: 0, width: 300, durationSec: 3))
+        #expect(player.playing == sound && player.currentTime < 1)
+        player.stop()
+        #expect(player.playing == nil && player.currentTime == 0)
+    }
+}

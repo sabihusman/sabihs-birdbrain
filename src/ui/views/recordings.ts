@@ -6,10 +6,10 @@ import { OCCLUSION_GRIDS } from '../../model/occlusion';
 import { chosenButtonText, estimateText, planWhy, RESOLUTION_NAME, whyPlanNote } from '../why-plan';
 import { selectDetections, type Score } from '../../model/postprocess';
 import { speciesColor } from '../../species/colors';
-import { deleteDetectionsForRecording, deleteRecording, getRecording, listDetectionsForRecording, listRecordings, newId, putRecording, recordDetections, removeListenBirds } from '../../storage/db';
+import { deleteDetectionsForRecording, deleteRecording, deleteRecordingKeepBirds, getRecording, listDetectionsForRecording, listRecordings, newId, putRecording, recordDetections, removeListenBirds } from '../../storage/db';
 import { askChoice } from '../components/choice-sheet';
-import { DELETE_RECORDING_ONLY, DELETE_RECORDING_TITLE, listenRemovalText } from '../remove-birds-text';
-import type { DetectionRecord, RecordingRecord } from '../../storage/types';
+import { DELETE_RECORDING_ONLY, DELETE_RECORDING_TITLE, DELETE_RECORDING_WITH_BIRDS, DELETE_SOUND_AND_BIRDS, DELETE_SOUND_KEEP_BIRDS, listenRemovalText } from '../remove-birds-text';
+import type { DetectionRecord, RecordingMeta, RecordingRecord } from '../../storage/types';
 import { downloadBlob } from '../../export/download';
 import type { View, ViewContext } from '../app';
 import { speciesChip } from '../components/species-chip';
@@ -28,8 +28,10 @@ import { mapPreview } from '../components/map-preview';
 import { bestByConfidence, clipFocus, clipRange, sliceClip, windowsInClip } from '../../species/clips';
 import { confidenceLine, windowLines } from '../confidence-text';
 import { cssToken } from '../../theme/theme';
-import { groupRecordingsByBird } from '../../species/recording-groups';
-import { AUTO_SAVE_RECORDING_PREFIX } from '../../app/controller';
+import { groupByDayOf } from '../../species/sighting-days';
+import { NOT_ANALYSED, recordingSubtitle, recordingTitle } from '../../species/recording-text';
+import { renamed } from '../../species/names';
+import { confirmDeleteDay, dayHeading } from './sightings';
 
 export function recordingsView(ctx: ViewContext): View {
   const { controller } = ctx;
@@ -58,8 +60,24 @@ export function recordingsView(ctx: ViewContext): View {
     }
   });
 
-  /** Groups the visitor opened, kept open when the list redraws (a new clip arrives while it is shown). */
-  const openGroups = new Set<string>();
+  /** One recording, as the iPhone app's card: its top bird (or its name), the facts, then its birds with their bars. */
+  const card = (r: RecordingMeta) => {
+    const birds = r.summary.map((e) => ({ ...renamed(e), maxConfidence: e.maxConfidence }));
+    const bars = birds.slice(0, 3).map((b) => {
+      const sp = controller.speciesByScientific(b.scientific);
+      return sp ? speciesChip(sp, { confidence: b.maxConfidence, link: false, thumb: false }) : el('div', { class: 'chip' }, el('span', { class: 'chip-names' }, el('span', { class: 'chip-common' }, b.common)), el('span', { class: 'chip-conf' }, pct(b.maxConfidence)));
+    });
+    return el(
+      'a',
+      { class: 'card recording-card', href: hrefFor({ name: 'recording', id: r.id }), 'data-testid': 'recording-row', 'data-species': birds[0]?.scientific ?? '' },
+      el('div', { class: 'title' }, recordingTitle(r, birds[0]?.common)),
+      el('div', { class: 'small muted' }, recordingSubtitle(r, fmtDateTime(r.createdAt), fmtDuration(r.durationSec), formatBytes(r.bytes))),
+      birds.length === 0 ? el('div', { class: 'small muted' }, r.analyzedAt == null && r.source !== 'autoclip' ? NOT_ANALYSED : 'No bird found') : null,
+      ...bars,
+      birds.length > 3 ? el('div', { class: 'small muted' }, `Also: ${birds.slice(3).map((b) => b.common).join(', ')}`) : null,
+    );
+  };
+
   const render = async () => {
     const recs = await listRecordings().catch(() => []);
     list.replaceChildren();
@@ -67,29 +85,9 @@ export function recordingsView(ctx: ViewContext): View {
       list.appendChild(el('p', { class: 'muted' }, 'No recordings yet. Tap Record while listening, or import a file.'));
       return;
     }
-    // One card per bird, opening to its recordings (DECISIONS.md #97), instead of one card per 3 s clip.
-    for (const g of groupRecordingsByBird(recs)) {
-      const key = g.scientific ?? '';
-      const sp = g.scientific ? controller.speciesByScientific(g.scientific) : undefined;
-      const count = `${g.recordings.length} recording${g.recordings.length === 1 ? '' : 's'} · latest ${fmtDateTime(g.latest)}`;
-      const head = sp
-        ? speciesChip(sp, { confidence: g.best, link: false, subtitle: count })
-        : el('div', { class: 'chip' }, el('span', { class: 'chip-names' }, el('span', { class: 'chip-common' }, 'No bird found'), el('span', { class: 'chip-sub' }, count)));
-      const rows = g.recordings.map((r) => {
-        // Auto-saved clips are all named "Detection window: <bird>", which the card already says; show the time instead.
-        const title = r.name.startsWith(`${AUTO_SAVE_RECORDING_PREFIX}:`) ? fmtDateTime(r.createdAt) : r.name;
-        const also = r.summary.slice(1, 3).map((s) => `${s.common} ${pct(s.maxConfidence)}`);
-        return el(
-          'a',
-          { class: 'list-item recording-row', href: hrefFor({ name: 'recording', id: r.id }), 'data-testid': 'recording-row' },
-          el('div', { class: 'title' }, title),
-          el('div', { class: 'small muted' }, `${title === r.name ? `${fmtDateTime(r.createdAt)} · ` : ''}${fmtDuration(r.durationSec)} · ${formatBytes(r.bytes)} · ${r.source}${r.summary[0] ? ` · ${pct(r.summary[0].maxConfidence)}` : ''}`),
-          also.length ? el('div', { class: 'small muted' }, `Also: ${also.join(', ')}`) : null,
-        );
-      });
-      const group = el('details', { class: 'fold recording-group', 'data-testid': 'recording-group', 'data-species': key, open: openGroups.has(key) }, el('summary', null, head), el('div', { class: 'stack' }, ...rows));
-      group.addEventListener('toggle', () => (group.open ? openGroups.add(key) : openGroups.delete(key)));
-      list.appendChild(group);
+    // By day, newest first, each day with its delete button, then a card per recording (DECISIONS.md #210; before, one card per bird, #97).
+    for (const g of groupByDayOf(recs, (r) => r.createdAt)) {
+      list.appendChild(el('div', { class: 'stack', 'data-testid': 'recordings-day' }, dayHeading(g.day, () => void confirmDeleteDay(ctx, g.day)), ...g.items.map(card)));
     }
   };
   void render();
@@ -183,7 +181,7 @@ export function recordingDetailView(ctx: ViewContext, id: string): View {
         { class: 'card', 'data-testid': 'spectrogram-card' },
         el('h2', null, 'Spectrogram'),
         specBox,
-        el('div', { class: 'viz-label' }, 'Close to what the model sees. Colour strips: species per window. Tap to seek.'),
+        el('div', { class: 'viz-label' }, 'Close to what the model sees. Colour strips: species per window. Tap to play from there.'),
         confidenceBox,
         el('h3', null, 'Why this ID'),
         el('p', { class: 'small muted' }, 'Mutes one part at a time and re-runs the model to show what the ID depends on.'),
@@ -214,6 +212,8 @@ export function recordingDetailView(ctx: ViewContext, id: string): View {
     specOverlay.addEventListener('click', (e) => {
       const rect = specOverlay.getBoundingClientRect();
       player.currentTime = Math.max(0, Math.min(duration, spectrogram.secAt(e.clientX - rect.left, rect.width)));
+      // A tap plays from there, playing or stopped, as on the iPhone (DECISIONS.md #210).
+      void player.play().catch(() => undefined);
     });
 
     // Per-window results (from storage or a fresh analysis).
@@ -461,17 +461,25 @@ export function recordingDetailView(ctx: ViewContext, id: string): View {
       // Deleting a recording can also take its birds out of the listen it came from (DECISIONS.md #138).
       const plan = await removeListenBirds(id, true).catch(() => null);
       const names = (plan?.birds ?? []).map((sci) => controller.speciesByScientific(sci)?.common ?? sci);
+      const hasBirds = (await listDetectionsForRecording(id).catch(() => [])).length > 0;
+      // As the iPhone app asks: with its birds, or the sound alone and the birds stay in Sightings (DECISIONS.md #210).
+      const both = { id: 'one', label: DELETE_SOUND_AND_BIRDS, tone: 'danger' } as const;
+      const keep = { id: 'keep', label: DELETE_SOUND_KEEP_BIRDS, tone: 'danger' } as const;
+      const cancel = { id: 'cancel', label: 'Cancel', tone: 'plain' } as const;
       let answer: string | null;
       if (plan && plan.detections > 0) {
         const text = listenRemovalText(plan, names);
-        answer = await askChoice({ title: DELETE_RECORDING_TITLE, lines: text.lines, testid: 'delete-recording-sheet', choices: [{ id: 'listen', label: text.both, tone: 'danger' }, { id: 'one', label: text.one, tone: 'danger' }, { id: 'cancel', label: 'Cancel', tone: 'plain' }] });
+        answer = await askChoice({ title: DELETE_RECORDING_TITLE, lines: text.lines, testid: 'delete-recording-sheet', choices: [{ id: 'listen', label: text.both, tone: 'danger' }, both, keep, cancel] });
+      } else if (hasBirds) {
+        answer = await askChoice({ title: DELETE_RECORDING_TITLE, lines: [DELETE_RECORDING_WITH_BIRDS], testid: 'delete-recording-sheet', choices: [both, keep, cancel] });
       } else {
-        answer = await askChoice({ title: DELETE_RECORDING_TITLE, lines: DELETE_RECORDING_ONLY.lines, testid: 'delete-recording-sheet', choices: [{ id: 'one', label: DELETE_RECORDING_ONLY.confirm, tone: 'danger' }, { id: 'cancel', label: 'Cancel', tone: 'plain' }] });
+        answer = await askChoice({ title: DELETE_RECORDING_TITLE, lines: DELETE_RECORDING_ONLY.lines, testid: 'delete-recording-sheet', choices: [{ id: 'one', label: DELETE_RECORDING_ONLY.confirm, tone: 'danger' }, cancel] });
       }
-      if (answer !== 'listen' && answer !== 'one') return;
+      if (answer !== 'listen' && answer !== 'one' && answer !== 'keep') return;
       cancelCurrent?.();
       if (answer === 'listen') await removeListenBirds(id);
-      await deleteRecording(id);
+      if (answer === 'keep') await deleteRecordingKeepBirds(id);
+      else await deleteRecording(id);
       controller.emit('detections-changed', undefined);
       location.hash = hrefFor({ name: 'recordings' });
     });

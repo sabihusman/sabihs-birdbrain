@@ -10,6 +10,7 @@ import { speciesHref } from '../router';
 import { timeAgo } from '../status';
 import { clipSlot } from './clip-player';
 import { isMember } from '../../app/access';
+import { askPill, openAskSheet } from './ask-sheet';
 
 import { birdPlaceholder, speciesThumbnail } from './bird-thumb';
 
@@ -66,7 +67,10 @@ export function resultCard(ctx: ViewContext, species: Species, opts: ResultCardO
     soundOnly,
   );
   const link = el('a', { class: 'result-card', href: speciesHref(species.scientific), 'data-testid': 'result-card' }, thumb, img, body);
-  const root = el('div', { class: 'result-wrap' }, link);
+  // "Ask" on the big picture of Focus's card (the iPhone's cards, DECISIONS.md #175, #208). Beside the link, not in
+  // it: the rest of the card still opens the bird's page.
+  const ask = askPill(species.common, () => openAskSheet(ctx.api, species, () => ctx.controller.location.get().location));
+  const root = el('div', { class: 'result-wrap' }, link, ask);
   // Members: the species' saved clip, looked up again on each update in case a better one was saved.
   const clip = isMember(ctx.api.user) ? clipSlot(root, species.scientific, ['result-clip'], { meta: getClipMeta, clip: getClip }) : null;
   let last = '';
@@ -78,6 +82,7 @@ export function resultCard(ctx: ViewContext, species: Species, opts: ResultCardO
     clip?.refresh();
     const grouped = o.heardTimes != null;
     link.classList.toggle('large', !!o.large);
+    root.classList.toggle('large', !!o.large);
     conf.setAttribute('aria-label', `${grouped ? 'best ' : ''}confidence ${pct(o.confidence)}`);
     // Focus's big card says it in words too: "Very likely · best 95%" (DECISIONS.md #109).
     conf.replaceChildren(...(o.large ? [el('span', { class: 'result-words', 'data-testid': 'result-words' }, `${confidenceWords(o.confidence)} · `)] : []), ...(grouped ? [el('span', { class: 'muted result-best-label' }, 'best ')] : []), pct(o.confidence));

@@ -25,7 +25,7 @@ export function clipCard(ctx: ViewContext, species: Species, clip: ClipRecord): 
   const player = clipPlayer(clip);
   const canvas = el('canvas', { class: 'clip-spectrogram', 'data-testid': 'clip-spectrogram', 'aria-label': `Spectrogram of the saved ${clip.common} clip` });
   const overlay = el('canvas', { class: 'overlay' });
-  const box = el('div', { class: 'viz', role: 'button', tabindex: '0', 'aria-label': 'Clip spectrogram: tap to seek, Enter to play or pause' }, canvas, overlay);
+  const box = el('div', { class: 'viz', role: 'button', tabindex: '0', 'aria-label': 'Clip spectrogram: tap to play from there, Enter to play or pause' }, canvas, overlay);
   const windowsLine = el('p', { class: 'small muted clip-windows', 'data-testid': 'clip-windows' }, describeWindows(clipWindows(clip)));
   const whyBox = el('div', { class: 'stack', 'data-testid': 'clip-why' });
   const meaning = el('p', { class: 'small clip-meaning', 'data-testid': 'clip-meaning' }, WINDOW_MEANING);
@@ -59,6 +59,8 @@ export function clipCard(ctx: ViewContext, species: Species, clip: ClipRecord): 
     const rect = overlay.getBoundingClientRect();
     audio.currentTime = seekSecAt(clientX - rect.left, rect.width, clip.durationSec);
     drawFrame();
+    // A tap plays from there, playing or stopped, as on the iPhone (DECISIONS.md #206, #210).
+    if (audio.paused) void audio.play().catch(() => undefined);
   };
   overlay.addEventListener('click', (e) => seek(e.clientX));
   box.addEventListener('keydown', (e) => {

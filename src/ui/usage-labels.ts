@@ -10,6 +10,8 @@ const SCREEN_GROUP: Record<string, string> = {
   listen: 'Listen',
   recordings: 'Recordings',
   recording: 'Recordings',
+  sightings: 'Sightings',
+  sighting: 'Sightings',
   species: 'Species',
   'species-detail': 'Species',
   'species-history': 'Species',

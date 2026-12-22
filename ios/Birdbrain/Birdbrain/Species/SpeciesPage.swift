@@ -8,6 +8,10 @@ struct SpeciesPage: View {
     let species: Species
     /// Opened from Listen's "Not usual here" list: the page says so (#180).
     var notUsual = false
+    /// Opened from the ✓ in the Species list: the page goes to the Species ID card (#207).
+    var toCard = false
+    /// Once the reader scrolls, the page never moves by itself again.
+    @State private var settled = false
     @Query private var sightings: [SightingRecord]
     @State private var reload = 0
     /// The Wikipedia sections, for the "Not usual here" card's range paragraph.
@@ -15,15 +19,34 @@ struct SpeciesPage: View {
     /// "Ask" on the bird's picture opens the chat sheet, as on Listen's cards (#203).
     @State private var asking: Species?
 
-    init(species: Species, notUsual: Bool = false) {
+    init(species: Species, notUsual: Bool = false, toCard: Bool = false) {
         self.species = species
         self.notUsual = notUsual
+        self.toCard = toCard
         let scientific = species.scientific
         _sightings = Query(filter: #Predicate<SightingRecord> { $0.scientific == scientific },
                            sort: \SightingRecord.lastTime, order: .reverse)
     }
 
     var body: some View {
+        ScrollViewReader { proxy in
+            page
+                .onScrollPhaseChange { _, phase in if phase == .interacting { settled = true } }
+                .task { showCard(proxy) }
+                // Wikipedia's text arrives above the card and pushes it down: go back to it.
+                .onChange(of: sections == nil) { showCard(proxy) }
+        }
+    }
+
+    private func showCard(_ proxy: ScrollViewProxy) {
+        guard toCard, !settled else { return }
+        Task { // after the new rows are laid out
+            try? await Task.sleep(for: .milliseconds(50))
+            if !settled { proxy.scrollTo(SpeciesIDCard.scrollID, anchor: .top) }
+        }
+    }
+
+    private var page: some View {
         List {
             Group {
             // About this bird first, with "Ask" on its picture (Sabih, #203); the sightings and the members' card
