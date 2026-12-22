@@ -68,6 +68,7 @@ export class SpectrogramView {
   /** Live mode: the picture's own clock and the time it shows at the right edge (DECISIONS.md #212). */
   private readonly clock = new DisplayClock();
   private shownSec = 0;
+  private hasColumn = false;
   /** Columns kept beyond what is visible, so the picture can trail the newest sound without a gap on the left. */
   private readonly marginCols: number;
 
@@ -97,6 +98,7 @@ export class SpectrogramView {
     this.pending = new Float32Array(0);
     this.nowSec = 0;
     this.shownSec = 0;
+    this.hasColumn = false;
     this.clock.reset();
     this.marks = [];
     this.outlines = [];
@@ -112,6 +114,11 @@ export class SpectrogramView {
 
   get currentTime(): number {
     return this.nowSec;
+  }
+
+  /** Live mode: the newest column in dB (row 0 the highest frequency), or null before any sound: what the 3D view reads (DECISIONS.md #213). */
+  get latestColumnDb(): Float32Array | null {
+    return this.hasColumn && this.staticDuration == null ? this.dbColumn : null;
   }
 
   /** Live mode: append audio and scroll. */
@@ -136,6 +143,7 @@ export class SpectrogramView {
     }
     this.pending = merged.slice(offset);
     if (cols.length === 0) return;
+    this.hasColumn = true;
     const ctx = this.imageCtx;
     ctx.drawImage(this.image, -cols.length, 0);
     for (let c = 0; c < cols.length; c++) {

@@ -2533,6 +2533,11 @@ test('live listening updates the result cards in place, so they do not flicker (
   await page.getByTestId('pipeline').getByText('See the sound').click();
   await expect(page.locator('.see-views canvas.waveform')).toHaveCount(0);
   await expect(page.locator('.see-views canvas').first()).toHaveAttribute('aria-label', 'Live spectrogram');
+  // The 3D view in the confidence chart's place (DECISIONS.md #213), the chart's legend and "Your minimum" under it.
+  await expect(page.getByTestId('field3d')).toBeVisible();
+  await expect(page.getByTestId('field3d').locator('canvas')).toHaveAttribute('aria-label', '3D view of the live sound and BirdNET’s top birds');
+  await expect(page.locator('.see-views canvas.timeline')).toBeHidden();
+  await expect(page.getByTestId('field3d-min')).toHaveText('Your minimum: 60%');
   await page.getByTestId('start-stop').click();
   await expect(page.getByTestId('stop')).toBeVisible({ timeout: 30_000 });
   // Bring the visuals on screen before the first bird; its card arrives above them. Every frame notes where the
@@ -2561,6 +2566,9 @@ test('live listening updates the result cards in place, so they do not flicker (
   const held = await page.evaluate(() => (window as unknown as { held: { before: { top: number; scrolled: number }; after: { top: number; scrolled: number } } }).held);
   expect(Math.abs(held.after.top - held.before.top), `visuals moved from ${held.before.top} to ${held.after.top}`).toBeLessThanOrEqual(2);
   expect(held.after.scrolled - held.before.scrolled, 'the page scrolled with the new card').toBeGreaterThan(40);
+  // The 3D view names the bird over its box, or, on a machine too slow to draw it, the chart is back and says why.
+  await expect(page.locator('.field3d-label', { hasText: /Redpoll \d\.\d\d/ }).first().or(page.getByTestId('field3d-slow'))).toBeVisible({ timeout: 30_000 });
+  if (await page.getByTestId('field3d-slow').isVisible()) await expect(page.locator('.see-views canvas.timeline')).toBeVisible();
   // And the chime played once: E6 then A6.
   expect(await page.evaluate(() => (window as unknown as { chimeNotes: number[] }).chimeNotes)).toEqual([1319, 1760]);
   // Mark today's card and count every card the page throws away from now on, and every window that reaches

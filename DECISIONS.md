@@ -5383,3 +5383,35 @@ Dec 22, 2026. Sabih: "Start Listen" (the iPhone's #199, #153, #191, #166, #169).
 - **Checked:** lint, typecheck, 521 unit tests; in Chrome with the sample clip as the microphone, three runs: the
   visuals stayed within 0.25 px while the page scrolled 91 to 130 px, the chime's notes played once per bird;
   Settings, UX-audit, folds and tabs e2e tests. Not measured: the spectrogram's smoothness on a real screen.
+
+## 213. The iPhone's 3D view on the website's Listen (batch 6 of #208, the last)
+
+Dec 22, 2026. Sabih: "Start the 3D view" ("Yes, but last" in #208; the iPhone's #165, #166, #170).
+
+- **Where:** in Consolidated's "See the sound", in the confidence chart's place under the spectrogram, 320 px high
+  on black in both themes; the chart's legend stays under it with "Your minimum: N%". Each bird's "Redpoll 0.93" rides
+  above its box. Drag sideways to turn it (up and down still scrolls the page, so there is no tilt by finger here).
+- **The same scene:** `src/ui/viz3d/scene3d.ts` is `Scene3D.swift` line for line: 64 bands of the spectrogram's
+  newest column on the golden-angle spiral, pushed out and lit by their energy (`punch`, then `respond`: up in about
+  25 ms, down in about 110 ms), the web between bands, the newest window's top five birds (from 3%) as boxes on a
+  ring of 1.5, sized and raised by confidence (gliding in 0.35 s), lines from loud bands to each bird, the grid, the
+  drifting camera at 5.4. A bird sits where the iPhone puts it: both hash its scientific name the same way.
+- **Drawing:** `renderer3d.ts`, the Metal shaders in GLSL for WebGL 1 (strips with a bright core and a halo, soft
+  round lights, additive blending, the browser's antialiasing in place of 4× multisampling), up to 3 device pixels
+  per CSS pixel. Labels are spans over the canvas, moved with `transform` (CSSOM, so the CSP is untouched), kept
+  inside the picture and off each other (`keepInside`, `unclutter`).
+- **Speed check and the way back:** the view is built the first time the visuals open. No WebGL: the chart stays.
+  While listening, `FrameMeter` skips 30 frames, then takes the middle frame time of the next 90; under 24 frames a
+  second the 3D view is removed, the chart returns with "Showing the chart: this phone drew the 3D view too slowly.",
+  and it is not tried again this visit (`sessionStorage`, `birdbrain.viz3d.slow`). Gaps of a quarter second or more
+  are pauses, not frames.
+- **Reduce motion:** the camera does not drift; the sound still moves the points.
+- **Not done:** BirdAmp's Confidence window keeps the line chart (the iPhone's shows the 3D view there); Focus has no
+  visuals on either the website or here.
+- **Tests:** `tests/scene3d.test.ts` (the iPhone's `Scene3DTests` in TypeScript: bands, birds and lines, quick and
+  smooth motion, every box in view from 24 directions on two shapes, labels; and the speed check); e2e: the
+  listening test checks the view replaces the chart, "Your minimum", and a bird's label (or the slow note).
+- **Checked:** lint, typecheck, 529 unit tests; in Chrome with the sample clip as the microphone: three birds
+  labelled, confidences following each window; Settings, UX-audit and tabs e2e tests. Headless Chrome draws with
+  software, about 13 to 20 frames a second, so smoothness and the speed check's verdict on real phones are not
+  measured.

@@ -76,6 +76,9 @@ Key modules:
   listening (1 km or a new week changes the filter); the chime (`chime()` in `bird-alert.ts`, setting `birdSound`);
   the live spectrogram draws by `src/ui/viz/display-clock.ts`; no waveform outside BirdAmp; `holdingStill` in
   `listen.ts` keeps open visuals in place when a card arrives.
+- 3D view on Listen (DECISIONS.md #213): `src/ui/viz3d/` (`scene3d.ts` ports the iPhone's `Scene3D.swift`,
+  `renderer3d.ts` WebGL 1, `view.ts` `BirdField3D` with labels); in the confidence chart's place in Consolidated;
+  `FrameMeter` puts the chart back on a slow phone. After changing `Scene3D.swift`, change `scene3d.ts` to match.
 - Removing birds (DECISIONS.md #138): `removeSpecies` / `removeListenBirds` / `removeDetections` in `src/storage/db.ts`
   (a sighting with windows left is rebuilt, never orphaned), the species page's "Remove from my birds", and the
   recording Delete sheet (`src/ui/components/choice-sheet.ts`, words in `src/ui/remove-birds-text.ts`).
