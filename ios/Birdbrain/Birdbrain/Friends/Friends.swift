@@ -207,10 +207,13 @@ final class FriendsModel {
         }
     }
 
-    /// "Share my species list" for the whole account.
-    func setAccountSharing(_ on: Bool) async {
+    /// "Share my species list" for the whole account. Returns why it failed, or nil.
+    @discardableResult
+    func setAccountSharing(_ on: Bool) async -> String? {
+        guard account.isApproved else { return nil }
         struct Body: Encodable { let on: Bool }
         await run { birdList = try await call("/v1/me/sharing", Body(on: on)) }
+        return error
     }
 
     func forget(_ device: FriendsAPI.Device) async {

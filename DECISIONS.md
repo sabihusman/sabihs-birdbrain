@@ -5182,3 +5182,22 @@ Dec 21, 2026. Sabih: "Do this task here: Fix Ask region: upstate New York read a
   across a river; old against new on a 0.05° grid over North America: the only change is "CA-ON" to "none". The
   iPhone's `regionsAsTheWebApp` compares both apps on 632 points, 245 of them new (those places and a spread over the
   outline). 500 web and 173 iPhone tests pass.
+
+## 205. Account banner and share switch on the iPhone's Species list
+
+Dec 21, 2026. Sabih: "Start the species page banner and share switch" (#186 left both as Not done).
+
+- **Banner (the web app's `share-banner.ts`, #128):** signed out only, above the search: "Share your birds with
+  friends", "Friends see which birds you’ve spotted, and you see theirs.", "Create free account" and "Sign in" (the
+  app's own sheets). × hides it on this phone for good (`birdbrain.sharebanner.v1`). Members and people waiting for
+  approval never see it.
+- **Share switch (the web app's `sharingRow`, #98):** approved members have "Share my species list" under the "Spotted
+  by" chips, with the status line. It is the account's one switch, now one view (`SharingSwitch`) used here and on
+  Friends and sharing. It is greyed out until the account's choice has arrived ("Checking whether sharing is on…", the
+  iPhone's own words) and while a change is saved; after a failure it goes back and the Species list says why.
+- **Code:** `Friends/ShareBirds.swift`, `SpeciesBrowser`; `FriendsModel.setAccountSharing` returns the reason it failed
+  and sends nothing unless the member is approved.
+- **Checked:** `ShareBirdsTests` (who sees the banner, words against the web app) and `SharingTests` (on, refused, off,
+  signed out, against the fake server); 176 tests pass. In the simulator, signed out: both buttons open their form, ×
+  hides the banner and it stays hidden after reopening. The switch was only drawn with made-up accounts (on, off, not
+  known yet), not used on the real server.

@@ -36,12 +36,7 @@ struct FriendsView: View {
 
     private var sharingSection: some View {
         Section {
-            Toggle("Share my species list", isOn: Binding(get: { model.sharingOn },
-                                                          set: { on in Task { await model.setAccountSharing(on) } }))
-            // The web app's shareStatusText.
-            Text(model.sharingOn ? "Sharing is on. Updated after each sighting, from all your devices."
-                                 : "Sharing is off. Friends don’t see your list.")
-                .font(.footnote).foregroundStyle(palette.muted)
+            SharingSwitch(model: model)
             DisclosureGroup("What friends see", isExpanded: $showConsent) {
                 Text(BirdList.consent).font(.footnote)
                 Text("Friends’ birds show as “Spotted by” on species pages. Each friend’s switch below controls just them.")

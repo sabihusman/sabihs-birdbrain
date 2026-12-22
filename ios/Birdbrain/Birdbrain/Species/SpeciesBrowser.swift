@@ -13,6 +13,8 @@ struct SpeciesBrowser: View {
     @State private var shown = 60
     @State private var species: [Species] = []
     @State private var loadError: String?
+    @AppStorage(ShareBanner.key) private var banner = ""
+    @State private var signIn: SignInSheet.Mode?
     @Environment(\.palette) private var palette
     private let local = LocalSpecies.shared
     private let friends = FriendsModel.shared
@@ -23,9 +25,14 @@ struct SpeciesBrowser: View {
         let results = query.trimmingCharacters(in: .whitespaces).isEmpty ? scope.shown : SpeciesList.search(scope.shown, query: query, limit: 500)
         let mine = spotted
         Group {
+            if ShareBanner.wanted(signedIn: account.user != nil, stored: banner) {
+                Section { ShareBannerCard(open: { signIn = $0 }, close: { banner = ShareBanner.closed }) }
+            }
             Section {
                 TextField("Search species by common or scientific name", text: $query)
                     .textInputAutocapitalization(.never).autocorrectionDisabled()
+                    // Here, not on the banner: signing in hides the banner, and would take the sheet with it.
+                    .sheet(item: $signIn) { SignInSheet(account: .shared, mode: $0) }
                     .onChange(of: query) { shown = Self.page }
                 HStack(spacing: 8) {
                     Text("Spotted by").font(.footnote).foregroundStyle(palette.muted)
@@ -33,6 +40,11 @@ struct SpeciesBrowser: View {
                     if account.isApproved {
                         chip("👥 Friends", count: scope.friendsCount, on: scope.friendsOnly) { friendsOnly.toggle(); shown = Self.page }
                     }
+                }
+                // The same switch as on Friends and sharing, next to the chips it feeds (the web app's #98).
+                if account.isApproved {
+                    SharingSwitch(model: friends, showsProblem: true)
+                        .task { if friends.birdList == nil { await friends.load() } }
                 }
                 if local.indices != nil {
                     VStack(alignment: .leading, spacing: 2) {

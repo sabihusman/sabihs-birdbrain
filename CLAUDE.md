@@ -295,6 +295,7 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               quiet each second of raw sound), ListenModel.conditions, the panel's line (#185).
                               Species: a Sightings | Species switch in the Sightings tab; Species/SpeciesList.swift (web
                               search, list-scope, local list) and SpeciesBrowser.swift (#186).
+                              Account banner (signed out) and share switch there: Friends/ShareBirds.swift (#205).
                               Species clips (members): Species/SpeciesClips.swift (web clips.ts rules, SpeciesClipRecord, one
                               WAV per bird in Application Support/Clips), Audio/LiveRing.swift, SpeciesIDCard.swift (#187).
                               Recording spectrogram: Recordings/RecordingSpectrogram.swift (strips per window, seek; #188).
