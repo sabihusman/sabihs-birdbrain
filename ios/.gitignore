@@ -1,0 +1,26 @@
+# Xcode (per-user state and build output; the shared project files are committed)
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+DerivedData/
+build/
+*.ipa
+*.dSYM.zip
+*.dSYM
+*.hmap
+timeline.xctimeline
+playground.xcworkspace
+.build/
+.swiftpm/xcode/
+# Model weights are downloaded, never committed (as for the web app, DECISIONS.md #56, #133)
+*.tflite
+*.mlmodel
+*.mlpackage/
+*.onnx
+# The BirdNET models and the copied species list: ios/scripts/fetch-models.sh puts them here (DECISIONS.md #149)
+Birdbrain/Birdbrain/Models/
+# ONNX Runtime for iOS from the NuGet package: ios/scripts/fetch-onnxruntime.sh puts it here (DECISIONS.md #151)
+Packages/OnnxRuntime/onnxruntime.xcframework/
+Packages/OnnxRuntime/.build/
+Packages/OnnxRuntime/.swiftpm/

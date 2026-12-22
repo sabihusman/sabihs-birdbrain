@@ -1,0 +1,72 @@
+import SwiftData
+import SwiftUI
+
+/// A bird's page (DECISIONS.md #154): its names and colour, your sightings of it, and "About this bird" from
+/// Wikipedia (summary, picture with its credit, and the Description / Song and calls / Habitat / Diet excerpts), as the
+/// web app's species page and `about-bird.ts` show them.
+struct SpeciesPage: View {
+    let species: Species
+    /// Opened from Listen's "Not usual here" list: the page says so (#180).
+    var notUsual = false
+    @Query private var sightings: [SightingRecord]
+    @State private var reload = 0
+    /// The Wikipedia sections, for the "Not usual here" card's range paragraph.
+    @State private var sections: WikiClient.SectionsResult?
+    /// "Ask" on the bird's picture opens the chat sheet, as on Listen's cards (#203).
+    @State private var asking: Species?
+
+    init(species: Species, notUsual: Bool = false) {
+        self.species = species
+        self.notUsual = notUsual
+        let scientific = species.scientific
+        _sightings = Query(filter: #Predicate<SightingRecord> { $0.scientific == scientific },
+                           sort: \SightingRecord.lastTime, order: .reverse)
+    }
+
+    var body: some View {
+        List {
+            Group {
+            // About this bird first, with "Ask" on its picture (Sabih, #203); the sightings and the members' card
+            // follow the summary, and the Wikipedia sections come last.
+            AboutBird(species: species, reload: reload, sections: $sections, onAsk: { asking = species }) {
+            Section {
+                HStack(spacing: 12) {
+                    Circle().fill(species.color.color).frame(width: 18, height: 18)
+                    VStack(alignment: .leading) {
+                        Text(species.common).font(.title2.bold())
+                        Text(species.scientific).italic().foregroundStyle(.secondary)
+                    }
+                }
+                if let rows = FriendsModel.shared.spotted[species.scientific], !rows.isEmpty {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(BirdList.describe(rows)).font(.subheadline)
+                        Text(rows.prefix(3).map { "\($0.name): \(BirdList.fmtDay($0.lastSeen))" }.joined(separator: " · "))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                if let last = sightings.first {
+                    LabeledContent("Your sightings", value: "\(sightings.count)")
+                    LabeledContent("Last heard", value: last.lastTime.formatted(date: .abbreviated, time: .shortened))
+                } else {
+                    Text("Not in your sightings yet.").foregroundStyle(.secondary)
+                }
+                RemoveBirdButton(species: species, hasSightings: !sightings.isEmpty)
+            }
+            if notUsual { NotUsualCard(sections: sections) }
+            // Members' card: the latest place, the bird's clip and "Sighting history" (#181, #187).
+            SpeciesIDCard(species: species)
+            }
+            }
+            .cardRows()
+        }
+        .themedList()
+        .sheet(item: $asking) { bird in
+            AskSheet(species: bird)
+                .onAppear { Flip.shared.holdUpright(true) }
+                .onDisappear { Flip.shared.holdUpright(false) }
+        }
+        .navigationTitle(species.common)
+        .navigationBarTitleDisplayMode(.inline)
+        .refreshable { reload += 1 }
+    }
+}

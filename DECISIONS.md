@@ -3798,3 +3798,1406 @@ phone said since the theme was added).
 - **Tests:** `tests/theme.test.ts`; e2e "theme: follows the phone until a choice is made, …" (light phone, dark
   phone, a live change, a choice that then wins). `playwright.config.ts` sets `colorScheme: 'dark'`, so every other
   test keeps the dark theme it was written against.
+
+## 146. The native iPhone app lives in `ios/`, apart from the web app's checks
+
+Dec 19, 2026. Sabih started the V2 plan (CLAUDE.md, "V2 plan: native iOS app") on the branch `feature/ios-app`.
+
+- **Project:** `ios/Birdbrain/` made in Xcode 27.3 (iOS › App, SwiftUI, Swift, Swift Testing, Storage none), bundle id
+  `com.sabihusman.Birdbrain`, Sabih's Personal Team. Xcode 27 saves the project as text (`project.xcproj`). Xcode made
+  its own Git repository inside the folder although the option was greyed out; it held only Xcode's "Initial Commit"
+  and was moved to the Trash, so the main repository tracks the files.
+- **Kept apart from the web app:** `ci.yml` has `paths-ignore: ['ios/**']` on push and pull request (`main` has no
+  branch protection, so a skipped run blocks nothing); `vercel.json`'s `ignoreCommand` skips a deploy when nothing
+  outside `ios/` changed since `VERCEL_GIT_PREVIOUS_SHA` (else the previous commit), and builds when `git diff` fails;
+  `.sonarcloud.properties` sets `sonar.exclusions=ios/**` (SonarCloud runs as automatic analysis, with no other
+  config in the repository). `server-image.yml` already runs only for its own paths.
+- **`ios/.gitignore`:** Xcode's per-user state and build output, and model files (`.tflite`, `.mlmodel`,
+  `.mlpackage`, `.onnx`), which stay out of git as the web app's weights do (#56, #133).
+- **Next (proposed, not built):** the species colour (FNV-1a over UTF-16 code units, golden angle, OKLCH 0.64/0.15)
+  and week formula (#4, #10) ported to Swift and checked against values exported from the TypeScript; microphone
+  capture with AVAudioEngine at 48 kHz in 3 s windows; BirdNET V2.4 from the official TFLite model first, passing
+  when it matches the web app on `public/samples`, Core ML after; V3.0 later (ONNX, through ONNX Runtime's iOS
+  package or a Core ML conversion, with the same check).
+
+## 147. Species colours and the BirdNET week in Swift, checked against the web app's own output
+
+Dec 19, 2026. First step of the iPhone app (#146): the same colours (#10) and seasonal week (#4) as the web app.
+
+- **Ports:** `ios/Birdbrain/Birdbrain/Species/SpeciesColor.swift` (`SpeciesColor(scientificName:)`: hue, 0–255 RGB,
+  SwiftUI `color`) and `Model/BirdNETWeek.swift` (`BirdNETWeek.of(date)`, `.none` = -1). Line for line the
+  TypeScript, with three points that would otherwise differ: the hash runs over UTF-16 code units (JavaScript's
+  `charCodeAt`), the multiply wraps (`&*`, as `Math.imul`), and the week always uses the Gregorian calendar on the
+  phone's local clock (JavaScript's `Date` is always Gregorian; a phone set to another calendar must not move it).
+- **Checked against the web app, not against a second reading of the formula:** `scripts/export-ios-fixtures.mts`
+  runs `colors.ts` and `geo.ts` and writes `ios/Birdbrain/BirdbrainTests/Fixtures/species-colors.tsv` (all 12,044
+  scientific names in V2.4's and V3.0's lists: hash, hue, RGB; 700 KB) and `birdnet-weeks.tsv` (every day of 2024
+  and 2026). `SpeciesColorTests` requires every hash, hue and channel to be exactly equal (they are: same IEEE
+  doubles; `cos`, `sin` and `pow` did not move any channel across a rounding edge); `BirdNETWeekTests` every day,
+  plus slot edges and a late-evening date that is already the next day in UTC.
+- **Alternative:** one shared implementation (for example JavaScriptCore running `colors.ts` in the app). Rejected:
+  two small functions do not justify a JavaScript engine in the app; the exported values catch any drift.
+- **When the web side changes:** rerun the script; the Swift tests then fail until the port follows.
+- **Tests run with** `xcodebuild test -project ios/Birdbrain/Birdbrain.xcodeproj -scheme Birdbrain -destination
+  'platform=iOS Simulator,name=iPhone 17' -only-testing:BirdbrainTests` (or ⌘U in Xcode). There is no iOS CI job yet.
+
+## 148. Microphone capture on the iPhone: AVAudioEngine, measurement mode, background audio
+
+Dec 19, 2026. Second step of the iPhone app: sound in, cut the way the web app cuts it, before any model.
+
+- **Path:** `MicrophoneCapture` (`ios/Birdbrain/Birdbrain/Audio/`) taps AVAudioEngine's input node at the hardware's
+  own format, copies each buffer off the audio thread onto one serial queue, converts it to mono 48 kHz Float32 with
+  `AVAudioConverter` (`MonoResampler`: `downmix`, high quality, `.noDataNow` so the converter's state carries across
+  buffers), reports the RMS level and feeds `Windower`, a port of `src/audio/windowing.ts`: 3 s windows (144,000
+  samples), hop from `BirdNETAudio.hopSamples` = the web app's `hopFor` (1.5 s overlap → 72,000).
+- **No voice processing:** the session is `.record` with `.measurement` mode, which switches off the iPhone's echo
+  cancellation, noise suppression and automatic gain. The web app asks for the same through `getUserMedia` and Safari
+  can honour only echo cancellation (#24); here there is no "Voice processing" status to show.
+- **Background:** `UIBackgroundModes` = `audio` (in `ios/Birdbrain/Birdbrain-Info.plist`, merged with the generated
+  Info.plist: Xcode has no `INFOPLIST_KEY_` build setting for it; the file sits outside the synchronized `Birdbrain/`
+  folder so it is not also copied as a resource). Capture carries on with the screen off, which the web app cannot do.
+- **Interruptions:** a call, Siri or an alarm shows "Paused"; when iOS ends the interruption the engine is started
+  again even without `.shouldResume` (a bird app should keep listening after a call when iOS allows it). A new input
+  (headset, external mic) or a media-services reset reinstalls the tap; if that fails the screen shows why.
+- **Info.plist text:** microphone use "Birdbrain listens for bird songs and calls to name the birds. The sound stays
+  on your iPhone."; home-screen name "Sabih's Birdbrain" (`CFBundleDisplayName`; the project and bundle id stay
+  `Birdbrain`).
+- **Listen screen (first version):** Start/Stop, a -60…0 dBFS level meter, elapsed time, the number of windows and
+  the newest window's peak, the microphone's own rate. Permission refused → "Allow it in Settings".
+- **Not yet:** the web app's 150 Hz low-cut on the analysis path (#25, with the model, as it only matters for
+  inference) and saving raw audio.
+- **Checked on Sabih's iPhone 17 Pro (iOS 27.2.1), Dec 19:** Start, the microphone prompt, the meter, windows every
+  1.5 s, and capture carrying on while the phone was locked for 20 s all work. The phone was on 27.2.1, so the
+  deployment target went from Xcode's default 27.3 to 27.0 (nothing used needs more; `AVAudioApplication` and
+  Observation need iOS 17).
+- **Tests:** `AudioTests.swift`: the web app's windowing case, several windows from one chunk, reset, invalid hops, the
+  hop for 0, 1.5, 2.5 s and out-of-range overlaps; the resampler keeps a second of a 1 kHz tone at about 48,000
+  samples and 1 kHz from 44.1, 48 and 16 kHz, and folds stereo into one channel at the same level.
+
+## 149. BirdNET V2.4 on the iPhone: the official TFLite models through LiteRT, checked against the web app
+
+Dec 19, 2026. Third step of the iPhone app: naming birds from the microphone's windows.
+
+- **Models:** BirdNET-Analyzer tag `v1.5.1` (the tag of #1), `checkpoints/V2.4/`: `…_Model_FP32.tflite` (51.7 MB)
+  and `…_MData_Model_V2_FP16.tflite` (14.8 MB, the only TFLite location model). The downloaded files' git blob
+  hashes equal the tag's. FP32 rather than FP16 or INT8 for the audio model, to match the web app's float32 model
+  first; a smaller one can be tried against the same test later. Not in git (`ios/.gitignore`), shipped inside the
+  app (works offline from the first launch, no 78 MB download as in the web app): `ios/scripts/fetch-models.sh`
+  downloads them and checks `ios/scripts/models.sha256`, which also covers the copied `labels.json`.
+- **Runtime:** Google's LiteRT-Swift 2.5.0 (`LiteRT` product, `CompiledModel` API, CPU with 2 threads), added in Xcode
+  (File › Add Package Dependencies; Xcode first offered 1.0.0, which does not exist: the tags start at v2.3.0).
+  TensorFlowLiteSwift (CocoaPods) is in maintenance mode. No GPU or Neural Engine yet: the CPU already takes 0.02 s
+  per window in the simulator; Core ML / Metal can come when it is measured on the phone.
+- **Scores:** the TFLite audio model ends before the sigmoid; `BirdNETClassifier.sigmoid` is BirdNET-Analyzer's
+  `flat_sigmoid` at the default sensitivity (`1 / (1 + exp(-clip(x, -15, 15)))`). The location model's output is used
+  as it is. Detections as in `postprocess.ts`: threshold 0.6 (the web app's default), birds only, location cut-off
+  0.03 (`Detections`). The 150 Hz low-cut of #25 is now on the windows (`LowCutFilter`, the Web Audio biquad).
+- **Checked against the web app:** `scripts/export-ios-model-fixtures.mts` runs the web app's TF.js models (with its
+  own `MelSpecLayerSimple`) on `public/samples/birdnet-sample.wav` and the location model at three places, and writes
+  the scores into the test fixtures with the clip. Audio: same top five (Lesser Redpoll 0.9444, Common Redpoll 0.7997,
+  Hoary Redpoll 0.0590, …), largest difference over all 6,522 classes 0.000002 (the test allows 0.001). This also
+  confirms the web app's "real part" spectrogram (#2) matches the official export. Location (FP16 here, float32 there):
+  differences up to 0.054 (Berlin, week 42), and the 0.03 filter keeps the same birds except 0 to 2 per place, all
+  within 0.003 of the cut-off; the test allows 0.06 and only such borderline birds. The low-cut matches the
+  TypeScript's coefficients and impulse response.
+- **Listen screen:** "Now" (birds at or above 60% in the newest window, with the closest bird below it as a hint),
+  "Heard since Start" (best confidence, how many windows), the time per window, and windows skipped while the model
+  was busy (as #6). Species colours from #147.
+- **Checked on Sabih's iPhone 17 Pro, Dec 19:** it names a bird played to it while listening.
+- **Not yet:** the location filter on the phone (needs the phone's position: next step); saving sightings; V3.0.
+
+## 150. The location filter on the iPhone: one approximate fix per Start, birds held back but shown on request
+
+Dec 19, 2026. Fourth step of the iPhone app: the web app's location and season filter (#5, #93, #103).
+
+- **Position:** `LocationService` (`ios/Birdbrain/Birdbrain/Location/`), Core Location "when in use", accuracy about a
+  kilometre, one `requestLocation()` per Start, a fix up to 5 minutes old reused: the web app's `getCurrentPosition`
+  (no high accuracy, `maximumAge` 5 min). iOS's "Approximate location" choice is enough. The position goes only into
+  the location model; the app keeps the BirdNET week it was used for, not the coordinates. Permission text: "Birdbrain
+  uses roughly where you are to leave out birds that are not found there at this time of year. Your location stays on
+  your iPhone."
+- **Filter:** at Start, after the microphone is running, the location model runs once for the position and
+  `BirdNETWeek.of(.now)` on the model's queue; listening does not wait for it. Detections use it as the web app does
+  (0.03). Birds at or above the threshold that it does not expect are held back from "Now" and "Heard since Start"
+  into "Not usual here (location filter)", counted on the location line and listed on "show" (#93: never dropped in
+  silence). "Closest" below the threshold only names birds in range.
+- **Location line:** `LocationBanner`, the web app's `locationBanner` words: "Birds not usual here are held back",
+  "Not usual here: 2 · show", "Finding your location…", "No location: every species can show" (refused or not
+  found; with "Allow in Settings" when refused). The footer names the BirdNET week in use.
+- **Checked on Sabih's iPhone 17 Pro, Dec 19:** the location line shows and a far-away bird is held back.
+- **Not done:** a typed or picked place (the web app's Species tab box), "Keep this sighting" for a held-back bird
+  (needs saving, next), refreshing the fix during a long session or across midnight into a new week.
+- **Tests:** `LocationTests.swift`: the banner and toggle words; held back versus shown; the sample clip with the
+  location model at the three fixture places gives the same birds shown and held back as the web app's own scores
+  (Berlin, week 42: Common Redpoll shown, Lesser Redpoll held back; Ithaca, May: both held back; Ithaca, all year:
+  Common Redpoll shown). My first guess (Lesser Redpoll expected in Berlin in October) was wrong: the web app's
+  location model gives it 0.021 there too, so the test compares with the web app, not with a guess. Each test suite
+  that runs BirdNET has its own classifier (one thread at a time).
+
+## 151. BirdNET+ V3.0 on the iPhone, through ONNX Runtime from Microsoft's NuGet package
+
+Dec 19, 2026. Sabih: the web app runs V3.0 (the default for accounts, #136), so the iPhone app does too.
+
+- **Runtime:** ONNX Runtime 1.31.1, the version the web app's `onnxruntime-web` pins. Microsoft's Swift package
+  repository answered "not found" and `download.onnxruntime.ai` failed its TLS check (both checked Dec 19); several
+  community mirrors exist but were not used (strangers' code, and they fetch from that host). Sabih chose option 1:
+  the iOS framework from the official NuGet package `Microsoft.ML.OnnxRuntime` 1.31.1, whose SHA-512 equals the hash
+  nuget.org publishes and is pinned in `ios/scripts/fetch-onnxruntime.sh`. The framework is a static library with no
+  module map; the script adds one. `ios/Packages/OnnxRuntime` is a local Swift package: the framework (not in git) and
+  `ONNXSession`, a small Swift layer over ONNX Runtime's C API (one float32 input, one named output; CPU by default,
+  Core ML optional). It links `c++`, `z`, `sqlite3` and Core ML. The Swift module is not called `OnnxRuntime`: on a
+  case-insensitive disk that clashes with Microsoft's `onnxruntime` module. The package was added to the Xcode 27
+  project file by hand (`"kind": "local"`), next to the LiteRT entry Xcode wrote.
+- **Model:** the web app's own files (`audio.onnx`, `geo.onnx`, V3.0 `labels.json`), copied into the app by
+  `ios/scripts/fetch-models.sh` (which runs the web app's `scripts/fetch-model-v3.sh` when they are missing) and checked
+  against `ios/scripts/models.sha256` (same hashes as `models/birdnet-v3.0/SHA256SUMS`). The app grows to about 290 MB
+  with V2.4 still inside; dropping V2.4, or downloading V3.0 on first use as the web app does, is for later.
+- **`BirdNETV3Classifier`** follows the web app's `V3Runner`: `Resample32k` (a port of `resample48to32`, same float32
+  taps and double sums) turns each 48 kHz window into 96,000 samples; `predictions` (sigmoid inside the model); the
+  location model's 14,057 outputs rearranged into the audio model's 11,725 with `geoToAudioOrder` (sounds never held
+  back, species it does not know not expected). Birds are taxon group Aves. Both classifiers share `BirdClassifier`;
+  Listen loads V3.0 and names it in the timing line. V2.4 stays in the app and its tests, with no switch on screen yet.
+- **Checked against the web app** (`scripts/export-ios-model-fixtures.mts` now also runs the web app's `V3Runner` in
+  Node): resampling identical in all 96,000 samples; on the sample clip the same top three (Redpoll 0.9343, Clay-colored
+  Sparrow 0.0206, White-crowned Sparrow 0.0046), largest difference over all 11,725 classes 0.000008 (the test allows
+  0.001); the location model's confidences within 0.000001 and the same birds in range at all three places (the test
+  allows 0.001 and no difference). 0.46 s per window in the simulator on the Mac.
+- **Not yet:** a model switch on the phone, Core ML / Neural Engine (measure on the phone first), the V2.4 → V3.0 name
+  mapping for saved birds (#136; nothing is saved on the phone yet), downloading the models instead of shipping them.
+- **Tests:** `BirdNETV3Tests.swift` (31 tests in all pass).
+
+## 152. Saving sightings on the iPhone: SwiftData rows that mirror the web app's, and its rules
+
+Dec 19, 2026. Fifth step of the iPhone app (Sabih chose it before matching the web app's look).
+
+- **Store:** SwiftData (`ios/Birdbrain/Birdbrain/Storage/Records.swift`): `DetectionRecord`, `SightingRecord`,
+  `RecordingRecord`, field for field the web app's IndexedDB rows (`src/storage/types.ts`), with `Date`s for epoch
+  milliseconds, so a later import of the web app's CSV/GeoJSON maps directly. Audio files in Application
+  Support/Recordings/<id>.wav (complete protection until first unlock, so a locked phone can still save while
+  listening). Nothing leaves the phone.
+- **Rules, ported** (`SightingRules`, `SightingStore`): every window's birds at or above the threshold are saved as
+  detections (source `live`, one session id per Start, the model as `v3.0`/`v2.4`); a detection joins the same species'
+  live sighting when it falls within 30 s (`LUMP_GAP_SECONDS`, live listening is one stream across sessions), else it
+  starts a new one; the most confident window gives the sighting its recording and, when it has one, its position;
+  a sighting without a position takes the first one that comes (`applyDetection`). The window's raw 3 s (no low-cut:
+  the microphone now cuts raw windows alongside the filtered ones) is saved as "Detection window: <bird>", a 16-bit WAV
+  as `encodeWav` writes it, when `shouldAutoSaveClip` allows: at or above the threshold, and better than that bird's
+  last clip this session and 30 s after it. The threshold is the web app's 60%, as `autoSaveMinConfidence` follows it
+  (#137). A clip that cannot be written never costs the sighting; a refused save shows one line on Listen.
+- **Position:** each window carries the session's one approximate fix (#150) with its accuracy and fix time; the
+  web app stamps the newest fix of a running watch instead. A watch during long sessions is for later.
+- **"Keep this sighting"** on a bird held back as not usual here (#93): saves its best window (with its raw sound)
+  as a sighting marked sound only; later windows of that bird in the session are saved too, also sound only.
+- **Screens:** a Sightings tab (by day, newest first: colour dot, name, time, windows, "sound only", peak confidence)
+  and a sighting page (names, confidence, when, windows, the web app's sound-only note, "Play the 3 s window", a small
+  map with the approximate area, delete with its windows and sound). Playing is refused while Listen has the
+  microphone ("Stop listening to play it.") rather than stopping the recording. Listen shows "Saved to Sightings: N".
+- **Checked on Sabih's iPhone 17 Pro, Dec 19:** a bird heard while listening shows in Sightings and its window plays.
+- **Noted, not done:** iOS 27 deprecates `installTap(onBus:…)` and `AVAudioSession.InterruptionType` (Apple points to
+  the new became-inactive and resumption-recommendation notifications); both still work. Recordings list, species
+  pages and the web app's look are later steps.
+- **Tests:** `SightingStoreTests.swift` (in-memory store): merging within 30 s, a new sighting after 31 s, one live
+  stream across sessions, one sighting per species, peak position and recording, a missing position filled, sound only,
+  delete with windows and file; `shouldAutoSaveClip`; the WAV header and sample rounding (41 tests in all pass).
+
+## 153. "A bird is found" on the iPhone: a vibration and a sound, each with a switch
+
+Dec 19, 2026. Sabih: vibrate when a bird is detected, and let sounds and vibration be switched off in Settings. What
+the web app could not do on an iPhone (#134: Safari has no vibration for websites).
+
+- **When:** the web app's rule, ported (`NewBirdTracker`): a bird is found the first time it is heard in a session
+  and again after 30 s without it; one alert per window however many birds are new. Birds shown in "Now" count, and
+  birds kept with "Keep this sighting" when heard again; birds held back as not usual here do not.
+- **Vibration:** `kSystemSoundID_Vibrate`, the system's own buzz (it cannot be shortened to the web app's 120 ms).
+- **Sound:** a two-note chime (E6 then A6, 90 ms each, soft edges, a quarter of full scale), made by the app as a WAV
+  and played as a system sound, so the silent switch mutes it. Short and quiet because the microphone hears it too.
+- **While recording:** iOS mutes haptics and system sounds during recording unless the app asks;
+  `MicrophoneCapture` sets `setAllowHapticsAndSystemSoundsDuringRecording(true)`.
+- **Settings:** a new Settings tab, "When a bird is found": "Vibrate" and "Play a sound" (both on by default, kept in
+  UserDefaults by `AppSettings`) and "Try it". No visual flash yet (the web app's other half of #134).
+- **Not yet checked on an iPhone:** whether the buzz and the chime come through while recording, and with the screen
+  locked in the background (the Settings text does not promise it until checked).
+- **Tests:** `BirdAlertTests.swift`: once while singing, again after 30.5 s, several birds in a window, a new session,
+  the settings' defaults and memory, the chime's length and level (46 tests in all pass).
+
+## 154. Species pages on the iPhone, with the web app's Wikipedia code ported
+
+Dec 19, 2026. Sabih left the next step to me while the bird alert (#153) waits for a test on the phone; species pages
+were the most self-contained of the parity steps (look, species pages, map).
+
+- **Page:** `SpeciesPage` (opened from every bird row on Listen and "About this bird" on a sighting): colour and
+  names, your sightings of it (count, last heard), then "About this bird" as the web app's `about-bird.ts`: the
+  Wikipedia summary (picture with its Commons artist and licence, description, extract, link, "looked up by … name ·
+  text CC BY-SA 4.0 · saved …") and the Description / Song and calls / Habitat / Diet excerpts as folds. Pull down to
+  fetch again. Not done: the web app's species history map and clip player, the "Not usual here" card (#140), Ask.
+- **Code:** `Wiki/WikiText.swift` ports `html-text.ts` (`decodeEntities`, `htmlToText`) and `wiki-sections.ts`
+  (`parseSections`, `truncateAtSentence`, `pickSections`), working in UTF-16 units with NSRegularExpression so the cuts
+  land where JavaScript's do; `Wiki/WikiClient.swift` ports `getSpeciesSummary` and `getSpeciesSections`: scientific name
+  first, then common name; disambiguation pages skipped; offline falls back to the saved copy. Saved as JSON in
+  Caches/wiki (iOS may clear caches when space runs low; the page then fetches again). Requests name the app
+  ("SabihsBirdbrain-iOS/1.0 (https://sabihs-birdbrain.vercel.app/; on-device bird ID app)", as Wikipedia asks; the web
+  app sends its own `WIKI_USER_AGENT`) and carry only the bird's name. The browser-only `origin=*` is left out.
+- **Checked:** `scripts/export-ios-fixtures.mts` now also writes the web app's own Wikipedia fixture
+  (`tests/fixtures/wiki-extract-redpoll.json`) and what `wiki-sections.ts` makes of it; `WikiTests` requires the Swift
+  sections, picks and truncations to be equal to it, plus the web app's `html-text` cases, page and section URLs, the
+  Commons file name and the TextExtracts request. Live check from the Mac: both endpoints answer for *Acanthis flammea*
+  (summary "Redpoll" with a picture; the article's "Food and feeding" heading is picked as Diet). 50 tests pass.
+- **Not yet seen on the phone** (installed, not opened).
+
+## 155. The Map tab on the iPhone: Apple Maps, the web app's 1 km places, names from Apple
+
+Dec 19, 2026. Sabih: "Start the map tab".
+
+- **What it shows** (`ios/Birdbrain/Birdbrain/Map/MapTabView.swift`), as the web app's Map tab (#72, #73): a map with
+  every located sighting as a dot in its bird's colour (tap: its sighting page), the line "Dots are sightings in each
+  bird's colour…", a Birds | Places switch (remembered), and cards. Birds: one card per bird, most sightings first,
+  with count and last date. Places: one card per 1 km area, with its name (or "Near 41.672, −93.698" and "Looking up the
+  name…" until one arrives), sightings and birds, and up to six colour dots. Tapping a card zooms to its sightings and
+  fades the other dots; a place also gets its dashed 500 m circle; tapping it again lets go. Not done: the web app's
+  marker clustering, the compact card with the bird's photo, copy / Google Maps links.
+- **Map:** Apple Maps (MapKit), points of interest hidden. The web app uses OpenStreetMap tiles through Leaflet; on the
+  phone MapKit needs no key, works with the system's privacy settings and draws offline what it has cached.
+- **Places:** `Areas.swift` ports `src/geo/areas.ts` (leader clustering oldest first, the 500 m–1 km edge rule, centres
+  never moving, `roundCell`, `haversine`, `speciesOrder`) and `formatNear`, with stable sorts and JavaScript's rounding.
+  `scripts/export-ios-fixtures.mts` now writes 300 seeded sightings round Johnston, Iowa and the web app's own grouping
+  of them (37 areas); `AreasTests` requires the same areas, centres, keys, members in order, bird order and titles,
+  plus centres at least 1 km apart and the edge rule.
+- **Names:** Apple's reverse geocoder (`MKReverseGeocodingRequest`, iOS 26+) instead of OpenStreetMap's Nominatim:
+  the map already comes from Apple, and Nominatim's policy allows one request a second for all users of an app. It is
+  sent only what the web app sends Nominatim: the area's centre rounded to 3 decimals (about 100 m), one at a time,
+  only while Places is shown, stopping at the first failure; names are kept on the phone for 180 days. Apple's answers
+  seen live (Dec 19, from the simulator, on the web app's test places): "6150 Merle Hay Rd" / "Johnston, IA"; a bare
+  postcode "50109" for a spot between roads; "296–298 Sapsucker Woods Rd" / "Ithaca, NY"; "Spandauer Straße" /
+  "Berlin, Germany"; "North Pacific Ocean". So `PlaceNames.label` drops a leading house number (digits, one letter, or a
+  range, so "1st Avenue" stays), uses the town when the name is only a postcode, and puts "town, state" on the second
+  line without repeating the title (the region field alone is the country).
+- **Tests:** 54 pass. **Not yet seen on the phone** (installed, not opened).
+
+## 156. The web app's look on the iPhone: its two themes, header, eclipse switch and Listen layout
+
+Dec 19, 2026. Sabih: "Start the look".
+
+- **Tokens** (`ios/Birdbrain/Birdbrain/Theme/Theme.swift`): "Forest Night" and "Field Guide, cream" from
+  `src/styles.css` (the guide's table differs for light `--muted` and `--warn`; the stylesheet is what the web app
+  shows), the 8 pt spacing, 20 pt card and 14 pt control radii, cards on the card colour with a 1 pt line. All app
+  colours come from the palette in the environment. Type: the system font (San Francisco), which is what the web
+  app's `Inter, -apple-system, …` stack shows on an iPhone, at the guide's sizes and weights.
+- **Theme choice:** the web app's rule (#145): the stored choice (`birdbrain.theme`, "light" / "dark"), else the
+  phone's setting, dark when it says nothing. Differs: the phone's setting is read when the app starts and each time
+  it comes back to the front, not live while open. Settings shows the theme and "Follow the phone's setting again".
+- **Eclipse switch** (`EclipseSwitch.swift`): `EclipseLook` is a port of `eclipseLook` and `eclipseEase` (equal to the
+  TypeScript at every 1% of `p`, `eclipse.json` from `export-ios-fixtures.mts`); the same 1.8 s glide, settle after a
+  drag, 4 pt tap/drag threshold, reduced motion = instant, VoiceOver "Dark mode" with on/off and adjustable. Drawn in
+  SwiftUI at the web app's phone size (60 pt in a 44 pt target): the glass skins as gradients, the icon in a Canvas
+  (rays, the body with the disc's bite cut out, a blurred corona, the disc), ghost sun/moon as SF Symbols. The page
+  under the header dims to black by totality where the colour scheme flips, then lifts; the header dims too, the
+  switch stays lit. A first drawing had a round thumb overflowing the track (the glow sized the thumb); fixed after
+  the screenshots showed it.
+- **Header** (`AppHeader`): the web app's icon, "Sabih's Birdbrain", a status pill ("Ready", "Starting…",
+  "Listening", "Paused", "Mic blocked") and the switch, on every screen; the Listen model moved to the app's root so
+  the pill knows. Main pages open with a page title as `pageTitle()` (not Listen); the navigation bar shows only on
+  pages pushed on top (sighting, species).
+- **Listen** (Focus layout): the Ready card ("✓ Ready", "Point the bottom of your phone toward the sound.") with
+  the one filled button, a 220 pt accent circle with a soft ring, mic and "Start listening"; while listening, the
+  darker panel (forest in light) with "Listening · 0:03", the live meter, "Keeps listening with the screen off" and
+  "Stop listening"; result cards with the bird's Wikipedia picture (cached; a sage tile with a bird outline until
+  then), a colour square and name, the scientific name, "best 95% · Heard once · just now"; the location line as a
+  chip; the details folded under "How BirdNET decides"; the BirdNET credit line.
+- **Icon:** `scripts/make-ios-icon.mts` draws the web app's `public/icons/icon.svg` edge to edge at 1024 px (iOS
+  rounds it) with Playwright, using the Mac's Google Chrome when Playwright's own Chromium is not installed. The header
+  uses `icon-192.png`.
+- **Not like the web app:** the tab bar is iOS 26's floating one in the accent colour, not the web app's flat bar;
+  Recordings and Species tabs do not exist yet; BirdAmp, the waveform and spectrogram are not ported.
+- **Checked:** `ThemeTests` (eclipse values, ease, the theme rule, a tap's glide swapping at half-way, reduced
+  motion); `BirdbrainUITests` takes screenshots of Listen, Sightings, Map, Settings and the eclipse at totality in both
+  themes (seen on the simulator; 58 unit tests pass). Not yet seen on the phone (installed, not opened).
+
+## 157. The Recordings tab on the iPhone: saved windows, imported files analysed on the phone
+
+Dec 20, 2026. Sabih: "Keep going"; Recordings is the web app's second tab and the phone already saved windows.
+
+- **One model:** `BirdModelHost` loads BirdNET+ V3.0 once and runs every call on one serial queue; Listen and imports
+  share it, so a classifier is never used from two threads (the web app's worker serialises jobs the same way).
+- **Import** (`Importer`, `Audio/FileImport.swift`), as the web app's "Import audio file" (#18): any audio file iOS can
+  read, copied out of the picker first, decoded with `AVAudioFile` and `MonoResampler` to mono 48 kHz, cut to 60 s
+  (`MAX_IMPORT_SECONDS`), saved as a recording (source "import", 16-bit WAV, raw), then analysed in `planWindows`
+  windows (3 s, a new one every 1.5 s, a last piece of 1 s or more padded with silence) after the 150 Hz low-cut, as
+  `prepareForAnalysis` does. Birds at or above 60% are saved as detections of the recording (source "import",
+  `sessionId` = the recording's id, `offsetSec` = the window's start), so each file is its own stream of sightings;
+  the location filter from Listen applies when Listen has worked one out, else none. No position is stored for an
+  imported file. Progress shows "window 3 of 39".
+- **Found while testing:** a file ends, so the sample-rate converter's delay (about 0.08 s at 44.1 kHz) was lost
+  at the end; `MonoResampler.finish()` drains it at the end of a file (5 s at 44.1 kHz now gives exactly 240,000
+  samples). Live listening never ends a stream, so it is unchanged. I also first expected the wrong last window for
+  10 s (432,000); the web app's own `planWindows` gives 360,000 padded, as the port does.
+- **Screens:** Recordings (page title, the import card with "Recordings are 16-bit WAV at 48 kHz, kept on this phone
+  only…", then a card per recording newest first: its top bird or name, "date · 0:03 · 281 KB · import · 95%", up to
+  three birds as colour bars, "Also: …"); a recording's page (play, the birds found with the times in the file, each
+  opening its species page, delete). Delete offers the web app's two choices (#138): "Delete the sound, keep the
+  birds" (they stay in Sightings without sound) or "Delete the sound and its birds" (a sighting with windows left is
+  rebuilt from them in place, keeping its id; one with none left goes).
+- **Not done:** the web app's "Tap Record while listening" (a long recording of a session), re-analysing a recording,
+  "Why this ID".
+- **Tests:** `RecordingsTests`: the web app's `planWindows` cases and the real sizes, decoding stereo 44.1 kHz to mono
+  48 kHz and the 60 s cap, importing `birdnet-sample.wav` end to end (Redpoll above 0.8, an "import" recording of
+  3 s), and deleting a clip keeping or removing its birds (62 tests pass). Recordings is in the screenshot test.
+
+## 158. Importing the web app's sighting exports on the iPhone
+
+Dec 20, 2026. Sabih: "Start the import" (the V2 plan in CLAUDE.md: "import the PWA's CSV/GeoJSON exports").
+
+- **What comes over:** the web app exports sightings, not windows (Settings › Export › "Export CSV", every sighting;
+  "Export GeoJSON", those with a position; `src/export/`). `WebImport` reads either, by content: RFC 4180 CSV with a
+  byte-order mark allowed, or a FeatureCollection of Points ([longitude, latitude]). Each becomes a `SightingRecord`
+  with its web id, times, names, peak confidence, windows, position and accuracy, source and "sound only"; no
+  detections (the export has none), no recording (the sounds stay in the browser), `sessionId` "web-import". Its page
+  says "Brought over from the web app; its sound stayed in the browser."
+- **Twice is once:** a sighting whose id is already on the phone is skipped, so the same file, or the CSV after the
+  GeoJSON, adds nothing twice ("Added 4 sightings; 3 already here").
+- **Names:** a V2.4 name V3.0 renamed or merged is stored under V3.0's (scientific and English, from the web app's
+  `v24-names.json` and V3.0's `labels.json`, now copied into the app by `fetch-models.sh`), which is how the web app
+  shows such rows (#136); the phone runs only V3.0. Unlike the web app, the stored name changes; the web id keeps the
+  link to the original row.
+- **Precision:** the CSV has 4 decimals of confidence and whole metres of accuracy (as `sightingsToCsv` writes them);
+  the GeoJSON keeps the accuracy as stored.
+- **Tests:** `scripts/export-ios-fixtures.mts` writes four awkward sightings (a comma and quotes in a name, no
+  position, sound only, a V2.4 name, an imported recording, a fractional accuracy) with the web app's own
+  `sightingsToCsv` and `sightingsToGeoJson`; `WebImportTests` reads both back against the originals, imports CSV then
+  GeoJSON (4 added, then 0 added and 3 skipped), checks the V3.0 name, and CSV edge cases and wrong files (66 tests
+  pass). Not yet tried with a real export from Sabih's web app.
+
+## 159. Accounts on the iPhone: the same server and accounts, sign-in, and "Ask about this bird"
+
+Dec 20, 2026. Sabih: "Start accounts". This step: signing in and Ask; friends, sharing the bird list, My account
+(name, password, delete) and the admin pages are later steps.
+
+- **Server unchanged:** the app calls `https://bird-brain.duckdns.org` as the web app's `ApiClient` does (JSON,
+  `Authorization: Bearer`). CORS only concerns browsers, and the login, sign-up and verify routes call Better Auth from
+  inside the server without the request's headers, so its trusted-origins check never sees the app; signed-in calls
+  carry the bearer token as the web app's do. Checked live with read-only requests: `/health` 200, `/v1/ai-services`
+  200, `/v1/me/birds` without a token 401 `unauthorized`.
+- **Sign-in** (`Account`, `SignInSheet`): email and password; a verified member gets a session at once, the admin or
+  an address never proven gets a challenge and types the 6-digit emailed code (#129); "Create an account" (name
+  optional, 8–128 characters twice) always confirms with a code and then waits for approval; "Forgot your password?"
+  sends the web app's reset link. The web app's error words (`describeApiError`). The session (token, expiry, user) is
+  kept in the Keychain (this device only, after first unlock), never in UserDefaults; Settings re-checks it
+  (`/v1/auth/refresh`) and a 401 signs the phone out. Settings › Account shows the name, email and status (Member,
+  Admin, Waiting for approval) and Sign out. Signing in stays optional.
+- **Ask about this bird** (`AskBox`, on species pages, approved members only; locked notes otherwise, as
+  `ask-box.ts`): 3–500 characters, the answer with cited sections and sources, the web app's warning and its "Sends:
+  species, question, region …" line. `AskRegion` ports `src/geo/region.ts` (five boxes, the Mississippi line,
+  `isNearbyQuestion`, `shapeAskRequest`, `roundCoordinate`); on 387 seeded points and ten questions it gives exactly the
+  web app's answers (`ask-region.json` from `export-ios-fixtures.mts`). The position comes from the app's one
+  `LocationService` (Listen's last fix); none means "location off" and region "none".
+- **Location wording corrected:** with Ask, a rough area can leave the phone, so the location permission text now
+  reads "It stays on your iPhone, except a rough area sent with a question you choose to ask."
+- **Found while testing:** a sheet attached to a view inside a List row closed itself as the row redrew; the sign-in
+  sheets are now on the page.
+- **Not yet tried with a real account** (that needs Sabih's sign-in on the phone). Tests: `AccountTests` (regions,
+  nearby questions, the shaped request, both login answers, error words, the Keychain), the sign-in sheet in the
+  screenshot test; 71 unit tests pass.
+
+## 160. Friends and the account's bird list on the iPhone
+
+Dec 20, 2026. Sabih: "Start friends".
+
+- **Bird list** (`BirdList`, `FriendsModel.sync`), as the web app's `SpeciesSharer` (#139): for an approved member,
+  this phone sends its whole set of birds to `/v1/me/birds/sync`: per bird only the scientific name and the local day
+  of its latest sighting (`buildSharedSpeciesList`: newest first, at most 2,000), with a random device id made once
+  (UserDefaults) and the label "iPhone · Birdbrain app". It replaces what the phone sent before; the account's list is
+  the union of its devices. Sent when the app starts or comes to the front and after each listening session (the web
+  app sends 5 s after each change); nothing is sent while signed out, waiting for approval or not a member. Sightings
+  imported from the web app's export count too (the browser already sent them; the union keeps one).
+- **Friends page** (Settings › Account › "Friends and sharing", approved members), as `friends-panel.ts` and
+  `devices-list.ts`: "Share my species list" (`/v1/me/sharing`) with the web app's status lines and its consent text
+  in "What friends see"; invites for you (Accept / Decline); your friends with "since", a "Share with <name>" switch each
+  (`/v1/friends/<id>/share`; the friend's own direction is theirs) and swipe to remove; "Add a friend" by email with the
+  web app's notes; Your devices with "Forget" (not for this phone). The server's own words come back as the message.
+- **Spotted by:** species pages show "Spotted by Bea, Alex, Sam and 1 more" and each friend's last day, from
+  `/v1/friends/species` (`indexFriendsSpecies`, `describeSpottedBy`, `fmtDay`), fetched with each sync. Signing out
+  clears it.
+- **Checked:** `scripts/export-ios-fixtures.mts` (run with `TZ=America/Chicago`) writes the web app's
+  `buildSharedSpeciesList` of 120 seeded sightings, with times either side of midnight, and its `indexFriendsSpecies` /
+  `describeSpottedBy` of four friends; `FriendsTests` requires the same list to the day and the same rows and words,
+  a device id the server's pattern accepts, and that nothing is sent without an approved account (75 tests pass).
+  Not yet tried with a real account and friend.
+
+## 161. My account on the iPhone
+
+Dec 20, 2026. Sabih: "My account page".
+
+- **Page** (`MyAccountView`, Settings › Account › "My account"), as the web app's (`account.ts`, #79): the avatar
+  letter, name, email and the Admin / Member label with the web app's status line; "Display name" (tap to edit; 1–40
+  characters, what friends see; `/v1/me/name`); "Change password" (current, new twice, 8–128; `/v1/me/password`
+  ends every other session and its new token replaces this phone's); a link to Friends and sharing for members; Sign
+  out; "Delete my account" on its own screen.
+- **Delete** (`DeleteAccountView`): the web app's warning ("Deletes your account, friends, invites and shared list at
+  once. No undo…"), the password, and the word DELETE typed in capitals (checked on the phone first, then by the
+  server, `/v1/me/delete`). A refusal keeps the session; success signs the phone out and says the sightings and
+  recordings on this phone are kept. Not offered for the admin account ("not available for the admin account").
+- **Error words** added from `describeApiError`: wrong current password, wrong password, DELETE mismatch, admin
+  account.
+- **Tests:** `MyAccountTests` against `FakeServer`, a URLProtocol that answers for bird-brain.duckdns.org inside the
+  tests and records what was sent, so no test reaches the real server: the name trimmed and saved, the new token
+  after a password change, a refused change keeping the session, a refused delete keeping it, the right body and
+  path for a delete and the session gone after it (77 tests pass). Not yet tried with a real account.
+
+## 162. Listen's layout refined after Sabih's screenshot
+
+Dec 20, 2026. Sabih sent Listen from his iPhone 17 Pro (dark, a larger text size): "Layout could use some refining".
+
+- **Status pill cut to "Rea…":** the title took its full width first. Now the pill keeps its size (`fixedSize`, higher
+  layout priority) and "Sabih's Birdbrain" shrinks to fit (down to 60%).
+- **Empty band under the Ready card:** the button had extra padding and everything sat at the top. Now, with nothing
+  else on screen, the Ready card fills the height with the button centred in it, and "How BirdNET decides" and the
+  credit sit at the foot. With results the page flows as before.
+- **Credit line:** one sentence (an attributed string), so it wraps as text at large sizes, with "BirdNET" as an
+  underlined link (design guide §5).
+- **Checked:** the screenshot test now also shows Listen at the XL and accessibility-medium text sizes in dark; the
+  status word stays whole at both.
+
+## 163. The admin pages on the iPhone
+
+Dec 20, 2026. Sabih: "Do the admin pages next".
+
+- **User management** (Settings › Account › "Manage users", only for the approved admin, as the web app's only
+  entry): the accounts with email, status, name and sign-up date; per account the web app's buttons by status
+  (`userActions`: Approve, Reject, Disable, Send reset link, Delete; none on the admin), each asking first in the web
+  app's words (`confirmText`), Delete only once their email is typed again (case and outer spaces ignored), and the
+  result in plain words (`resultText`); a vanished account says "That account no longer exists." Links to Usage and Ask
+  costs, as on the web page.
+- **Ask costs:** the provider rows in the configured order (`providerRows`: Claude with its estimate or "?", Gemini
+  "below", Ollama "plan"), the monthly Gemini cap line, and per UTC day calls, cache hits, tokens and USD with a total
+  (`sumCostDays`, `fmtUsd`).
+- **Usage:** Today / 7 days / 30 days; the four tiles; listens per day as a line (Swift Charts); screens, layouts,
+  model back-ends, devices and time zones as bars with the web app's labels and "Other" folding (`groupCounts`,
+  `deviceLabel`, `timeZoneLabel`, …); errors; "Updated … (every 15 min)". It says the counts come from the web app only:
+  the iPhone app sends none.
+- **Fixed in passing:** `API.call` built URLs with `appendingPathComponent`, which would have encoded the `?` of
+  `?range=7d`; it now uses the path as written.
+- **A test reached the real server once:** two suites using FakeServer ran in parallel and one unregistered it while
+  the other ran, so one admin call ("send reset link" for a made-up id, with the made-up token "tok") went to
+  bird-brain.duckdns.org and was refused with 403 `forbidden`; nothing changed there. FakeServer is now registered for
+  the whole test run and never removed, and every suite that uses it sits under `ServerTests`, serialized.
+- **Tests:** `AdminTests` port the web app's cases from `admin-users.test.ts`, `admin-costs.test.ts` and
+  `usage-labels.test.ts`; `AdminCallTests` check the endpoints, the token and that a query stays a query (82 pass, twice).
+  Not yet tried with the real admin account.
+
+## 164. The web app's live visuals on the iPhone
+
+Dec 20, 2026. Sabih: "Port web visuals first" (before a custom 3D view; see the next entry when it comes).
+
+- **What:** under "How BirdNET decides" on Listen (open for the session once opened, as on the web), the web app's
+  three live views: the waveform (last 3 s, 100 columns a second, min/max per column, auto-scaled with "×N"), the
+  spectrogram (last 10 s, 1,024-point FFT every 960 samples = 50 columns a second, 0–15 kHz in 256 rows, the
+  Inferno colour map, the colour window following the loudest recent bin with 60 dB below it), with the dashed box
+  for the 3 s being analysed and a bar in each bird's colour under every window that found one, and the confidence
+  per bird over the last 60 windows (at most 6 birds, threshold dashed, a legend naming each). The web app's
+  captions behind an ⓘ. Before any listening it says where they will appear.
+- **How:** `VizMath` ports `colormap.ts` (the table rounded half to even, as a `Uint8ClampedArray` stores it),
+  `autoscale.ts` (`PeakFollower`, `gainForPeak`, `AdaptiveDbRange`, `columnDb`) and the periodic Hann window, with the
+  FFT from Accelerate (`vDSP_fft_zripD`, halved to the usual scale). `LiveVisuals` is fed the raw 48 kHz sound by a new
+  `MicrophoneCapture` event and each window's result by `ListenModel`; it keeps the spectrogram as a ring of columns
+  and builds the image when drawn. It also keeps the newest column's dB per row, the data a custom visualization can
+  read.
+- **Checked:** `scripts/export-ios-model-fixtures.mts` now writes `viz.json` from the web app's own code: the colour
+  table, three spectrogram columns of the sample clip, the adaptive range and the waveform gain on input sequences.
+  `VizTests`: the table and both scalers identical, the columns within 0.01 dB. `LiveVisualsRenderTests` feeds 9 s of
+  the sample clip and five results without a microphone and draws the view (checked by eye; first my test expected
+  two marks and a gain above 1, but three windows were over 60% and the clip is near full scale). 85 tests pass.
+- **Not done:** the web app's numbered pipeline steps and its chip strip (the steps line stays as text), "Why this ID"
+  on recordings.
+
+## 165. A 3D view of the sound and the birds (iPhone)
+
+Dec 20, 2026. Sabih asked for a custom 3D view fed by the model ("a mixture of both truth and art"), with the other
+visuals; from two mock-ups he picked layout B (visible straight away under the confidence timeline, inside "How
+BirdNET decides") and labels with name and number.
+
+- **Truth:** each box is one of the newest window's top birds (at most 5, from 3%), in its species colour, sized and
+  raised by its confidence, labelled "Redpoll 0.93"; confidences glide between windows (0.6 s). The 64 points are
+  bands of the live spectrum (the spectrogram's newest column, the same 60 dB window), low notes at the bottom, high at
+  the top, pushed out and lit by their energy.
+- **Art:** the bands on a golden-angle spiral, a web between bands, lines from loud bands to each bird (brighter where
+  a loud band meets a confident bird), a faint grid, additive blending so crossings glow, a slow camera drift; drag
+  to turn and tilt. A bird keeps its place from a hash of its scientific name.
+- **How:** `Viz3D/Scene3D.swift` builds each frame's lines and points (pure, tested) and the camera; `Renderer3D.swift`
+  draws them with Metal; `BirdField3DView.swift` is an `MTKView` at 60 fps with UILabels placed over the boxes,
+  nudged apart so they never overlap. The shaders are compiled from source at start (`makeLibrary(source:)`): a
+  `.metal` file needs Xcode's separate Metal Toolchain download, which this Mac lacked.
+- **Checked:** `Scene3DTests` builds the scene from the sample clip's spectrum with three birds, checks labels land on
+  screen and never overlap, and draws it offscreen (looked at by eye). 90 tests pass. The eclipse timing test, which
+  failed once on a busy machine, now checks at 0.3 s instead of 0.6 s.
+
+## 166. The 3D view in the chart's place, sharper, and Listen holds still
+
+Dec 20, 2026. Sabih, after the first look at #165: make it higher definition; "everytime a detection is made the
+screen skips up to the top", annoying "if the user is enjoying the visualization"; and let the 3D view take the line
+chart's place, its text kept under it.
+
+- **Sharper:** an `MTKView` draws at 1 pixel per point unless told, so the view was a third of the iPhone 17 Pro's
+  density: `contentScaleFactor` is now the screen's scale, with 4× multisampling for smooth thin lines (the offscreen
+  picture resolves the same way).
+- **In the chart's place:** the confidence chart (Swift Charts) is gone from Listen; the 3D view (320 pt) sits under
+  the spectrogram, then the chart's legend (birds over the minimum, in their colours) and "Your minimum: N%".
+- **Holding still:** each detection adds or grows a bird card above the visuals, which pushed them down the screen.
+  Listen's sections now have ids in a `scrollTargetLayout`, and `scrollPosition(id:anchor: .center)` keeps the section
+  in the middle of the screen where it is; the new bird card is there when you scroll up. Not yet checked on the phone
+  with real detections.
+- **No waveform:** Sabih: "remove the top most visualization, the one above the spectrograph". Listen shows the
+  spectrogram first; `LiveVisuals` still keeps the waveform's columns and gain (tested, cheap), unused on screen.
+- **Test:** the eclipse test no longer checks the glide at fixed times (it failed when other tests kept the main
+  thread busy); it waits for the glide and checks at every step that dark shows from halfway and not before.
+
+## 167. No box round the header title during the eclipse (iPhone)
+
+Dec 20, 2026. Sabih's screenshot: switching light/dark, "a box artifact shows around the heading text". The header's
+icon, title and pill had their own veil on top of the header background's veil, so mid-eclipse they sat in a darker
+rectangle. The veil is now on the background only; the switch still draws over it, lit.
+
+## 168. Delete a whole day (iPhone)
+
+Dec 20, 2026. Sabih: "there should be an easy way to delete all recordings and sightings for a particular day", for
+clearing out a day of testing the app.
+
+- **Where:** Sightings already lists by day; Recordings now does too. Each day's heading has a trash button
+  (`Storage/DeleteDay.swift`: `DayHeading`, `deleteDayConfirmation`). One question, naming the day and what goes
+  ("2 sightings and 1 recording will be deleted from this phone. This can't be undone."), then "Delete this day".
+- **What goes** (`SightingStore.deleteDay`): the day's sightings (by last time, as the list groups them) with their
+  windows, the day's recordings (by when they were made) with their sound files and windows, and any other window
+  heard that day. A sighting from another day that lost windows is rebuilt from the rest (a sighting across midnight
+  keeps the later windows), or goes if none are left; a recording from another day whose windows all went goes too,
+  as when one sighting is deleted. On this phone only: the account's bird list is not touched.
+- **Checked:** `deletingADayLeavesOtherDays` (two days and a sighting across midnight, a fixed UTC calendar), and by
+  hand in the simulator with seeded sightings: the counts in the question, the day gone from both tabs, the other
+  day left. 91 tests.
+- **Test:** the eclipse test (#166) failed once more in a full run: its polling missed the glide's first half. It no
+  longer samples the glide at all: nothing has moved right after the tap, it ends dark, and the swap at halfway is
+  checked exactly by dragging the thumb. Three full runs passed.
+
+## 169. The 3D view as a sound tree; the visuals hold still; a fake microphone (iPhone)
+
+Dec 20, 2026. Sabih: "make the 3d visualization higher fidelity and more visually distinctive", and the screen still
+jumped to the newest bird card: he likes that, but wants it off while the visuals are open.
+
+- **The jump, found:** #166's `scrollPosition(id:anchor: .center)` was itself pulling the page back to the bird card
+  on every window (seen in the simulator: scrolled down, back up within 2 s; gone with the modifier off). I had
+  shipped it untested on real detections. What was left is the plain effect: a new card (half a screen with its
+  photo) pushes everything below it down. Now, while listening with "How BirdNET decides" open and on screen, the page
+  is scrolled by exactly the height added above the visuals (`onGeometryChange` on the card's top in the content,
+  `onScrollGeometryChange` for the offset, `ScrollPosition.scrollTo(y:)`). Closed, a new card shows as before.
+  Checked in the simulator: the 3D view's top edge at the same y before and after the first bird card.
+- **Fake microphone (debug builds only):** `-birdbrain.fakeMic <file>` plays a sound file, looped, in place of the
+  microphone and skips the permission question (`MicrophoneCapture.fakeFile`), as the web app's e2e fake microphone.
+  With `public/samples/birdnet-sample.wav`, Listen can be tried in the simulator; that is how the jump was found.
+- **The 3D view, redrawn** (`Scene3D`, `Renderer3D`): a tree. Truth: the trunk is the live spectrum wound four turns
+  up a spiral, each band pushed out and lit by its energy; each bird is a crystal in the canopy, sized and raised by
+  its confidence, with a ring round it filled to the confidence and its label. Art: the colour of pitch (amber, pink,
+  violet, blue), fading trails of the spiral (six earlier moments), curved strands from the 14 loudest bands up to
+  each bird with light running along them, a radar floor rippling with loudness, dust. Every line is now a
+  camera-facing strip with a bright core and a soft halo, every point a soft round light (two pipelines, one 64-byte
+  vertex, buffers reused); the first version's 1-pixel lines are gone. The first render was washed out to white;
+  the alphas were cut until the pitch colours survive. The camera sits further back and higher so the whole canopy
+  is in view from every side (`birdsStayInView` checks 24 directions, wide and narrow); labels are kept inside the
+  frame (`keepInside`). Before, a bird's box could leave the frame (seen in the simulator).
+
+## 170. The first 3D look again, in glowing strips, quick with the sound (iPhone)
+
+Dec 20, 2026. Sabih, on #169's tree: "i prefered the previous stlye just higher fidelity and smoother but quick
+animations to match the sounds of the birds".
+
+- **Look:** #165's scene again (the golden-angle cloud of bands, the web between them, lines to each bird's box, the
+  square grid, labels), drawn with #169's renderer: every line a camera-facing strip with a bright core and soft
+  halo, every band a soft round light sized by its energy, a light in each box, full density, 4× multisampling. The
+  tree (trunk, crystals, rings, trails, running lights, radar floor, dust) is gone.
+- **Motion:** a band follows the sound within about 25 ms up and 110 ms down (`Scene3D.respond`, exponential, the
+  same at 60 or 120 frames a second; before, a fall took about a third of a second), after `punch` (a smoothstep)
+  sinks the background and keeps calls loud, so each note of a call flicks the points and lines. Confidences glide in
+  0.35 s (0.6 s before).
+- **In view:** birds sit on a ring of 1.5 (1.7 before) with the camera at 5.4; `birdsStayInView` checks every box
+  corner from 24 directions on a wide and a narrow view.
+- **Holding still, measured:** logging the scroll numbers in the simulator showed #169's correction is exact (the
+  page above the visuals grew 324 points, the offset moved 468 → 793); my doubts came from reading the position while
+  a swipe was still coasting. Two changes: the correction runs after the layout pass (at the page's bottom there is
+  nowhere to scroll until it has grown), and not while a finger is down or the page is coasting
+  (`onScrollPhaseChange`), where it could cut a scroll short. Measured settled: the 3D view's top at 646 before the
+  first bird card and 636 after six detections (simulator tool points, about 5 on screen).
+
+## 171. A smoother eclipse (iPhone)
+
+Dec 20, 2026. Sabih: the light/dark change "is a bit jittery. It sometimes get stuck at the moment of the eclipse and
+the animation also stutters a bit around that time."
+
+- **Measured** (simulator, a debug log of every step): the glide stepped on a 16 ms `Task.sleep`, about every 17–18 ms,
+  out of time with the screen (60 Hz there, up to 120 Hz on the iPhone 17 Pro): uneven steps. At totality one step
+  took 65 ms on a fresh launch and 132 ms after visiting every tab, and the glide, timed by the clock, then jumped on
+  to catch up. Swapping only the app's palette costs nothing measurable; the whole stall is iOS restyling every
+  loaded screen for the new `preferredColorScheme`, which the app cannot split or hurry.
+- **Changed:** the glide runs on a `CADisplayLink` (`Glide`, 60–120 Hz) and moves by each frame's time, capped at two
+  60 Hz frames (`Eclipse.step`), so the stall becomes a hold at totality, under the full veil, and the glide carries
+  on smoothly (largest step after it: 0.023 of the way, two frames' worth). The veil is its own view (`EclipseVeil`):
+  read in `ContentView` and the header it made their bodies run again on every frame.
+- **Not changed:** the swap still costs what iOS takes; on the phone, with listening and the 3D view running, the
+  hold may be longer than the simulator's. Not measured on the phone.
+
+## 172. The Listen layouts on the iPhone: Consolidated, Focus and BirdAmp
+
+Dec 20, 2026. Sabih, comparing the iPhone app with the web app: "Layouts seem to me missing", then "Start the layouts".
+
+- **Choosing** (`Listen/ListenLayout.swift`): `ListenLayout` (Consolidated, Focus, BirdAmp) is kept in UserDefaults
+  (`birdbrain.listen.layout`, Focus on first run as #63). "Layout: Focus" sits at the bottom right with the layout's
+  picture (the web app's wireframes, BirdAmp's bolt on a white tile) and opens a sheet: each layout with its one line,
+  a tap switches the page behind and the tick shows, Done or ✕ closes it (#101, #131). Shown only when not listening
+  or paused. Settings has the same choice as a "Listen layout" section. BirdAmp is offered to approved members only;
+  a saved BirdAmp choice shows Focus when signed out and comes back on sign-in (`effective`, as `effectiveLayout`).
+- **Consolidated** is the page Listen had (#156, #162): the Ready card with the round button, the panel on top while
+  listening, a card per bird, "How BirdNET decides".
+- **Focus** follows #83: the big Start page until the first Start of the day (kept for the app's run, as the web app's
+  `sessionStorage`), with "Last bird: …"; after it, the location line, one large card for the latest bird,
+  "Earlier birds (N)" / "Hide earlier birds" opening the others under it, and the controls pinned above the tab bar:
+  the full-width Start bar when stopped, the listening panel while listening. **Not like the web app:** Focus keeps
+  "How BirdNET decides" (the spectrogram and the 3D view) at the foot; the web app's Focus has only a link to Help.
+- **BirdAmp** (`Listen/BirdAmpView.swift`, pure parts in `BirdAmpParts.swift`, ports of `library.ts`, `lcd.ts` and
+  `windows.ts`) follows #110 and #111: three docked windows with gold ridged title bars. The player: play-state and big
+  clock (amber when paused) over the oscilloscope (the live waveform, auto-scaled), the scrolling bird with ***
+  separators and confidence words, the info boxes (48 kHz, BirdNET 3.0 or 2.4, MONO lit, STEREO dim), the level
+  meter with the automatic gain written on it, the spectrogram strip, Prev / Listen / Pause / Stop / Next with EQ and
+  PL, and the location line with the held-back count. Confidence: the 3D view (the iPhone's stand-in for the web app's
+  chart, #166), "MIN 60%" and the legend. The BirdAmp Playlist: HEARD / TODAY / ALL BIRDS / NEAR YOU (the location
+  model's birds for here and this week, ✓ when spotted), numbered rows, the marquee's bird on the navy bar, search and
+  the total box; rows open the species page. Each window: _ windowshade (the player keeps clock, bird and ▶ ❚❚ ■),
+  ▢ full size, × close ("Windows hidden" brings it back); saved as `birdbrain.birdamp.v1`. Dark in both themes.
+- **Pause** (`ListenModel.pause()`, as `pauseListening`): the microphone is released, the session, its birds and the
+  clock are kept (`elapsed(at:)` adds the stretches); Start carries on in the same session, the visuals' marks carry on
+  from where they were (`segmentBase`); Stop ends it. The header says "Paused"; the other layouts' Ready card says so
+  with "Carry on" and "Stop listening".
+- **Left out on the iPhone:** (● REC came next, #173; ⇅ Flip, #174) dragging windows by ⠿
+  (a menu moves them up or down: a drag fights the page's scrolling), the skinned header and tab bar, the town name in
+  NEAR YOU's total and the marquee's place line.
+- **Debug only:** `-birdbrain.debugBirdAmp YES` offers BirdAmp without an account, for the simulator.
+- **Checked:** `ListenLayoutTests` (members-only rule, the stored choice, playlist rows, totals and words, the clock,
+  windows moving, shading and closing and bad saved data); 99 unit tests and the screen tests pass. In the simulator
+  with the fake microphone: each layout ready and listening, the sheet, Focus's large card and Start bar, BirdAmp
+  listening, pause (clock held at 00:18), carry on (same session, 8 → 15 detections), windowshade and TODAY. Not yet
+  seen on the phone.
+
+## 173. "● Record" on the iPhone, and BirdAmp's ● REC
+
+Dec 20, 2026. Sabih: "Start the record button".
+
+- **As the web app** (`startRecording` / `stopRecording`, #40, #119): while listening, "● Record" sits beside "Stop
+  listening" in the listening panel (Consolidated, and Focus's panel above the tab bar); BirdAmp has ● REC after Next.
+  A tap starts saving what the microphone hears, raw (before the low-cut), mono 48 kHz; the button turns red and shows
+  the time ("■ 0:12"; ● REC: a dark red key, the dot pulsing, the time for "REC"). A second tap, Stop, Pause, a
+  microphone failure or the 10 minute limit saves it to Recordings as "Recording <date> at <time>" (source "mic", the
+  session's position), with the web app's notes: "Saved “…” (0:12). Find it under Recordings.", "Recording was too
+  short to save." (under 0.5 s), "Recording reached the 10 minute limit and was saved."
+- **Analysed when opened**, as the web app: a recording saved this way is not analysed while listening (its birds were
+  already saved window by window). `RecordingRecord.analyzedAt` (new, optional) tells "not analysed yet" from "no bird
+  found": the card says "Not analysed yet · open it to find the birds"; its page analyses it at once when the model is
+  already loaded, or shows "Analyse", with progress (`Importer.analyseRecording`: the whole recording, up to 10 min,
+  windows stamped from when it was recorded, the location filter Listen has). As on the web app, those detections are
+  the recording's own sightings, beside the ones listening saved.
+- **Checked:** `RecordingsTests` (a recorded sample saved unanalysed, then analysed to the Redpoll with source "mic"
+  and the recording's time; names and times; no recording unless listening); 102 unit tests pass. In the simulator:
+  Focus's "● Record" to "■ 0:06", saved with its note, "Not analysed yet" in Recordings, analysed on opening (Redpoll
+  92%); BirdAmp's ● REC to 0:05, saved by ❚❚ Pause. Not yet on the phone.
+
+## 174. ⇅ Flip on the iPhone
+
+Dec 20, 2026. Sabih: "Start the Flip button".
+
+- **As the web app (#126):** while listening, "⇅ Flip" turns the whole app 180° for pointing the phone's bottom (and its
+  microphone) at a bird; pressed it reads "⇅ Flipped" and turns it back. It sits at the top right of the listening
+  panel (Consolidated, Focus; the web app has it next to Record, which the panel's narrow Stop row has no room for) and
+  after ● REC in BirdAmp ("Flip", lit "Back"). It lasts through BirdAmp's pause and turns back when listening stops.
+  After a fresh Start (not a carry-on) a bubble "Pointing the bottom at a bird? Tap ⇅ Flip to turn the screen." shows
+  for 3 s: above Focus's low panel pointing down, under Consolidated's panel and BirdAmp's keys pointing up; it takes no
+  taps and goes when the screen turns. No usage count: the iPhone app has none.
+- **How (`Listen/Flip.swift`):** iPhones with Face ID never turn an app to upside-down portrait, so, like the web app,
+  the app turns itself: the window's root view gets a 180° UIKit transform, so taps and scrolling follow the turned
+  picture (checked: Stop tapped on the turned screen). The safe areas are not swapped by iOS (the tab bar sat under the
+  Dynamic Island in the first try), so `ContentView` swaps them by hand while turned. Sheets and alerts are not
+  turned, as the web app's dialogs. The status bar stays where it is.
+- **A turn with weight (Dec 20, Sabih: "smoother and have some weight to it"):** the first version animated the 180°
+  transform over 0.35 s, which iOS interpolates as a squash through a flat line, not a spin. Now it is a real rotation
+  (`transform.rotation.z`) on a heavy spring (`Flip.Motion`: mass 1.6, stiffness 110, damping 21, damping ratio about
+  0.79): it swings round in about half a second, goes a few degrees past and settles by about 1 s; the picture sinks to
+  93% mid-turn, a light tap is felt as it starts and a firmer one as it lands, and the swapped safe areas spring with
+  it. A tap mid-turn swings back from where it is. The corners uncovered mid-turn show the page colour, not black.
+  Reduce Motion: at once, no taps. Seen frame by frame in a simulator recording; not yet felt on the phone.
+- **Checked:** `ListenLayoutTests.flipWordsAndBubble`; 103 unit tests and the screen tests pass. In the simulator:
+  the bubble in Focus and BirdAmp, Focus turned with the header by the home bar's end and the tabs clear of the Dynamic
+  Island, Stop through the turned screen turning it back, BirdAmp turned and kept through Pause. Not yet on the phone,
+  where how it feels held upside down is the real test.
+
+## 175. "Ask" on the bird's picture (iPhone)
+
+Dec 20, 2026. Sabih: a translucent "Ask" button on the identified bird's image that opens a dialog for asking about
+the bird through the integrated AI chat, mocked up in the simulator first. Seen there, he approved it: "having a few
+sample and relevant questions is a good touch because it orients the user on how to use the feature".
+
+- **Now** (`Account/AskSheet.swift`): Listen's result cards (Focus's large one and the list) carry a translucent
+  "Ask" pill at the bottom right of the photo; the rest of the card still opens the species page. It opens a sheet
+  (half height, drag to full): the bird's picture and names, a line on where answers come from, four questions to tap
+  (song, how common near me now, telling it apart, food), then a chat thread (the question in an accent bubble, the
+  answer in a card with its source links), a text field with a send arrow, and the species page's "Sends: …" note.
+- **Same Ask as the species page:** members only, `POST /v1/ask` through `Account.ask` with `AskRegion.shape`
+  (nothing new on the server). Signed out or waiting for approval, the sheet says why instead of the field.
+- **Not a conversation:** the server answers each question on its own; the thread is only on the screen and the small
+  print says so. A follow-up that relies on the last answer needs the server to take earlier turns (not done).
+- **Debug only:** `-birdbrain.debugAskDemo YES` answers with a fixed sample that says it is one, sending nothing, so
+  the sheet can be seen in the simulator without an account.
+- **Checked:** `AccountTests.askSheetSuggestionsAndSample`; 104 unit tests and the screen tests pass. In the simulator:
+  the pill on Focus's card, the sheet, a tapped question and its (sample) answer. On the phone it asks the real server.
+- **Flipped (Dec 20, Sabih's screenshot from his phone):** with ⇅ Flip on, the Ask sheet came up the normal way, so
+  upside down for him: sheets are not part of the turned picture, and iOS cannot turn the keyboard either. Now, while
+  Ask is open, the app stands upright (`Flip.holdUpright`, `turned` = on and not held), and it turns again when the
+  sheet closes; stopping with the sheet open leaves it upright. Long names ("Ask about the Red-winged Blackbird") wrap
+  to two lines instead of being cut. Checked in the simulator; `aSheetHoldsTheScreenUpright`; 105 unit tests pass.
+
+## 176. The welcome screen on the iPhone
+
+Dec 20, 2026. Sabih: "Start the welcome screen".
+
+- **As the web app (#68, #94):** on a first visit Listen shows the welcome card instead: the song thrush photo (the same
+  bundled file, `WelcomeThrush` in the asset catalogue, credited "Song thrush: Dion Art, CC BY-SA 4.0" with the
+  Commons link), "Who’s singing out there?", the pitch, the three lines with their icons (microphone, shield, person),
+  "Start identifying" as the one filled button, "Sign in" and "Create account" side by side (the account sheet opens in
+  that mode), and the small print. The header and tabs stay, so everything else works behind it.
+- **Different:** the iPhone app carries its bird model, so nothing downloads; "Private by design." says "the bird
+  model is already on your phone" instead of the download size. "Start identifying" takes the card down and loads the
+  model at once, so the first Start is quick; listening still starts with the next tap, as on the web app.
+- **Who sees it** (`Welcome.shouldShow`): nobody who tapped Start identifying (`birdbrain.welcome.v1`), is signed in, or
+  has anything saved (sightings or recordings), so everyone who used the app before it existed, Sabih included, never
+  sees it. Debug builds: `-birdbrain.debugWelcome YES` shows it until Start identifying, for the simulator.
+- **Checked:** `welcomeOnlyOnAFirstVisit`; 107 unit tests and the screen tests pass. In the simulator: the card, the
+  buttons on one line each, Create account opening the sheet in create mode, Start identifying to Ready.
+
+## 177. Settings on the iPhone: detection, microphone, recording, storage and export
+
+Dec 20, 2026. Sabih: "Start the Settings options".
+
+- **Detection:** Bird model (BirdNET+ V3.0, the default, or V2.4; both ship in the app, so a switch works offline;
+  locked while listening or paused; `BirdModelHost.use` lets the loaded one go and loads the other), Confidence
+  threshold (5–95 % by 5, 60 % default; Listen, imports and "● Record" analysis use it), Window overlap (0–2.5 s by
+  0.5, 1.5 s default; `MicrophoneCapture.configure` sets the windowers at each Start), Show non-bird classes.
+- **Microphone:** Low-cut filter (150 Hz) on/off for listening and imports; "Voice processing: Off", because the app
+  records in iOS's measurement mode (the web app shows what the browser granted).
+- **Recording:** Auto-save detections (3 s each), on by default.
+- **Storage and export:** sightings, windows and recordings on the phone and the space the sound takes; Export CSV and
+  Export GeoJSON through the share sheet (Save to Files, AirDrop…), written as the web app writes them
+  (`Storage/WebExport.swift`: the CSV is byte for byte the web app's for the same sightings, checked against its own
+  fixture; the GeoJSON reads back the same); "Delete all recordings and detections" with a count and no undo
+  (`SightingStore.deleteAll`, each recording's own file).
+- **About and privacy:** the model in use, BirdNET's link, the licences, and what leaves the phone (no usage counts).
+- **Left out (no use on the iPhone):** compute backend, persistent storage, the usage-count switch, "Why this ID"
+  resolution (no "Why this ID" yet), the jump row.
+- **Checked:** `settingsDefaultsAndSteps`, `exportWritesWhatTheWebAppWrites`, `deletingEverything`; the two model tests
+  now pin V3.0 (they read the simulator's choice); 110 unit tests pass. In the simulator: the sections, V2.4 chosen
+  and listening ("Common Redpoll", V2.4's name, 80 %), Export CSV to the share sheet (a first try in a half-height
+  sheet drew badly; now full size).
+
+## 178. "Why this ID" on the iPhone
+
+Dec 20, 2026. Sabih: "Start the Why this ID".
+
+- **What it does (as the web app, #11, #62, #89):** a recording's page has a "Why this ID" card with a "Why <bird>?"
+  button per bird. It takes the bird's most confident 3 s window, through the low-cut as it was analysed, cuts it into
+  a grid (time steps × mel-spaced pitch bands, 0–15 kHz), silences one part at a time in a 1024/256 STFT, rebuilds the
+  sound and re-runs the model. The result is drawn on the window's spectrogram: each part darkened by how little it
+  mattered, the parts at or above half the biggest drop outlined in the bird's colour on a dark edge; under it the web
+  app's three lines (confidence and the biggest drop, how to read it, the grid).
+- **Code:** `Model/Occlusion.swift` ports `occlusion.ts`, the worker's `handleOcclusion`, `why-overlay.ts`,
+  `why-text.ts` and `estimateText` (vDSP DFTs, spectrum kept as Float like the web app's); `Recordings/WhyThisID.swift`
+  has `WhyRunner` (Cancel, progress "Model pass n of N", time per pass kept per model for the estimate), the picture
+  (`WhyPicture`, the web app's static spectrogram rule) and the card. `RecordingBird.bestOffset` names the window.
+- **Detail:** Settings › Detection › "Why this ID" detail: Coarse 6×4 (25 passes), Medium 8×6 (49, the default as on
+  the web app), Fine 12×8 (97) (`AppSettings.whyGrid`, `birdbrain.why.grid`). The web app's "Coarse on phones without
+  WebGL" rule (#85) has no counterpart: the iPhone runs the model natively.
+- **Not while listening:** the run holds the model's queue, so the card asks to stop listening first. A bird the
+  current model's list does not have (a V2.4-only name while V3.0 runs) says so and points at Settings.
+- **Tests (`OcclusionTests`, against `occlusion.json`, new in `scripts/export-ios-model-fixtures.mts`):** band edges
+  and the grid's parts equal; a silenced window equal to the web app's to 1e-6; V3.0's whole Coarse map of the sample
+  clip within 0.002 of the web app's, with the same biggest part and the same outline; shares, darkening, outline and
+  words equal ("Settings › Analysis" reads "Settings › Detection" here); Cancel stops the run.
+- **Speed:** in the simulator (debug build) V3.0 takes about 0.75 s a pass (25 passes 19 s), V2.4 well under one
+  second for 49; not yet timed on a phone.
+- **Not done:** the web app also runs it from a species ID clip (#42) and draws it on the whole recording's
+  spectrogram; here it is the window's own spectrogram on the recording page.
+
+## 179. "Remove from my birds" on the iPhone
+
+Dec 20, 2026. Sabih: "Start the Remove from my birds".
+
+- **What it does (as the web app's, #138):** a bird's page has "Remove from my birds" under Your sightings. A question
+  counts what goes first ("Takes away 2 sightings and 2 auto-saved clips on this phone, for example after a bird video
+  played nearby." and "Recordings you made or imported stay; analysing one again can find it again."), then Remove
+  takes every window and sighting of the bird on this phone (sightings brought over from the web app too) and each
+  auto-saved 3 s clip left with no bird in it. A clip that also holds another bird, a "● Record" recording and an
+  imported file stay. The page then reads "Removed 2 sightings and 2 auto-saved clips." A member's bird list is sent
+  again at once, so the account's list drops the bird (#139, #160).
+- **Code:** `SightingStore.removeSpecies(_:dryRun:)` and `RemovalPlan`; `Storage/RemoveBirds.swift` (the web app's
+  words from `remove-birds-text.ts`, the button with its question).
+- **Pages left behind:** a sighting or recording page under the species page whose record went now closes itself on
+  the way back (`GonePage`) instead of showing a blank page (seen in the simulator).
+- **Differences:** the web app also matches a bird under its other model's name (#136) and removes members' species
+  sound clip; the iPhone keeps each name as heard and has no species clip. The recording Delete question's "the rest of
+  that listen's birds" is not ported (the iPhone asks keep or remove the recording's own birds, #157).
+- **Checked:** `removingOneBird` (what goes and what stays, the count changes nothing, the words); in the simulator,
+  removing the Common Redpoll (15 sightings, 23 auto-saved clips) and the Lesser Redpoll, then going back.
+
+## 180. "Not usual where you are" on the iPhone's species page
+
+Dec 20, 2026. Sabih: "Start the Not usual here species card".
+
+- **What it does (as the web app's, #140):** a bird opened from Listen's "Not usual here" list (in Consolidated, Focus
+  and BirdAmp) opens its page with a card under the name: "Not usual where you are", why Listen held it back (BirdNET
+  doesn't expect it near you at this time of year; a video or recording nearby is a common cause), then "Where it
+  usually lives": the first paragraph of the article's range or habitat section as Wikipedia writes it, with "From
+  Wikipedia, “<heading>”. Read more". No such section: "Wikipedia’s article doesn’t say where it lives." with the
+  article's link; offline: a plain line. Opened any other way, the page has no card.
+- **Code:** `Species/NotUsualCard.swift` (`NotUsual` words and `whereItLives`, `NotUsualBird` as the navigation value,
+  `NotUsualCard`); `SpeciesPage(species:notUsual:)` reuses the sections it already loads, so nothing is fetched twice.
+- **Tests:** `WikiTests.notUsualCardMatchesTheWebApp`: the words and `whereItLives` on five cases (the redpoll's
+  section, no range section, offline, not found, an error) equal the web app's own output (`notUsual` in
+  `wiki-sections-redpoll.json`, from `scripts/export-ios-fixtures.mts`), plus the first-paragraph rule.
+- **Checked in the simulator:** location set to Singapore so the sample's redpolls are held back; the Lesser
+  Redpoll's page from the list shows the card with "Distribution and habitat". The Wikipedia links were grey like the
+  text at first; they now take the link colour.
+- **Not done:** the web app's "not expected here" rows elsewhere on Listen; the iPhone only lists them in "Not usual
+  here".
+
+## 181. Members' Sighting history on the iPhone
+
+Dec 20, 2026. Sabih: "Start the members' species history".
+
+- **What it does (as the web app's `species-history.ts`, #27, #29):** a bird's page with sightings has a "Sighting
+  history" row. For approved members it opens a page with the bird, a summary ("4 sightings (43 analysed windows), 1
+  with a position · first … · last …"), "Where you heard it" on Apple Maps with "Show heat map" / "Show pins" (pins
+  below 10 located sightings, heat from 10), and "All sightings", newest first: time, peak and source, the web app's
+  one-line description, the sound-only note, and the position ("41.6005, -93.7241 · ±12 m" or "No position
+  recorded"). Everyone else sees the web app's locked line ("Sign in to unlock Sighting history.", "… unlocks once your
+  account is approved.", "Your account cannot use …") and, signed out, the sign-in button.
+- **Heat map:** MapKit has no heat layer, so each sighting is two soft circles (140 m and 60 m) that build up where it
+  was heard often, coloured by its peak confidence on the web app's accent → warn → error scale (weight at least 0.2).
+- **Map area:** every sighting with a 20 % margin, never closer than about 1.5 km across (the web app fits the bounds
+  at zoom 15 at most); `.automatic` zoomed into a field for a single sighting.
+- **Private:** built from this phone's sightings only; nothing is sent or exported.
+- **Code:** `Species/SpeciesHistory.swift` (`History`, `SpeciesHistoryView`, the map). Debug builds:
+  `-birdbrain.debugMember YES` opens it without an account, for the simulator.
+- **Tests:** `SpeciesHistoryTests` (access and notes, pins or heat, the lines, the map area).
+- **Not done:** the members' 10 s species clip and its player (no species clips on the iPhone yet), "Open recording"
+  from a row, and the Plus Code under each position (its own item).
+
+## 182. Plus Codes and location details on the iPhone
+
+Dec 20, 2026. Sabih: "Start the Plus Code".
+
+- **What it does (as the web app's location block, #46, #58):** under a sighting's map (and on each row of a member's
+  Sighting history), "Coordinates 41.60050, -93.72410" with the accuracy ("±5 m", or "approximate (±1.4 km)" in the
+  warning colour when the fix was coarse, stale or missing) and a Copy button; "Older sighting: position may be from
+  when listening started." when no fix time was kept; the Precise Location hint from 1 km; "Open in Google Maps"; and
+  "More location details" folding the 10-character Plus Code with its own Copy and "Google's short code for this spot;
+  works in Google Maps." Copy reads "Copied" for 1.5 s.
+- **Code:** `Location/PlusCode.swift`: `PlusCode.encode` is Google's Open Location Code encoder (the web app uses
+  `open-location-code` 1.0.3; 10 digits, latitude clipped, longitude wrapped, 90° moved just inside), the coordinates
+  and Google Maps link, the web app's accuracy words, and `LocationDetails`. It replaces the sighting page's "Within
+  about … (approximate location)" line.
+- **Tests:** `PlusCodeTests` against `pluscode.json` (new in `scripts/export-ios-fixtures.mts`): 313 places (Google's
+  example, the poles, ±180°, wrapped longitudes, 300 seeded points) give the same code, text and link; nine position
+  stamps give the same accuracy words, "approximate" and Precise Location answers; the three lines are the same.
+- **Found in the simulator:** in a list row, a tap on "More location details" opened Google Maps in Safari (iOS hands
+  a row tap to its first link); the link is borderless now, so only a tap on it opens it. Copy put the code on the
+  simulator's clipboard.
+
+## 183. What's new on the iPhone, with its own list
+
+Dec 20, 2026. Sabih: "Start the What's new"; asked whether to reuse the web app's entries, he chose **the iPhone's own
+list** (the web app's talk about the web app, e.g. a 187 MB model download). The draft wording was shown in the
+simulator and committed as it stands.
+
+- **Same rules as the web app (#112):** a one-line strip on Listen ("See ›" opens swipe cards, × closes), counted as
+  seen when it appears; at most one per launch, the newest unseen running one; never over the welcome or while
+  listening or paused; "Don't show me this again" turns later strips off; Settings › What's new lists everything that
+  has started (New, Fixed, Coming up), can open a running entry's cards again, has the switch back on, and its row has
+  a dot until opened. Signed out, the last card offers Create free account / Sign in; otherwise "Got it".
+- **Stored as the web app stores it:** `birdbrain.whatsnew.v1` (seen, muted, opened) in UserDefaults, merged with the
+  account's `/v1/me/whats-new` when signed in (waits at most 1.5 s). The iPhone's ids start with "ios-", so they never
+  mix with the web app's; the account's one mute switch covers both apps.
+- **The list (`WhatsNew.entries`):** "Birdbrain for iPhone" (strip and cards, Dec 20 – Jan 31: listening with the
+  screen off, the 3D view, then Ask for the signed out, "More once you’re approved" for pending accounts, Why this ID
+  for members); listed only: Why this ID, Sighting history and Plus Codes, and coming up the nearest town and
+  listening conditions. Card pictures are SF Symbols on the card colour.
+- **Code:** `WhatsNew/WhatsNew.swift` (entries, rules, `WhatsNewService`), `WhatsNew/WhatsNewViews.swift` (strip,
+  cards, page); Listen shows the strip in a top inset in every layout. Debug builds: `-birdbrain.debugWhatsNew YES`
+  starts from nothing seen (the simulator keeps preferences in memory, so editing its file did not reset them).
+- **Tests:** `WhatsNewTests` (newest unseen running one, audiences, dates, mute, the dot, the stored form and the
+  merge, once per launch and seen stays seen, the list's ids and order). Checked in the simulator: the strip, the three
+  signed-out cards (the logo on them first drew as a blank square: label images are templates), Settings.
+
+## 184. The town name on Listen (iPhone): the web app's status line
+
+Dec 20, 2026. Sabih: "Start the town name on Listen".
+
+- **What it shows (as the web app's #108):** before listening, one line of small grey text in the Ready card (and in
+  Focus under the latest bird, and in BirdAmp's area line): "Near Clive · December birds · Only matches 60% or more";
+  "Your area · …" until the town is known; with no location, "No location · All year · Only matches 60% or more" and
+  the link "Turn on location to filter for your area ›". The iPhone always filters by BirdNET's week, so the month is
+  always named.
+- **The town:** the position rounded to 2 decimals (about 1 km, the web app's `nearCell`, JavaScript's rounding and
+  never "-0.00") is reverse-geocoded with Apple's `MKReverseGeocodingRequest`, as the Map tab names places (#155);
+  the city, else the place's name without a house number. Kept per cell for 180 days (`birdbrain.nearTown.v1`); only
+  the rounded point is sent.
+- **Location:** opening Listen asks for a position only when location is already allowed, so no question appears
+  on its own (`LocationService.isAllowed`). The link asks the first time; if location was refused, it opens the app's
+  page in Settings.
+- **Code:** `Location/StatusLine.swift` (`StatusLine`, `NearTown`); `ListenView.statusLine`; BirdAmp's area line.
+- **Tests:** `StatusLineTests` against `status-line.json` (new in `scripts/export-ios-fixtures.mts`): five lines and
+  six cells (half-way roundings, -0, 180°) equal the web app's; the town from Apple's answer. Checked in the
+  simulator: Iowa gives "Near Clive · December birds · Only matches 60% or more"; with location refused, the
+  no-location line and its link, which opened Settings.
+
+## 185. The listening-conditions indicator on the iPhone
+
+Dec 20, 2026. Sabih: "Start the recording conditions indicator".
+
+- **What it shows (as the web app's, #26):** while listening, a line in the listening panel under the level meter:
+  "Conditions: Good · guidance only · Sound looks good." (Windy: "Rumble from wind, handling or traffic. Shield the
+  mic or turn from the wind."; Too quiet: "Very quiet. Check the mic isn’t covered, or move closer."), with a
+  coloured edge (live colour for Good, warning colour otherwise) as the second cue; "Conditions: – … measuring…"
+  for the first second. Focus's large bird card adds " · Windy" (the verdict) to its line while listening. It never
+  stops or pauses listening.
+- **The measure (`Audio/Conditions.swift`):** each full second of raw sound (before the low-cut, as the web app's raw
+  tap, #25): RMS in dBFS, and the share of energy up to 15 kHz below 150 Hz from Hann-windowed 2048-point FFTs
+  (vDSP). Too quiet below -50 dBFS first, then Windy from 60 %. `ListenModel.conditions`, reset at Start and Stop.
+- **Differences:** in Focus the web app moves the line above the bird; here it stays in the panel pinned above the tab
+  bar, where Stop and Record are. The -50 dBFS threshold is the web app's and was never tuned on an iPhone (#26
+  expected that); not measured on Sabih's phone yet.
+- **Tests:** `ConditionsTests` against `conditions.json` (new in `scripts/export-ios-fixtures.mts`): the sample
+  clip's first second as recorded (Good), with a 60 Hz rumble added (Windy) and 40 dB quieter (Too quiet) give the
+  web app's level within 0.001 dB, its low-band share within 0.0001 and its verdicts and words; four verdicts at the
+  thresholds; a meter fed in uneven chunks gives one verdict per second, the same as the web app's.
+- **Found in the simulator:** the coloured edge, a plain `Rectangle`, stretched the line and the panel to the whole
+  page; the line is now as tall as its words.
+
+## 186. Species on the iPhone, inside Sightings
+
+Dec 20, 2026. Sabih: "Start the Species tab"; asked where (the iPhone's tab bar holds five, a sixth goes under More),
+he chose **inside Sightings**: the tab keeps its name, with a Sightings | Species switch at its top (remembered,
+`birdbrain.sightings.view`).
+
+- **What it shows (as the web app's Species tab, #41, #44, #100):** a search box (common or scientific name; the web
+  app's ranking: name starts with it, a word of it does, the scientific name does, either contains it); "Spotted by
+  ✓ Me n" and, for members, "👥 Friends n" filters (they bypass the local list and combine with OR); "Show all
+  species" (off: birds found near you at any time of year); the count line ("215 local species · 6,509 total ·
+  showing 60"), the web app's notes, 60 rows at a time with "Show more", each with its colour, names, "Spotted by
+  Alex …" and ✓ when you have heard it (a member's other devices count too). A row opens the species page.
+- **The local list:** the location model's best week of 48 per class at 0.03 (`handleLocalSpecies`), for where the
+  phone is; worked out again after moving 25 km or switching model, kept in memory. With no location it lists all
+  species, says why, and offers "Turn on location to filter for your area ›" (Settings when refused). Opening it
+  loads the model when needed (the list is the model's own).
+- **Code:** `Species/SpeciesList.swift` (`SpeciesList` search and scope, `LocalSpecies`), `Species/SpeciesBrowser.swift`,
+  the switch in `Sightings/SightingsView.swift`.
+- **Tests (`SpeciesListTests`):** fifteen searches give the web app's 25 results in its order; nine list cases (local,
+  show all, no location, spotted, friends, both, no friends, signed out, non-birds) give its counts, first rows, count
+  line, note and chip counts (`species-list.json`, new in `scripts/export-ios-fixtures.mts`); Ithaca's local list from
+  native ONNX Runtime equals the web app's 448 classes (`web-v3-local.json`, new in
+  `scripts/export-ios-model-fixtures.mts`). Checked in the simulator near Clive, Iowa (V2.4): 215 local species,
+  search "robin" → American Robin, its page.
+- **Not done:** the ✓ that opens a member's Species ID card (no species clips on the iPhone yet), the share switch and
+  the signed-out "why an account helps" banner on this page, and a picked place when location is refused (#105).
+
+## 187. Members' species sound clips on the iPhone
+
+Dec 20, 2026. Sabih asked what the species sound clips are, then: "Build them".
+
+- **What is kept (as the web app's #27, #28, #42):** for approved members only (the web app collects only for them),
+  one raw clip per species, at most 10 s of 16-bit WAV at 48 kHz in Application Support/Clips, centred on the
+  window(s) that identified it and shifted at the edges to keep its length; a new clip replaces the kept one only
+  when strictly more confident (the old file goes). It remembers the identifying windows (offsets from the clip's
+  start, one per start, the most confident) and where and when.
+- **Live:** the last 24 s of raw sound (`Audio/LiveRing.swift`, the web app's `SampleRing`), a waiting clip per bird
+  (a more confident find replaces it; one no better than the kept clip is not waited for), cut once 3.5 s after the
+  window have arrived, or at Stop / Pause; the bird's windows still in the ring are listed. Reset at Start and on
+  resuming (the capture counts from 0 again). **Recordings and imports:** after analysis, one offer per bird, centred
+  on the span of its windows when that fits in 10 s, else on its best window.
+- **Where it shows:** a "Species ID card" section on each bird's page (members; others see the web app's locked
+  line): the most recent sighting with a place (with Plus Code), the clip (Play, its spectrogram with the windows
+  outlined in the bird's colour and labelled with their confidence, "Identified in 3 windows of 3 s: …", "Why this
+  ID? (window at 0:00)" on the best one through the same `WhyRunner`, now able to run on any saved sound, and the
+  web app's "Other birds may be audible too…"), then "Sighting history" (the row that #181 put under Your sightings
+  moved here). Sighting history plays the clip at its top. "Remove from my birds" takes the clip too and says so
+  ("… and its sound clip"); "Delete all" too.
+- **Code:** `Species/SpeciesClips.swift` (`Clips` rules, `SpeciesClipRecord`, `SightingStore.offerClip` /
+  `deleteClip`), `Species/SpeciesIDCard.swift` (`SpeciesIDCard`, `ClipCard`), `Audio/LiveRing.swift`,
+  `ListenModel` (`queueClip`, `flushClips`), `Importer.offerClips`. A fourth SwiftData model in the container.
+- **Tests:** `ClipsTests` against `clips.json` (new in `scripts/export-ios-fixtures.mts`): seven ranges, three focuses,
+  windows in a clip (edges, duplicates, rounding), Why's window, outlines and the windows line for four clips
+  (unknown windows included), the replace rule; the ring; one clip per bird replaced only by a better one, its file
+  removed, and "Remove from my birds" taking it. Checked in the simulator (Helsinki, so the sample's redpolls count):
+  the card with a 7 s clip (the bird was heard just after Start, so 7 s of sound existed; the web app does the same),
+  its three windows outlined, and Why this ID on its best window.
+- **Not done:** Listen's result cards don't have the web app's small clip player yet; no playback cursor or
+  tap-to-seek on the clip's picture; the Species list's ✓ opens the bird's page (where the card is) rather than
+  jumping to the card.
+
+## 188. The recording page's Spectrogram card (iPhone)
+
+Dec 20, 2026. Sabih: "Start the recording page's spectrogram".
+
+- **What it shows (as the web app's Spectrogram card, #42, #62):** under the player, "Spectrogram": the whole
+  recording (our FFT, 0–15 kHz, Inferno colours, at most 1,200 columns, about 50 per second), with, for each window
+  where birds were found, a 6 pt strip per bird along the top in its colour (most confident first) and a light wash
+  of the colour over the window; a white playback line that follows the sound; a tap plays from that point. Then
+  "Close to what the model sees. Colour strips: species per window. Tap to seek.", "Confidence 95% · your minimum
+  60%" for the top bird, and its matched windows ("Common Redpoll matched in 3 windows:" and "0:00–0:03 · 72%" lines,
+  or "Matched in one 3 s window (0:13–0:16)."); analysed with no bird, "No bird reached your minimum of 60%."
+- **Code:** `Recordings/RecordingSpectrogram.swift` (`RecordingText` words and seek, the view), `RecordingBird.matched`,
+  `ClipPlayer.currentTime` / `play(_:from:)`.
+- **Found in the simulator:** the playback line drawn in a `Canvas` inside a `TimelineView` stayed put (a Canvas that
+  reads nothing new is not drawn again); it is now a shape moved on each frame.
+- **Tests:** `RecordingSpectrogramTests` against `recording-spectrogram.json` (new in `scripts/export-ios-fixtures.mts`):
+  the confidence line, matched-window lines (end clipped to the recording, minutes) and tap-to-seek equal the web
+  app's.
+- **Differences:** the web app also washes analysed windows with no bird faintly, and draws "Why this ID" on this
+  picture; the iPhone keeps no record of windows without birds, and its Why this ID keeps its own 3 s picture below.
+
+## 189. The Help page on the iPhone ("How it works")
+
+Dec 20, 2026. Sabih: "start the help page".
+
+- **Where:** Settings › About and privacy › "How it works", and "The steps in words ›" at the bottom of Listen's "How
+  BirdNET decides" (the web app's "How BirdNET decides ›" link).
+- **What it says:** the web app's Help page (`src/ui/views/help.ts`), section by section: How it works, How BirdNET
+  decides (the seven steps word for word), What it cannot do, Friends (members), Ask about this bird (members), Why
+  this ID, Credits and licences. The AI services are named from the server's public list (`GET /v1/ai-services`,
+  #90; kept in `birdbrain.ai-services.v1` for offline, "an AI service" until known): "Anthropic Claude, or Google
+  Gemini as backup" when checked.
+- **Made true for the iPhone:** both models are in the app and work without a connection (the web app downloads
+  one); "Not usual here" named; places and the town are named by Apple Maps from the rounded point (the web app uses
+  OpenStreetMap's Nominatim), with the town's ~1 km; "In Sightings › Species" (#186) and members' clips (#187); "What it
+  cannot do" swaps the web app's background-listening and storage-clearing limits (the iPhone app listens with the
+  screen off and keeps its data) for battery use and "deleting the app deletes its recordings and sightings";
+  Friends and sharing live under My account; Ask also from a bird's picture (#175); Why this ID also on a member's
+  clip; settings paths are the iPhone's (Settings › Detection, Settings › Storage and export); credits add ONNX
+  Runtime (V3.0) and LiteRT (V2.4), and Apple Maps instead of OpenStreetMap.
+- **Code:** `Settings/HelpView.swift` (`Help.steps`, `Help.aiServices`, `HelpView`).
+- **Tests:** `HelpTests`: the seven steps equal the web app's `PIPELINE_STAGES` (`help.json`, new in
+  `scripts/export-ios-fixtures.mts`); the services' naming follows `describeAiServices` (none, one, two, three; that
+  file needs Vite's `import.meta.env`, so its cases are checked by hand). Checked in the simulator: the page from
+  Listen, every section, the links, the services' names; one credits line was reworded to say which model runs on
+  which engine.
+
+## 190. Picking a place by name on the iPhone
+
+Dec 21, 2026. Sabih asked what "picking a place by name" is, then: "yes".
+
+- **What it does (as the web app's #105):** when the phone's location is off, refused or not found, a town can be
+  picked by name and becomes the location filter's place: the filter (Listen), the "near you" Species list, and
+  "Near Ithaca · December birds · …" on Listen. Sightings are never stamped with it: they keep a real fix, or none
+  (the web app stamps sightings only from the live watch, too).
+- **Where:** Sightings › Species shows the web app's banner when there is no location: "Showing every species in
+  the world." with "Use my location" and "Pick a place"; when iOS refuses location, "Location is off for Birdbrain…"
+  with the iPhone's Settings path and "Open Settings". With a place picked: "📍 Ithaca, NY · Change". Listen's
+  no-location line adds "Or pick a place by name ›" (the web app offers it on Species only; on the iPhone a refused
+  location otherwise means no filter at all), and shows "📍 Ithaca, NY · Change" once picked. The search sheet has
+  "Use my location instead" while a place is picked.
+- **The search:** Apple Maps (`MKLocalSearch`, address results), one search per tap of Search, at least two letters;
+  results show the full address so two places of one name can be told apart; the place is kept as its town and
+  region ("Ithaca, NY") in `birdbrain.location.place.v1`. "The name you type goes to Apple Maps to find the place.
+  Only the place you choose is kept, on this phone."
+- **Code:** `Location/PlacePicker.swift` (`PlacePicking` words, `LocationRecovery`, `PlacePickerSheet`),
+  `LocationService.picked` / `pick` / `filterLocation` / `isRefused`, `ListenModel.updateLocationFilter`.
+- **Tests:** `PlacePickingTests` (the name kept, "Near Ithaca", the two-letter minimum, the place as the filter's
+  location, kept and given up). Checked in the simulator with location refused: Listen's link, the search (the sheet
+  first opened with the box unselected and in iOS grey: it now selects the box and uses the app's colours),
+  "Near Ithaca", and Species with 206 birds local to Ithaca.
+
+## 191. A smooth live spectrogram (and playback line)
+
+Dec 21, 2026. Sabih: "the spectrograph visualization is jittery".
+
+- **Cause:** the live spectrogram (Listen's "How BirdNET decides" and BirdAmp's strip) was drawn only when the
+  microphone delivered sound, about ten times a second, so it moved in steps of about a tenth of a second.
+- **Now:** it is drawn on every screen refresh (`TimelineView`) by its own clock (`LiveVisuals.displayNow`): it runs at
+  real speed, is nudged gently toward two deliveries behind the newest sound, and never passes it, so it never runs
+  out of picture and late or uneven deliveries make it neither stall nor jump. The image is made once per change,
+  not once per frame. A first try (one delivery behind, gliding until the next) still stalled whenever a delivery
+  came late.
+- **Measured** (simulator, 4 s videos, the strip's position against a steady straight line): the old drawing strayed
+  by 2.02 px RMS, the new by 0.82 px, about what the measurement's own rounding gives.
+- **The recording page's playback line** (#188) was made a new shape on every frame; it is now one shape moved each
+  frame.
+- **Tests:** `SmoothSpectrogramTests` (the clock moves every frame without jumping, never passes the sound, starts
+  again after a reset).
+
+## 192. The Listen widget (iPhone)
+
+Dec 21, 2026. Sabih: "can you build a widget for this app. So that I can quickly click listen if I want it identifying
+rather than having to open the app first". He chose "Open straight into listening" over listening in the background
+from the widget (an `AudioRecordingIntent` with a Live Activity).
+
+- **What:** a widget extension (`BirdbrainWidget`, `com.sabihusman.Birdbrain.Widget`) with a Home Screen widget (small:
+  the logo's bird large with sound waves either side and "Tap to listen"; medium: the bird with waves, "What's
+  singing?" and "Tap to listen and name the birds near you."), three Lock Screen
+  widgets (round mic, "Birdbrain · Tap to listen", "Listen for birds") and a Control Center button "Listen for birds",
+  which can also be put on the Action button. All of them open `birdbrain://listen`.
+- **The app's side:** the `birdbrain` URL scheme (`Birdbrain-Info.plist`); `ContentView.onOpenURL` picks the Listen tab,
+  marks the first-visit welcome done and starts listening unless it already is (`WidgetLink`). It works from a closed
+  app too.
+- **Static:** the widget shows nothing that changes (timeline policy `.never`), so it costs no battery and shares no
+  data with the app.
+- **Embedding:** the extension is copied into the app by an "Embed Foundation Extensions" phase that Xcode wrote
+  (Birdbrain target › General › Frameworks, Libraries, and Embedded Content › + › BirdbrainWidget.appex). Xcode 27's
+  `project.xcproj` format stores it as a `copy` phase with `bundle-base-path: plugins-directory` and a
+  `target-membership` entry on the product naming `Birdbrain/copy/Embed Foundation Extensions`.
+- **Look:** Sabih chose the bird look from four drawn options (a bold green tile, a coloured sound wave with a Listen
+  button, the bird, and the eclipse switch's gold and brown). The first version was a cream card with a mic button.
+  Lock Screen and Control Center stay iOS's one-colour style.
+- **Tests:** `WidgetTests` (the link is known and nothing else is, the app declares the scheme, the widget is inside the
+  app). Checked in the simulator: the widget in the gallery and on the Home Screen, and a tap on it opening Birdbrain
+  already listening.
+
+## 193. One name per bird on the iPhone: V3.0's
+
+Dec 21, 2026. Asked which missing feature to do first, Sabih: "go with V3.0 bird names."
+
+- **Problem:** the iPhone saved each bird under the name of the model that heard it. BirdNET+ V3.0 renamed or merged
+  297 of V2.4's birds ("Accipiter cooperii" is "Astur cooperii"; Lesser and Hoary Redpoll are one "Redpoll"), so after
+  listening with both models one bird could show twice, under two names. Only web imports were brought under V3.0's
+  names (#158).
+- **Now:** every detection, sighting and species clip is saved under V3.0's name whichever model heard it
+  (`BirdNames.v3`, in `saveDetections` and `SpeciesClipRecord`), and birds saved earlier under V2.4 names are renamed
+  once on launch (`SightingStore.renameToV3Once`, `birdbrain.names.v3.done`). When two clips meet under one name the
+  more confident is kept. The detection keeps which model heard it (`model`).
+- **Unlike the web app** (#136), which keeps what was stored and shows it under the running model's name, the iPhone
+  rewrites the name: the iPhone always shows V3.0's names, even with V2.4 running. V2.4's separate species that V3.0
+  merged (the redpolls) are no longer told apart once saved. Listen's live results still show the running model's
+  own names.
+- **Code:** `Storage/BirdNames.swift`; the table is the web app's `v24-names.json` (`WebImport.Names`).
+- **Tests:** `BirdNamesTests` (the table, saving under V3.0's name, the redpolls as one sighting, old records renamed
+  once, merged clips keep the more confident). `SightingStoreTests`' wren now uses V3.0's name.
+
+## 194. About this bird and Ask on a recording's page (iPhone)
+
+Dec 21, 2026. Sabih: "Start the About and Ask on the recording page".
+
+- **What:** a recording's page now ends with "About this bird" (Wikipedia's summary and picture, then the members'
+  Ask box, then Description / Song and calls / Habitat / Diet) for its top bird, as the web app's recording page.
+  With no bird yet it says the web app's words: "Analyse to see which bird this is." or "No bird matched confidently,
+  so there's nothing to look up."
+- **Code:** the species page's About parts moved to `Species/AboutBird.swift` (`AboutBird`, with the Ask box passed in
+  between the summary and the sections, as both pages order them); `RecordingDetailView` uses it with the same
+  `AskBox` and sign-in sheet; the words are `RecordingText.analyseToLookUp` / `noBirdToLookUp`.
+- **Tests:** `RecordingAboutTests` (the empty words are the web app's, read from `src/ui/views/recordings.ts`).
+  Checked in the simulator: a Common Redpoll recording shows the summary, Ask and the sections.
+
+## 195. Deleting a recording with the rest of that listen's birds on the iPhone
+
+Dec 21, 2026. Sabih: "Do delete first" (one of the gaps left after #194).
+
+- **What it does (as the web app's recording Delete sheet, #138):** when the recording came from live listening and
+  that listen heard the same birds in other windows, the question says so in the web app's words ("The same listen
+  heard the Common Redpoll 10 more times, with 1 auto-saved clip." and "If they were not real birds (a video or a
+  recording playing nearby), remove them too.") and offers "Delete it and the rest of that listen’s Common Redpoll"
+  first. The iPhone's own two choices (#157, delete the sound and its birds, or keep the birds) stay under it; the
+  web app has no "keep the birds".
+- **What goes:** those birds' other windows from that listen (same session, live), sightings left with no window
+  (others rebuilt), auto-saved clips left with no bird, and a member's sound clip cut from one of those windows;
+  then the recording and its own birds. Other birds, other listens and "● Record" or imported recordings stay.
+  Members' bird list is sent again.
+- **Code:** `SightingStore.removeListenBirds(_:dryRun:)`, the words in `RemoveBirds.listenLines` / `listenBoth`.
+  Birds are named only when they have other windows, most heard first (the web app names every bird of the
+  recording).
+- **Checked:** `deletingTheRestOfAListen` and `listenWordsMatchTheWebApp` (158 tests pass); in the simulator, a
+  Common Redpoll clip from one listen took that listen's other 10 windows, while a clip from another listen and a
+  "mic" recording stayed.
+
+## 196. Export WAV on the iPhone's recording page
+
+Dec 21, 2026. Sabih: "Start it" (saving or sharing a recording's sound, the last gap after #194).
+
+- **What it does (as the web app's "Export WAV"):** a recording's page has "Export WAV" under Play. It opens the
+  share sheet (Save to Files, AirDrop, Messages, Mail, Use as Ringtone…) with the raw 16-bit WAV as saved.
+- **File name:** the web app's rule, `name.replace(/[^\w.-]+/g, '_') + '.wav'` with JavaScript's ASCII `\w`
+  ("Detection window: Common Redpoll" → `Detection_window_Common_Redpoll.wav`). The stored file is named by its id, so
+  the share sheet gets a copy under that name in a fresh temporary folder.
+- **Code:** `Recordings/RecordingExport.swift` (`RecordingExport.fileName`, `copy`, and `RecordingFile`, a
+  `Transferable` for `ShareLink`).
+- **Checked:** `RecordingExportTests` (names against the web app's code, the copy; 160 tests pass); in the
+  simulator the share sheet showed the WAV under its name with Save to Files.
+
+## 197. Re-analyse a recording on the iPhone
+
+Dec 21, 2026. Sabih: "Start Re-analyse" (the first of the gaps listed after #196).
+
+- **What it does (as the web app's "Re-analyse"):** an analysed recording's page has "Re-analyse" under Export WAV. It
+  runs every window again with the model, minimum, overlap, low-cut and non-bird settings in use now, then shows
+  "Analysed again with BirdNET V2.4 at your minimum of 60%." While it runs, the progress section reads "Analysing
+  again".
+- **Replaced, never added:** every window is analysed first; only then are the recording's old birds taken away
+  (`SightingStore.clearBirds`, the web app's `deleteDetectionsForRecording`: a sighting with windows left is rebuilt)
+  and the new ones saved, so a failed run keeps the old birds, as the web app's `persist`. Import and "● Record"
+  analysis use the same path. A kept-while-listening clip analysed again becomes its own stream (source "recording",
+  session = the recording), as on the web, so it leaves the live sighting.
+- **Found with it (#193 slip):** a V2.4 bird whose scientific name V3.0 kept was saved with V2.4's English name
+  ("Common Redpoll" where V3.0 says "Redpoll"). `BirdNames.v3` now takes V3.0's English name too, and the one-time
+  rename runs again under a new key (`birdbrain.names.v3.done.2`) to fix saved records; on the simulator 26 windows
+  moved from "Common Redpoll" to "Redpoll".
+- **Checked:** `reanalysingReplacesTheBirds` (the sample clip kept while listening: analysed, then at 99.9 % with no
+  bird and no sighting left, then again with the same birds and no duplicates) and `englishNamesFollowV3` (162 tests
+  pass); in the simulator a 16 s "● Record" recording analysed again with V2.4 went from one window at 62% to the
+  Redpoll in nearly every window at 97%.
+
+## 198. A member's clip on the iPhone's Listen cards
+
+Dec 21, 2026. Sabih: "Start clip player" (a gap listed after #196; #187 left it out).
+
+- **What it does (as the web app's `clipSlot` on result cards, #99):** for members, each Listen card (Focus's large
+  one and the list's) shows the bird's saved clip under its line: "▶ Play clip" / "■ Stop", "Raw, unfiltered
+  audio", and "0:10 · Dec 20, 2026 at 11:01 PM · 97% confidence · recording". The clip is read through a SwiftData
+  query, so a better one saved while listening shows at once. Tapping it plays on the card and does not open the
+  bird's page.
+- **Not while listening (iPhone only):** the microphone holds the audio session for recording (`.record`,
+  measurement mode), so the button is greyed and the line reads "Stop listening to play it." Playing through the
+  speaker while listening would also let BirdNET hear the clip and save it as a new bird. Starting to listen stops a
+  clip that is playing. The web app plays during listening.
+- **Code:** `Listen/ListenClip.swift` (`ClipText` with the web app's words, `fmtDuration` and source names;
+  `ListenClip`), `ResultCard`'s `clip` and `listening`; looked up under V3.0's name (#193).
+- **Checked:** `ListenClipTests` (words and formats against `clip-player.ts`; 163 tests pass); in the simulator as a
+  member: while listening the card read "Stop listening to play it."; after Stop it played the 10 s Redpoll clip
+  ("■ Stop") and stayed on Listen; Start listening again went ahead normally.
+
+## 199. The location filter stays right during a long listen on the iPhone
+
+Dec 21, 2026. Sabih: "Start location refresh" (a gap listed after #196; #150 left it as "Not done").
+
+- **Why:** the web app takes one fix per Start (`src/app/location.ts`), and so did the iPhone (#150). The iPhone can
+  listen for hours with the screen off, so a walk across town, or a listen past midnight into a new BirdNET week,
+  left the filter on the old place or week. This goes beyond the web app.
+- **What it does:** every 5 minutes while listening (`LocationRefresh.interval`), and each time the app comes back on
+  screen during a listen, the phone's position is read again (a fix up to a minute old is used on the timer; back on
+  screen always asks for a new one). New sightings are stamped with it. The filter is worked out again only when the
+  phone is 1 km or more from where it was worked out, or a new BirdNET week has begun (weeks start on the 1st, 8th,
+  16th and 24th; `LocationRefresh.needsRefilter`). A Start after BirdAmp's pause checks too.
+- **No fix, no change:** iOS gives a "while using" app no new positions while the screen is off, so then the filter
+  stays where it was and only a new week changes it (with the last place). A picked place (#190) is never replaced
+  by the phone's; only its week changes.
+- **Code:** `Location/LocationRefresh.swift`; `ListenModel.refreshLocationFilter(maxAge:)`, `startLocationChecks()`,
+  `place`, `runFilter` (the old `updateLocationFilter` split up); `LocationService.currentLocation(maxAge:)`;
+  `ContentView` checks on `scenePhase == .active` during a listen.
+- **Checked:** `LocationRefreshTests` (no filter yet, 450 m keeps it, 1.1 km redoes it, Dec 23 → 24 is week 47 → 48,
+  a night inside one week changes nothing; 168 tests pass). In the simulator with its GPS in Ithaca: a listen moved
+  to London, and after going to the Home Screen and back the next windows were stamped in London (51.51, −0.13)
+  instead of Ithaca. A first try showed a fix seconds old being reused on return; back on screen now always asks.
+
+## 200. "Why this ID" on the whole recording's spectrogram on the iPhone
+
+Dec 21, 2026. Sabih: "Start Why this ID on whole recordings" (#178 left it as "Not done").
+
+- **What it does (as the web app, `spectrogram.setHeatmap` then `specBox.scrollIntoView`):** when "Why <bird>?"
+  finishes, the result is drawn on the recording's own spectrogram over the window it explains (each part darkened by
+  how little it mattered, the key parts outlined in the bird's colour), and the page scrolls up to it. While it shows,
+  the windows' light colour wash is left out, as on the web (it would tint the explanation); the colour strips stay.
+  The full 3 s grid keeps its scale: a last window that runs past the end is cut at the edge, not squeezed.
+- **Close-up too (iPhone):** a recording longer than two windows (6 s) also keeps the window's own picture in the
+  card (#178), because 3 s of a long recording is a thin sliver; a 3 s clip shows it only once, on the spectrogram.
+- **Code:** `WhyOverlay` in `Recordings/WhyThisID.swift` (the drawing shared by both pictures, `closeUp`), the page's
+  `WhyRunner` passed to the card and `RecordingSpectrogram(why:)`, `ScrollViewReader` on the page. The species ID
+  card (#187) keeps its own runner and picture.
+- **Also fixed (#197):** "Analysed again with …" showed after the first analysis of a "● Record" recording on
+  opening; it now shows only after Re-analyse.
+- **Checked:** `WhyOnRecordingTests` (the close-up rule, the web app's code; 170 tests pass); on the iPhone Air
+  simulator, a 20 s ● Record recording of the sample: "Why Redpoll?" (49 passes) scrolled to the spectrogram and drew
+  the explanation over 0:18–0:21 at the right-hand end, cut at the edge, with the close-up and the web app's three
+  lines in the card.
+
+## 201. "Why this ID" on a member's species clip, drawn on the clip (iPhone)
+
+Dec 21, 2026. Sabih: "Start Why this ID on species clips".
+
+- **Already there:** the species ID card's clip has run "Why this ID? (window at 0:00)" on its best window since #187;
+  #178's "Not done" note was out of date. What differed from the web app (`clip-card.ts`) was how the result shows.
+- **Now as the web app:** the result is drawn on the clip's own spectrogram over its window (with the clip's window
+  outlines kept; `WhyOverlay` from #200), and one line replaces the separate picture and three lines: "94% on
+  0:00–0:03. Muting the outlined part drops it by 4%. 8×6 grid." (`Occlusion.clipLine`).
+- **Checked:** `WhyOnClipTests` (the line, and the web app's code; 171 tests pass); on the iPhone Air simulator, the
+  Redpoll's 7 s clip: 49 passes, the outline and darkening over 0:00–0:03 on the clip, and the line.
+
+## 202. "Sounds below your minimum" on the iPhone's Listen
+
+Dec 21, 2026. Sabih: "Start Not expected here rows" (#180 left "the web app's 'not expected here' rows elsewhere on
+Listen" as Not done).
+
+- **What it was:** the web app's rows are part of a line under Listen's cards, "N more sounds below your minimum ·
+  show" (`listen.ts`). The iPhone had neither.
+- **What it does (as the web app):** the line counts the latest window's in-range matches from 10 % (`LOW_FLOOR`) up
+  to the minimum (birds only unless non-birds are on), and shows only when there is at least one. Tapping it lists
+  that window's matches from 10 % up to the minimum that are not already shown: each with its colour, names,
+  confidence and "below your minimum", or "not expected here (location filter)" for one the location model holds
+  back (dimmed, as the web app's out-of-range chip). The line then reads "Hide sounds below your minimum". A row opens
+  the bird's page; a held-back one opens it with the "Not usual here" card (#180), as the web app's `notUsual` chip.
+  Both layouts show it (it sits in the shared results list).
+- **Code:** `Listen/LowSounds.swift` (`LowSounds`, `LowSoundRow`), `ListenModel.lastRanked`, `ListenView.lowSounds`.
+- **Checked:** `LowSoundsTests` (count and rows, words against `listen.ts`; 173 tests pass); on the iPhone 18 Pro Max
+  simulator with the minimum at 95 %: "1 more sound below your minimum · show", then the Redpoll at 90 % "below your
+  minimum" and "Hide sounds below your minimum" (the minimum was set back to 60 % after).
+
+## 203. A bird's page opens with "About this bird", with Ask on its picture (iPhone)
+
+Dec 21, 2026. Sabih: "when i click into a bird in About this bird, I want to see the About this bird card first. On
+the image of the bird it should have the Ask button."
+
+- **Order:** the species page now opens with "About this bird" (Wikipedia's picture, credit, summary), then the names
+  and your sightings, "Not usual here" when opened from there, the members' Species ID card, and Wikipedia's
+  Description / Song and calls / Habitat / Diet last. Before, names and sightings came first and About this bird
+  after the ID card. (`AboutBird`'s `middle` now holds the page's own sections.)
+- **Ask on the picture:** the translucent "Ask" from Listen's cards (#175) sits on the picture's bottom right and
+  opens the same chat sheet (`AskSheet`, which tells someone not signed in to sign in under Settings › Account). The
+  separate Ask box and its sign-in sheet left the species page; a recording's page keeps its Ask box (#194).
+- **Differs from the web app:** its species page keeps the old order and the Ask box.
+- **Code:** `AboutBird(onAsk:)`, `SpeciesPage` (order, `asking`, the sheet).
+- **Checked:** on the iPhone 18 Pro Max simulator, the Redpoll's page: About this bird first with "Ask" on the
+  photo, the chat sheet from it (sample answers), then the names and sightings; 173 tests pass.
+- **Seen on the way (not changed):** the Ask sheet named the region "Ontario (CA-ON)" for Ithaca, NY: Ontario's
+  southern box in `src/geo/region.ts` (and `AskRegion.swift`) reaches −74.32° east and 41.68° north, so upstate New
+  York and a strip of northern Pennsylvania read as Ontario; the file's "Known limits" mention only Detroit.
+
+## 204. Ask's region: southern Ontario follows its border (web and iPhone)
+
+Dec 21, 2026. Sabih: "Do this task here: Fix Ask region: upstate New York read as Ontario" (found in #203).
+
+- **Why:** Ontario's southern box (41.68 to 49.00, −84.80 to −74.32) also held upstate New York (Ithaca, Buffalo,
+  Rochester, Syracuse), Erie PA, Ashtabula OH, Detroit and the Michigan thumb, and Gatineau QC. Ask told the server
+  "CA-ON" for a member there, so answers used Ontario's data.
+- **Now:** that box is an outline (`SOUTHERN_ONTARIO` in `src/geo/region.ts`, `southernOntario` in `AskRegion.swift`,
+  the same points) tested with the even-odd rule: St Marys, St Clair and Detroit rivers, the lakes between, Niagara,
+  the St Lawrence, then the Ottawa River. Smaller boxes could not do it: Windsor is south of Detroit, and Niagara's
+  border runs north to south. The neighbours are "none", as other places outside the five regions. The two northern
+  Ontario boxes and the other four regions did not change.
+- **Known limits:** the points were placed by hand and the stretches between them are straight, so a spot right on a
+  border river, or an island in one, can land on either side.
+- **Checked:** `tests/region.test.ts`: 22 Ontario and 23 neighbouring places, most of them pairs facing each other
+  across a river; old against new on a 0.05° grid over North America: the only change is "CA-ON" to "none". The
+  iPhone's `regionsAsTheWebApp` compares both apps on 632 points, 245 of them new (those places and a spread over the
+  outline). 500 web and 173 iPhone tests pass.
+
+## 205. Account banner and share switch on the iPhone's Species list
+
+Dec 21, 2026. Sabih: "Start the species page banner and share switch" (#186 left both as Not done).
+
+- **Banner (the web app's `share-banner.ts`, #128):** signed out only, above the search: "Share your birds with
+  friends", "Friends see which birds you’ve spotted, and you see theirs.", "Create free account" and "Sign in" (the
+  app's own sheets). × hides it on this phone for good (`birdbrain.sharebanner.v1`). Members and people waiting for
+  approval never see it.
+- **Share switch (the web app's `sharingRow`, #98):** approved members have "Share my species list" under the "Spotted
+  by" chips, with the status line. It is the account's one switch, now one view (`SharingSwitch`) used here and on
+  Friends and sharing. It is greyed out until the account's choice has arrived ("Checking whether sharing is on…", the
+  iPhone's own words) and while a change is saved; after a failure it goes back and the Species list says why.
+- **Code:** `Friends/ShareBirds.swift`, `SpeciesBrowser`; `FriendsModel.setAccountSharing` returns the reason it failed
+  and sends nothing unless the member is approved.
+- **Checked:** `ShareBirdsTests` (who sees the banner, words against the web app) and `SharingTests` (on, refused, off,
+  signed out, against the fake server); 176 tests pass. In the simulator, signed out: both buttons open their form, ×
+  hides the banner and it stays hidden after reopening. The switch was only drawn with made-up accounts (on, off, not
+  known yet), not used on the real server.

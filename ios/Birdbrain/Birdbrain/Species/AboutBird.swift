@@ -1,0 +1,129 @@
+import SwiftUI
+
+/// "About this bird": Wikipedia's summary (picture with its credit, and "Ask" on it when `onAsk` is set), then `middle`
+/// (the species page's sightings and ID card, #203; a recording page's Ask box), then the
+/// Description / Song and calls / Habitat / Diet excerpts, as the web app's `about-bird.ts`. Used by the species page
+/// (#154) and a recording's page, for its top bird (#194).
+struct AboutBird<Middle: View>: View {
+    let species: Species
+    /// Bumped by pull-to-refresh: fetch again, past the cache.
+    var reload = 0
+    /// The sections, shared with a page that needs them too (the "Not usual here" card).
+    @Binding var sections: WikiClient.SectionsResult?
+    /// The translucent "Ask" on the picture, as on Listen's cards (#175, #203); nil leaves the picture plain.
+    var onAsk: (() -> Void)?
+    @ViewBuilder var middle: Middle
+    @State private var summary: WikiClient.SummaryResult?
+    @State private var loaded: WikiClient.SectionsResult?
+    private let wiki = WikiClient()
+
+    init(species: Species, reload: Int = 0, sections: Binding<WikiClient.SectionsResult?> = .constant(nil),
+         onAsk: (() -> Void)? = nil, @ViewBuilder middle: () -> Middle) {
+        self.species = species
+        self.reload = reload
+        _sections = sections
+        self.onAsk = onAsk
+        self.middle = middle()
+    }
+
+    var body: some View {
+        Group {
+            Section("About this bird") { summaryView }
+            middle
+            sectionsView
+        }
+        .task(id: "\(species.scientific) \(reload)") {
+            if reload == 0 { summary = nil; loaded = nil }
+            async let s = wiki.summary(for: species, force: reload > 0)
+            async let t = wiki.sections(for: species, force: reload > 0)
+            (summary, loaded) = await (s, t)
+            sections = loaded
+        }
+    }
+
+    @ViewBuilder private var summaryView: some View {
+        switch summary {
+        case nil:
+            HStack { ProgressView(); Text("Loading Wikipedia summary…").foregroundStyle(.secondary) }
+        case .ok(let s)?:
+            VStack(alignment: .leading, spacing: 10) {
+                if let thumb = s.thumbnail, let url = URL(string: thumb.source) {
+                    AsyncImage(url: url) { image in
+                        image.resizable().scaledToFit()
+                    } placeholder: {
+                        Color.secondary.opacity(0.1).frame(height: 180)
+                    }
+                    .overlay(alignment: .bottomTrailing) {
+                        if let onAsk { AskPill(action: onAsk).padding(10) }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .accessibilityLabel("\(s.title) (Wikipedia image)")
+                    if let credit = s.image { imageCredit(credit) }
+                }
+                if let d = s.description { Text(d).font(.subheadline).foregroundStyle(.secondary) }
+                Text(s.extract)
+                if let url = URL(string: s.pageURL) {
+                    Link("Read the full Wikipedia article", destination: url)
+                }
+                Text("Looked up by \(s.lookedUpBy) name · text CC BY-SA 4.0 · saved \(s.fetchedAt.formatted(date: .abbreviated, time: .omitted))")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 4)
+        case .disambiguation(let page, let search)?:
+            Text("Wikipedia has several pages with this name.")
+            if let p = URL(string: page) { Link("Open the disambiguation page", destination: p) }
+            if let s = URL(string: search) { Link("Search Wikipedia", destination: s) }
+        case .notFound(let search)?:
+            Text("No Wikipedia page found.")
+            if let s = URL(string: search) { Link("Search Wikipedia", destination: s) }
+        case .offline?:
+            Text("Offline, and this page isn’t saved yet. Pull down to try again.")
+        case .error(let message)?:
+            Text("Wikipedia request failed: \(message). Pull down to try again.")
+        }
+    }
+
+    private func imageCredit(_ c: WikiClient.ImageCredit) -> some View {
+        HStack(spacing: 4) {
+            Text("Image: \(c.artist.map { "\($0), " } ?? "")")
+            if let license = c.license {
+                if let u = c.licenseURL.flatMap(URL.init(string:)) { Link(license, destination: u) } else { Text(license) }
+            } else {
+                Text("see licence on Commons")
+            }
+            if let u = URL(string: c.filePageURL) { Text("·"); Link("image file page", destination: u) }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+    }
+
+    @ViewBuilder private var sectionsView: some View {
+        switch loaded {
+        case nil:
+            Section { Text("Loading article sections…").font(.footnote).foregroundStyle(.secondary) }
+        case .ok(let s)?:
+            if s.sections.isEmpty {
+                Section { Text("No Description, Song, Habitat or Diet section on Wikipedia.").font(.footnote).foregroundStyle(.secondary) }
+            } else {
+                Section {
+                    ForEach(s.sections, id: \.kind) { section in
+                        DisclosureGroup(section.kind.label) {
+                            VStack(alignment: .leading, spacing: 8) {
+                                ForEach(Array(section.text.components(separatedBy: "\n\n").enumerated()), id: \.offset) { _, p in
+                                    Text(p)
+                                }
+                                if let u = URL(string: section.url) {
+                                    Link(section.truncated ? "Full “\(section.heading)” section on Wikipedia"
+                                                           : "“\(section.heading)” on Wikipedia", destination: u)
+                                        .font(.footnote)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        case .notFound?, .offline?, .error?:
+            EmptyView()
+        }
+    }
+}

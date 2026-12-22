@@ -1,0 +1,77 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -93.6983,
+          41.6721
+        ]
+      },
+      "properties": {
+        "id": "w1",
+        "first_time": "2026-11-18T11:06:40.000Z",
+        "last_time": "2026-11-18T11:07:25.500Z",
+        "scientific_name": "Catharus ustulatus",
+        "common_name": "Swainson's Thrush, \"olive\"",
+        "peak_confidence": 0.9123,
+        "hits": 7,
+        "accuracy_m": 12.6,
+        "recording_id": null,
+        "offset_sec": null,
+        "source": "live",
+        "location_check": null
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          13.405,
+          52.52
+        ]
+      },
+      "properties": {
+        "id": "w3",
+        "first_time": "2026-11-20T18:40:00.000Z",
+        "last_time": "2026-11-20T18:40:03.000Z",
+        "scientific_name": "Turdus merula",
+        "common_name": "Eurasian Blackbird",
+        "peak_confidence": 0.66,
+        "hits": 2,
+        "accuracy_m": 900,
+        "recording_id": null,
+        "offset_sec": null,
+        "source": "live",
+        "location_check": "sound only"
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -93.6,
+          41.7
+        ]
+      },
+      "properties": {
+        "id": "w4",
+        "first_time": "2026-11-21T22:26:40.000Z",
+        "last_time": "2026-11-21T22:26:41.500Z",
+        "scientific_name": "Cardinalis cardinalis",
+        "common_name": "Northern Cardinal",
+        "peak_confidence": 0.8,
+        "hits": 2,
+        "accuracy_m": null,
+        "recording_id": "rec-9",
+        "offset_sec": 1.5,
+        "source": "import",
+        "location_check": null
+      }
+    }
+  ]
+}

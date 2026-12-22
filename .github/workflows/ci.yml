@@ -1,9 +1,12 @@
 name: CI
 
+# The native iPhone app (ios/) has nothing to do with these checks: a change that only touches ios/ skips them.
 on:
   push:
     branches-ignore: ['gh-pages']
+    paths-ignore: ['ios/**']
   pull_request:
+    paths-ignore: ['ios/**']
 
 jobs:
   check:

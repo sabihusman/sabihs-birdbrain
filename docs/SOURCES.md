@@ -68,6 +68,23 @@ Citation: Kahl, S., Wood, C. M., Eibl, M., & Klinck, H. (2021). BirdNET: A
 deep learning solution for avian diversity monitoring. Ecological Informatics,
 61, 101236.
 
+## iPhone app (`ios/`, DECISIONS.md #149)
+
+| Item | Source | Version | Licence |
+| --- | --- | --- | --- |
+| Audio model `BirdNET_GLOBAL_6K_V2.4_Model_FP32.tflite` (51,726,412 bytes) | `birdnet-team/BirdNET-Analyzer`, git tag `v1.5.1`, `birdnet_analyzer/checkpoints/V2.4/` (git blob `e550dba1`) | BirdNET GLOBAL 6K V2.4 | CC BY-NC-SA 4.0 |
+| Location model `BirdNET_GLOBAL_6K_V2.4_MData_Model_V2_FP16.tflite` (14,770,468 bytes) | same folder (git blob `f5c31526`) | MData V2 | CC BY-NC-SA 4.0 |
+| Species list | the web app's `public/models/birdnet-v2.4/labels.json`, copied | V2.4 | CC BY-NC-SA 4.0 |
+| LiteRT-Swift (`LiteRT` product) | Swift package `https://github.com/google-ai-edge/LiteRT-Swift` | 2.5.0 (revision `a561d36f`, pinned in `Package.resolved`) | Apache 2.0 |
+| BirdNET+ V3.0 `birdnet-v3.0-audio.onnx`, `birdnet-v3.0-geo.onnx`, `birdnet-v3.0-labels.json` | copies of the web app's `models/birdnet-v3.0/audio.onnx`, `geo.onnx` and `public/models/birdnet-v3.0/labels.json` (see the V3.0 table above) | 3.0.1, Geomodel V3.0.5 | Apache 2.0 |
+| ONNX Runtime for iOS (`onnxruntime.xcframework`, static, 1.31.1) | NuGet package `Microsoft.ML.OnnxRuntime` 1.31.1 (nuget.org, 159,626,394 bytes), `runtimes/ios/native/onnxruntime.xcframework.zip`; SHA-512 pinned in `ios/scripts/fetch-onnxruntime.sh`, equal to nuget.org's published hash | 1.31.1 (same as `onnxruntime-web`) | MIT |
+
+The models are not in git: `ios/scripts/fetch-models.sh` puts them into `ios/Birdbrain/Birdbrain/Models/` and checks
+`ios/scripts/models.sha256`; `ios/scripts/fetch-onnxruntime.sh` puts ONNX Runtime into `ios/Packages/OnnxRuntime/`.
+They ship inside the app (about 290 MB with both models). Microsoft's Swift package repository for ONNX Runtime
+(`microsoft/onnxruntime-swift-package-manager`) answered "not found" on 2026-12-19 and `download.onnxruntime.ai`
+failed its TLS certificate check, so neither is used; community mirrors of the package were not used either.
+
 ## BirdNET-Analyzer example soundscape (not shipped)
 
 `birdnet_analyzer/example/soundscape.wav` (2 min, 48 kHz) from the `main`

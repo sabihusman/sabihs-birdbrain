@@ -220,6 +220,102 @@ scripts/                      validate-model.ts (Node check of the model), make-
                               (the model eval lives in server/scripts/eval-models.ts: `cd server && npm run eval`)
 scripts/server/               update-planner.sh, backup-restore-test.sh (run by hand on the host, read-only; test.sh; docs/SERVER_RUNBOOK.md)
 docs/                         BUILD_SPEC.md (original brief), SOURCES.md, screenshots/
+ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusman.Birdbrain; DECISIONS.md #146).
+                              CI, Vercel and SonarCloud skip changes that only touch ios/.
+                              Species colours (Species/SpeciesColor.swift) and BirdNET week (Model/BirdNETWeek.swift)
+                              are ports checked against the web app: after changing src/species/colors.ts or
+                              src/model/geo.ts, run `npx tsx scripts/export-ios-fixtures.mts` (DECISIONS.md #147).
+                              Microphone: Audio/MicrophoneCapture.swift (AVAudioEngine, .measurement mode, background
+                              audio) → MonoResampler (48 kHz mono) → Windower (3 s, 1.5 s hop); Listen/ (DECISIONS.md #148).
+                              BirdNET V2.4: Model/BirdNETClassifier.swift (official TFLite models through LiteRT 2.5,
+                              CPU); models not in git, `bash ios/scripts/fetch-models.sh` before building; tests compare
+                              with the web app (`npx tsx scripts/export-ios-model-fixtures.mts`, DECISIONS.md #149).
+                              Location filter: Location/ (Core Location, ~1 km, a fix per Start and every 5 min, #199; the web app's
+                              banner words), held-back birds under "Not usual here" (DECISIONS.md #150).
+                              Listen runs BirdNET+ V3.0 (Model/BirdNETV3Classifier.swift: the web app's ONNX files
+                              through ONNX Runtime 1.31.1 from Microsoft's NuGet package, ios/Packages/OnnxRuntime,
+                              `bash ios/scripts/fetch-onnxruntime.sh` before building; DECISIONS.md #151).
+                              Saving: Storage/ (SwiftData detections, sightings, auto-saved raw WAV windows; the web
+                              app's sighting and clip rules), Sightings tab (DECISIONS.md #152).
+                              Delete a day: trash button on each day's heading in Sightings and Recordings
+                              (Storage/DeleteDay.swift, SightingStore.deleteDay; DECISIONS.md #168).
+                              Bird found: Alerts/BirdAlert.swift (NewBirdTracker, vibration + chime as system sounds),
+                              Settings tab with both switches (Settings/, UserDefaults; DECISIONS.md #153).
+                              Species page: Species/SpeciesPage.swift, Wiki/ (ports of wiki.ts, wiki-sections.ts,
+                              html-text.ts; cached in Caches/wiki; DECISIONS.md #154).
+                              Map tab: Map/ (Apple Maps, Birds | Places; Areas.swift ports areas.ts, place names from
+                              Apple's reverse geocoder on the rounded centre; DECISIONS.md #155).
+                              Look: Theme/ (the two palettes as tokens, cards, EclipseSwitch ports eclipse-toggle.ts),
+                              AppHeader on every screen; icon from `npx tsx scripts/make-ios-icon.mts`; screenshots:
+                              BirdbrainUITests with TEST_RUNNER_SCREENSHOT_DIR (DECISIONS.md #156).
+                              Recordings tab: Recordings/ (Importer, list, detail, delete keeping or removing birds),
+                              Audio/FileImport.swift (planWindows, 60 s cap); one model for all: BirdModelHost (#157).
+                              Web exports: Storage/WebImport.swift reads the CSV / GeoJSON (Settings › From the web
+                              app), V2.4 names under V3.0's via v24-names.json, same id never twice (DECISIONS.md #158).
+                              Accounts: Account/ (APIClient to bird-brain.duckdns.org with a bearer token in the Keychain,
+                              sign-in with the emailed code, Ask about this bird with AskRegion = region.ts; #159).
+                              Friends: Friends/ (bird list sync per device, "Share my species list", invites, per-friend
+                              switches, devices, "Spotted by" on species pages; ports sharing.ts / friends.ts; #160).
+                              My account: Account/MyAccountView.swift (name, password, sign out, delete with DELETE;
+                              tests use FakeServer, never the real server; #161).
+                              Admin: Admin/ (User management from Settings › Account › Manage users, Ask costs, Usage;
+                              server tests live under ServerTests, serialized, FakeServer registered for the whole run; #163).
+                              Live visuals: Viz/ (VizMath ports colormap.ts / autoscale.ts with vDSP; LiveVisuals keeps the
+                              waveform, spectrogram, timeline; shown under "How BirdNET decides"; #164).
+                              3D view: Viz3D/ (Scene3D builds a web of glowing strips and lights from the spectrum and the
+                              top birds' boxes, Renderer3D draws with Metal, shaders compiled from source; #165, #169, #170).
+                              While the visuals are open Listen scrolls by the height a new bird card adds, so they hold still.
+                              Layouts: Listen/ListenLayout.swift (Consolidated, Focus, members' BirdAmp; "Layout: …" button
+                              and sheet, Settings), Listen/BirdAmpView.swift + BirdAmpParts.swift (Winamp windows, pause;
+                              `-birdbrain.debugBirdAmp YES` in debug builds offers it without an account; DECISIONS.md #172).
+                              ● Record / ● REC: ListenModel.toggleRecording (raw, 10 min cap, source "mic"); such a
+                              recording is analysed when opened (Importer.analyseRecording, RecordingRecord.analyzedAt; #173).
+                              ⇅ Flip: Listen/Flip.swift turns the window's root view 180° while listening; ContentView swaps
+                              the safe areas by hand (#174).
+                              Ask on a result card's photo: Account/AskSheet.swift (the species page's members-only Ask as a
+                              chat sheet with questions to tap; `-birdbrain.debugAskDemo YES` = sample answers; #175).
+                              Welcome: Listen/Welcome.swift (first visit only: not signed in, nothing saved, Start identifying
+                              not tapped; `-birdbrain.debugWelcome YES` shows it; #176).
+                              Settings (#177): AppSettings holds model, threshold, overlap, non-birds, low-cut, auto-save;
+                              Storage/WebExport.swift writes the web app's CSV / GeoJSON; SightingStore.deleteAll.
+                              Why this ID: Model/Occlusion.swift (ports occlusion.ts, why-overlay.ts, why-text.ts; tests
+                              against occlusion.json) and Recordings/WhyThisID.swift (runner, picture, card; #178); drawn on the
+                              whole recording's spectrogram too (WhyOverlay, #200) and on a member's species clip (#201).
+                              Remove from my birds: SightingStore.removeSpecies, Storage/RemoveBirds.swift (#179).
+                              Not usual here: Species/NotUsualCard.swift, pushed as NotUsualBird from Listen (#180).
+                              Sounds below your minimum on Listen: Listen/LowSounds.swift (#202).
+                              Sighting history (members): Species/SpeciesHistory.swift, list + pins/heat map;
+                              `-birdbrain.debugMember YES` unlocks it in debug builds (#181).
+                              Plus Codes: Location/PlusCode.swift (Open Location Code encoder, LocationDetails; #182).
+                              What's new: WhatsNew/ (the iPhone's own "ios-" entries, the web app's once-only rules,
+                              strip on Listen, cards, Settings page); `-birdbrain.debugWhatsNew YES` resets it (#183).
+                              Status line + town on Listen: Location/StatusLine.swift (web status-line.ts, Apple's reverse
+                              geocoder on the ~1 km cell; #184).
+                              Conditions while listening: Audio/Conditions.swift (web conditions.ts; Good / Windy / Too
+                              quiet each second of raw sound), ListenModel.conditions, the panel's line (#185).
+                              Species: a Sightings | Species switch in the Sightings tab; Species/SpeciesList.swift (web
+                              search, list-scope, local list) and SpeciesBrowser.swift (#186).
+                              Account banner (signed out) and share switch there: Friends/ShareBirds.swift (#205).
+                              Species clips (members): Species/SpeciesClips.swift (web clips.ts rules, SpeciesClipRecord, one
+                              WAV per bird in Application Support/Clips), Audio/LiveRing.swift, SpeciesIDCard.swift (#187).
+                              Recording spectrogram: Recordings/RecordingSpectrogram.swift (strips per window, seek; #188).
+                              Help: Settings/HelpView.swift ("How it works", the web app's Help made true for the iPhone; #189).
+                              Picked place: Location/PlacePicker.swift (Apple Maps town search), LocationService.picked is the
+                              filter's place when location is off; sightings never get it (#190).
+                              Bird names: Storage/BirdNames.swift saves every bird under V3.0's name, renames V2.4-named
+                              records once on launch (#193).
+                              About this bird: Species/AboutBird.swift, on the species page (first, Ask on its picture, #203)
+                              and a recording's page (#194).
+                              Delete a recording with the rest of that listen's birds: SightingStore.removeListenBirds (#195).
+                              Export WAV: Recordings/RecordingExport.swift (share sheet, the web app's file name; #196).
+                              Re-analyse: Importer.analyse saves only after every window, in place of the old birds
+                              (SightingStore.clearBirds; #197).
+                              Clip on Listen's cards (members): Listen/ListenClip.swift, plays once listening stops (#198).
+                              Location during a long listen: Location/LocationRefresh.swift (every 5 min and back on screen;
+                              filter again after 1 km or a new BirdNET week; #199).
+                              Widget: BirdbrainWidget/ (Home Screen, Lock Screen and Control Center "Listen", all opening
+                              birdbrain://listen; ContentView's WidgetLink starts listening; embedded by Xcode's phase; #192).
+                              Simulator: `-birdbrain.fakeMic <wav>` (debug builds) plays a file as the microphone (#169).
 ```
 
 ## Run, test, deploy
