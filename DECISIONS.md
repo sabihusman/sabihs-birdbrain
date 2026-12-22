@@ -5163,3 +5163,22 @@ the image of the bird it should have the Ask button."
 - **Seen on the way (not changed):** the Ask sheet named the region "Ontario (CA-ON)" for Ithaca, NY: Ontario's
   southern box in `src/geo/region.ts` (and `AskRegion.swift`) reaches −74.32° east and 41.68° north, so upstate New
   York and a strip of northern Pennsylvania read as Ontario; the file's "Known limits" mention only Detroit.
+
+## 204. Ask's region: southern Ontario follows its border (web and iPhone)
+
+Dec 21, 2026. Sabih: "Do this task here: Fix Ask region: upstate New York read as Ontario" (found in #203).
+
+- **Why:** Ontario's southern box (41.68 to 49.00, −84.80 to −74.32) also held upstate New York (Ithaca, Buffalo,
+  Rochester, Syracuse), Erie PA, Ashtabula OH, Detroit and the Michigan thumb, and Gatineau QC. Ask told the server
+  "CA-ON" for a member there, so answers used Ontario's data.
+- **Now:** that box is an outline (`SOUTHERN_ONTARIO` in `src/geo/region.ts`, `southernOntario` in `AskRegion.swift`,
+  the same points) tested with the even-odd rule: St Marys, St Clair and Detroit rivers, the lakes between, Niagara,
+  the St Lawrence, then the Ottawa River. Smaller boxes could not do it: Windsor is south of Detroit, and Niagara's
+  border runs north to south. The neighbours are "none", as other places outside the five regions. The two northern
+  Ontario boxes and the other four regions did not change.
+- **Known limits:** the points were placed by hand and the stretches between them are straight, so a spot right on a
+  border river, or an island in one, can land on either side.
+- **Checked:** `tests/region.test.ts`: 22 Ontario and 23 neighbouring places, most of them pairs facing each other
+  across a river; old against new on a 0.05° grid over North America: the only change is "CA-ON" to "none". The
+  iPhone's `regionsAsTheWebApp` compares both apps on 632 points, 245 of them new (those places and a spread over the
+  outline). 500 web and 173 iPhone tests pass.

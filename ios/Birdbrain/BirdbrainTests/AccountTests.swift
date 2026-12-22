@@ -32,7 +32,7 @@ struct AccountTests {
 
     @Test func regionsAsTheWebApp() throws {
         let e = try expected()
-        #expect(e.regions.count == 387)
+        #expect(e.regions.count == 632)
         for r in e.regions {
             #expect(AskRegion.region(latitude: r[0].number, longitude: r[1].number) == r[2].code, "\(r[0].number), \(r[1].number)")
         }
