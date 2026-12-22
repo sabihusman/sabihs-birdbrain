@@ -2,7 +2,6 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildNameView, canonicalName, IDENTITY_VIEW, renamed, setCommonNames, setNameView, storedNames } from '../src/species/names';
-import { groupRecordingsByBird } from '../src/species/recording-groups';
 
 const root = path.resolve(import.meta.dirname, '..');
 const table = JSON.parse(fs.readFileSync(path.join(root, 'public/models/birdnet-v3.0/v24-names.json'), 'utf8')) as Record<string, string>;
@@ -49,15 +48,6 @@ describe('one bird, one name across the two models (DECISIONS.md #136)', () => {
     expect(renamed({ scientific: 'Acanthis cabaret', common: 'Lesser Redpoll', label: 'Acanthis cabaret_Lesser Redpoll', confidence: 0.9 })).toEqual({ scientific: 'Acanthis flammea', common: 'Redpoll', label: 'Acanthis flammea_Redpoll', confidence: 0.9 });
     const row = { scientific: 'Turdus migratorius', common: 'American Robin' };
     expect(renamed(row)).toBe(row);
-  });
-
-  it('groups recordings of one bird saved with either model together', () => {
-    setNameView(buildNameView(table, true));
-    setCommonNames((s) => (s === 'Astur cooperii' ? 'Cooper’s Hawk' : undefined));
-    const rec = (id: string, scientific: string, createdAt: number) => ({ id, createdAt, summary: [{ scientific, common: 'Cooper’s Hawk', maxConfidence: 0.8, windows: 1 }] });
-    const groups = groupRecordingsByBird([rec('a', 'Accipiter cooperii', 1), rec('b', 'Astur cooperii', 2)] as never);
-    expect(groups).toHaveLength(1);
-    expect(groups[0]).toMatchObject({ scientific: 'Astur cooperii', recordings: [{ id: 'b' }, { id: 'a' }] });
   });
 
   it('changes nothing until a table is loaded', () => {

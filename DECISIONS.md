@@ -5302,3 +5302,28 @@ Dec 21, 2026. Sabih: "Same as iPhone" for how the website gets a list of sightin
 - **Checked:** lint, typecheck, unit tests; in Chrome: the import test with the new steps, welcome, UX-audit
   headings, no-WebAssembly, Help, header; screenshots of the list, a sighting, the question and Species. Batch 1's
   CI run (b6d7537) passed in full, so its three listening tests were this Mac's Chrome, not the change.
+
+## 210. Recordings by day, "keep the birds", a tap on a picture plays (batch 3 of #208)
+
+Dec 21, 2026. Sabih: "By day, as iPhone" for the website's Recordings (the iPhone's #157, #168, #188, #206).
+
+- **By day:** Recordings lists every recording under its day ("Monday, December 21", newest first), each day with
+  the trash button and the same question as on Sightings (`confirmDeleteDay`, #209). One card per recording: its top
+  bird (else its name), "birdnet-sample · Dec 21, 2026, 11:42 PM · 0:03 · 281 KB · import · 95%", up to three birds
+  with their bars, "Also: …" for the rest; "Not analysed yet · open it to find the birds" or "No bird found" when it
+  has none. An auto-saved window reads "kept while listening". This replaces one card per bird (#97):
+  `recording-groups.ts` is gone. A file's own name moves to the line under the title when a bird takes the title
+  (the iPhone drops it there; kept on the web so an import can still be told apart).
+- **Deleting a recording** asks as the iPhone does: "Delete the sound and its birds" or "Delete the sound, keep the
+  birds" ("Keep the birds: they stay in Sightings without this sound. Or remove them with it."). After a listen that
+  heard the same birds again, the third choice from #138 is still first. With no bird in it: "The sound file is
+  deleted from this phone." and one Delete. `deleteRecordingKeepBirds` clears `recordingId` / `offsetSec` on its
+  windows and sightings in one transaction; the sighting's page then shows no Sound card.
+- **A tap on a picture plays from there**, playing or stopped: a recording's spectrogram ("Tap to play from there.")
+  and a member's species clip (`clip-card.ts`), where a tap on a stopped clip used to move the line and wait (#206
+  noted the difference).
+- **Tests:** `tests/recordings-by-day.test.ts` (days, the card's words, the delete words against
+  `RecordingsView.swift`, keep-the-birds in the database); e2e "Recordings by day…" (two imports: cards, keep the
+  birds, with its birds, delete a day); the listen-and-remove test now finds cards, not groups.
+- **Checked:** lint, typecheck, 509 unit tests; in Chrome the new e2e test and the import test; screenshots in both
+  themes. Not run here: the listening tests (CI only, see #209).

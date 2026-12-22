@@ -23,14 +23,19 @@ export function dayRange(day: number): [number, number] {
   return [d.getTime(), new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime()];
 }
 
+/** Anything dated, by local day: newest day first, newest item first within it. */
+export function groupByDayOf<T>(items: readonly T[], time: (item: T) => number): Array<{ day: number; items: T[] }> {
+  const days = new Map<number, T[]>();
+  for (const item of items) {
+    const day = startOfDay(time(item));
+    days.set(day, [...(days.get(day) ?? []), item]);
+  }
+  return [...days.entries()].sort((a, b) => b[0] - a[0]).map(([day, list]) => ({ day, items: list.sort((a, b) => time(b) - time(a)) }));
+}
+
 /** A sighting belongs to the day it was last heard, as the iPhone app groups them. */
 export function groupByDay(sightings: readonly SightingRecord[]): SightingDay[] {
-  const days = new Map<number, SightingRecord[]>();
-  for (const s of sightings) {
-    const day = startOfDay(s.lastTime);
-    days.set(day, [...(days.get(day) ?? []), s]);
-  }
-  return [...days.entries()].sort((a, b) => b[0] - a[0]).map(([day, items]) => ({ day, items: items.sort((a, b) => b.lastTime - a.lastTime) }));
+  return groupByDayOf(sightings, (s) => s.lastTime);
 }
 
 /** "Monday, December 21". */

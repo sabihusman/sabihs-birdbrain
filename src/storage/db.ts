@@ -163,6 +163,20 @@ export async function deleteRecording(id: string): Promise<void> {
   await removeDetections((d) => d.recordingId === id, { alsoRecordings: [id] });
 }
 
+/**
+ * Delete a recording's sound and keep its birds (the iPhone app's "Delete the sound, keep the birds", DECISIONS.md
+ * #210): its windows and sightings stay as they are, no longer pointing at a recording.
+ */
+export async function deleteRecordingKeepBirds(id: string): Promise<void> {
+  const db = await getDB();
+  const tx = db.transaction(['recordings', 'audio', 'detections', 'sightings'], 'readwrite');
+  for (const d of await tx.objectStore('detections').index('by-recording').getAll(id)) await tx.objectStore('detections').put({ ...d, recordingId: null, offsetSec: null });
+  for (const s of await tx.objectStore('sightings').index('by-recording').getAll(id)) await tx.objectStore('sightings').put({ ...s, recordingId: null, offsetSec: null });
+  await tx.objectStore('recordings').delete(id);
+  await tx.objectStore('audio').delete(recAudioKey(id));
+  await tx.done;
+}
+
 // Detections and sightings ----------------------------------------------------
 
 /**

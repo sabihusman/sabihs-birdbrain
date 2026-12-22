@@ -2370,7 +2370,7 @@ test('a bird matched by sound but not usual here is counted, can be kept, is mar
   await expect(page.getByTestId('species-list').locator(`[href*="${encodeURIComponent(kept)}"]`).first()).toBeVisible();
   // And its 3 s window is in Recordings, like any auto-saved detection (DECISIONS.md #102).
   await page.goto('./#/recordings');
-  await expect(page.locator(`[data-testid="recording-group"][data-species="${kept}"]`)).toBeVisible();
+  await expect(page.locator(`[data-testid="recording-row"][data-species="${kept}"]`).first()).toBeVisible();
   // Its species page, opened from "Not usual here", says so and where it lives in Wikipedia's words (DECISIONS.md #140).
   await context.route(/wikipedia\.org\/w\/api\.php.*prop=extracts/, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ query: { pages: [{ title: 'Lesser redpoll', extract: 'The lesser redpoll is a finch.\n\n== Distribution and habitat ==\nIt breeds in Britain and central Europe, and winters further south.\n\nA second paragraph.' }] } }) }),
@@ -2417,7 +2417,7 @@ test('the header title never sits under the account button, at 320 and 375 px, s
   }
 });
 
-test('Recordings shows one card per bird that opens to its recordings (DECISIONS.md #97)', async ({ page }) => {
+test('Recordings by day: a card per recording, "keep the birds" when deleting, delete a day (DECISIONS.md #210)', async ({ page }) => {
   await page.goto('./#/recordings');
   await expect(page.getByTestId('model-status')).toContainText('Model ready', { timeout: 200_000 });
   for (let i = 0; i < 2; i++) {
@@ -2427,19 +2427,53 @@ test('Recordings shows one card per bird that opens to its recordings (DECISIONS
     await expect(page.getByText(/Analysed \d+ windows/)).toBeVisible({ timeout: 120_000 });
   }
   await page.goto('./#/recordings');
-  const groups = page.getByTestId('recording-group');
-  await expect(groups).toHaveCount(1);
-  const redpoll = page.locator('[data-testid="recording-group"][data-species="Acanthis cabaret"]');
-  await expect(redpoll.locator('summary')).toContainText('Lesser Redpoll');
-  await expect(redpoll.locator('summary')).toContainText('2 recordings');
-  await expect(redpoll).not.toHaveAttribute('open', /.*/);
-  await redpoll.locator('summary').click();
-  await expect(redpoll.getByTestId('recording-row')).toHaveCount(2);
-  await expect(redpoll.getByTestId('recording-row').first()).toContainText('birdnet-sample');
-  await expect(redpoll.getByTestId('recording-row').first()).toContainText('Also: Common Redpoll');
-  // A row opens that recording.
-  await redpoll.getByTestId('recording-row').first().click();
+  // One day, its heading with the delete button, a card per recording: top bird, the facts, its birds with their bars.
+  await expect(page.getByTestId('recordings-day')).toHaveCount(1);
+  await expect(page.getByTestId('recordings-day').getByTestId('day-heading')).toHaveCount(1);
+  const cards = page.getByTestId('recording-row');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first().locator('.title')).toHaveText('Lesser Redpoll');
+  await expect(cards.first()).toContainText(/birdnet-sample · .* · 0:03 · .* · import · \d+%/);
+  await expect(cards.first().locator('.chip')).toHaveCount(2);
+  await expect(cards.first()).toContainText('Common Redpoll');
+  expect(await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.querySelector('.app-scroll')?.scrollWidth ?? 0) - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  // A card opens that recording. A tap on its picture plays from there.
+  await cards.first().click();
   await expect(page).toHaveURL(/#\/recordings\/.+/);
+  await expect(page.getByText('Tap to play from there.')).toBeVisible();
+
+  // Delete the sound, keep the birds: the recording goes, its sightings stay without a sound.
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  const sheet = page.getByTestId('delete-recording-sheet');
+  await expect(sheet).toContainText('Keep the birds: they stay in Sightings without this sound. Or remove them with it.');
+  await expect(sheet.getByTestId('choice-one')).toHaveText('Delete the sound and its birds');
+  await sheet.getByTestId('choice-keep').click();
+  await expect(page).toHaveURL(/#\/recordings$/);
+  await expect(cards).toHaveCount(1);
+  await page.goto('./#/sightings');
+  await expect(page.getByTestId('sighting-row')).toHaveCount(4);
+  // Delete the sound and its birds: the other recording's two sightings go with it.
+  await page.goto('./#/recordings');
+  await cards.first().click();
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByTestId('delete-recording-sheet').getByTestId('choice-one').click();
+  await expect(page.getByTestId('recordings-list')).toContainText('No recordings yet');
+  await page.goto('./#/sightings');
+  await expect(page.getByTestId('sighting-row')).toHaveCount(2);
+
+  // Delete a day from Recordings: the same question as on Sightings, and everything from that day goes.
+  await page.goto('./#/recordings');
+  await page.locator('#import-file').setInputFiles('public/samples/birdnet-sample.wav');
+  await page.waitForURL(/#\/recordings\/.+/, { timeout: 60_000 });
+  await expect(page.getByText(/Analysed \d+ windows/)).toBeVisible({ timeout: 120_000 });
+  await page.goto('./#/recordings');
+  await page.getByTestId('day-delete').click();
+  await expect(page.getByTestId('delete-day-sheet')).toContainText('4 sightings and 1 recording will be deleted from this phone.');
+  await page.getByTestId('delete-day-sheet').getByTestId('choice-delete').click();
+  await expect(page.getByTestId('recordings-list')).toContainText('No recordings yet');
+  await page.goto('./#/sightings');
+  await expect(page.getByTestId('sightings-empty')).toBeVisible();
 });
 
 test('the Species tab has the "Share my species list" switch for members, the same setting as My account (DECISIONS.md #98)', async ({ browser }) => {
@@ -3982,16 +4016,15 @@ test('deleting a recording can take its birds out of that listen; "Remove from m
   // 1. Delete the auto-saved clip and, when asked, the rest of that listen's redpolls.
   await listen();
   await page.goto('./#/recordings');
-  const group = page.locator('[data-testid="recording-group"][data-species="Acanthis cabaret"]');
-  await group.locator('summary').click();
-  await group.getByTestId('recording-row').first().click();
+  await page.locator('[data-testid="recording-row"][data-species="Acanthis cabaret"]').first().click();
   await expect(page).toHaveURL(/#\/recordings\/.+/);
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
   const sheet = page.getByTestId('delete-recording-sheet');
   await expect(sheet).toBeVisible();
   await expect(sheet).toContainText('Delete this recording?');
   await expect(sheet).toContainText(/The same listen heard the .*Lesser Redpoll.* \d+ more times?/);
-  await expect(sheet.getByTestId('choice-one')).toHaveText('Delete only this recording');
+  await expect(sheet.getByTestId('choice-one')).toHaveText('Delete the sound and its birds');
+  await expect(sheet.getByTestId('choice-keep')).toHaveText('Delete the sound, keep the birds');
   // Cancel first: nothing goes.
   await sheet.getByTestId('choice-cancel').click();
   await expect(sheet).toHaveCount(0);
@@ -4012,7 +4045,7 @@ test('deleting a recording can take its birds out of that listen; "Remove from m
   await ask.getByTestId('choice-remove').click();
   await expect(page.getByText('You haven’t spotted it yet.')).toBeVisible();
   await page.goto('./#/recordings');
-  await expect(page.locator('[data-testid="recording-group"][data-species="Acanthis cabaret"]')).toHaveCount(0);
+  await expect(page.locator('[data-testid="recording-row"][data-species="Acanthis cabaret"]')).toHaveCount(0);
   await context.close();
 });
 

@@ -68,6 +68,9 @@ Key modules:
   `src/ui/views/sightings.ts`; the Species list (`#/species`) is its second view behind `sightingsSwitch`; the tab
   opens on the view used last. Day rules and words: `src/species/sighting-days.ts`; `deleteDay` / `deleteSighting`
   in `src/storage/db.ts`.
+- Recordings by day (DECISIONS.md #210): `recordingsView` lists a card per recording under day headings
+  (`groupByDayOf`, `dayHeading` / `confirmDeleteDay` from `sightings.ts`, words in `src/species/recording-text.ts`);
+  Delete offers "keep the birds" (`deleteRecordingKeepBirds`); a tap on a spectrogram or clip picture plays from there.
 - Removing birds (DECISIONS.md #138): `removeSpecies` / `removeListenBirds` / `removeDetections` in `src/storage/db.ts`
   (a sighting with windows left is rebuilt, never orphaned), the species page's "Remove from my birds", and the
   recording Delete sheet (`src/ui/components/choice-sheet.ts`, words in `src/ui/remove-birds-text.ts`).
