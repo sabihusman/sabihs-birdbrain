@@ -5201,3 +5201,17 @@ Dec 21, 2026. Sabih: "Start the species page banner and share switch" (#186 left
   signed out, against the fake server); 176 tests pass. In the simulator, signed out: both buttons open their form, ×
   hides the banner and it stays hidden after reopening. The switch was only drawn with made-up accounts (on, off, not
   known yet), not used on the real server.
+
+## 206. Playback line and tap-to-jump on a species clip (iPhone)
+
+Dec 21, 2026. Sabih: "Start the playback line and tap-to-jump on species clips" (#187 left both as Not done).
+
+- **What it does:** on the Species ID card, a white line crosses the clip's picture while it plays, and a tap plays
+  from that point, playing or stopped. The caption adds "Tap to play from there."
+- **Same as a recording's picture (#188), a little different from the web app:** there a tap on a stopped clip moves
+  the line and waits for Play (`clip-card.ts`); the iPhone's two pictures both play at once.
+- **Code:** `PlaybackLine` (out of `RecordingSpectrogram`, now used by both), `ClipCard`, `ClipPlayer.play(_:from:)`.
+  While Listen has the microphone it still says "Stop listening to play it."
+- **Checked:** `JumpInSoundTests` (from stopped, back while playing, stop; 177 tests pass). On the iPhone Air
+  simulator, the Redpoll's 7 s clip: a tap a quarter in started there, the line kept pace with the sound over three
+  pictures, and went at the end.

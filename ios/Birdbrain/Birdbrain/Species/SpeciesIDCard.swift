@@ -79,7 +79,7 @@ struct ClipCard: View {
             .buttonStyle(.borderless)
             if let m = player.message { Text(m).font(.footnote).foregroundStyle(palette.muted) }
             spectrogram(windows)
-            Text("Outlined: the 3 s windows that identified it, with their confidence.").font(.caption).foregroundStyle(palette.muted)
+            Text("Outlined: the 3 s windows that identified it, with their confidence. Tap to play from there.").font(.caption).foregroundStyle(palette.muted)
             Text(Clips.describe(windows)).font(.footnote).foregroundStyle(palette.muted)
             whyPart(best)
             Text(Clips.windowMeaning).font(.footnote).foregroundStyle(palette.text)
@@ -92,27 +92,36 @@ struct ClipCard: View {
     }
 
     private func spectrogram(_ windows: [Clips.Window]) -> some View {
-        ZStack {
-            if let picture { Image(decorative: picture, scale: 1).resizable().interpolation(.medium) } else { Color.black }
-            Canvas { ctx, size in
-                let d = max(clip.durationSec, Clips.windowSeconds)
-                for o in Clips.outlines(windows: windows, durationSec: clip.durationSec) ?? [] {
-                    let rect = CGRect(x: o.start / d * size.width, y: 1, width: (o.end - o.start) / d * size.width, height: size.height - 2)
-                    ctx.stroke(Path(rect), with: .color(.black.opacity(0.8)), lineWidth: 4)
-                    ctx.stroke(Path(rect), with: .color(species.color.color), lineWidth: 2)
-                    ctx.draw(Text(o.label).font(.caption2.bold()).foregroundStyle(.white), at: CGPoint(x: rect.minX + 4, y: rect.minY + 4), anchor: .topLeading)
+        GeometryReader { geo in
+            ZStack {
+                if let picture { Image(decorative: picture, scale: 1).resizable().interpolation(.medium) } else { Color.black }
+                Canvas { ctx, size in
+                    let d = max(clip.durationSec, Clips.windowSeconds)
+                    for o in Clips.outlines(windows: windows, durationSec: clip.durationSec) ?? [] {
+                        let rect = CGRect(x: o.start / d * size.width, y: 1, width: (o.end - o.start) / d * size.width, height: size.height - 2)
+                        ctx.stroke(Path(rect), with: .color(.black.opacity(0.8)), lineWidth: 4)
+                        ctx.stroke(Path(rect), with: .color(species.color.color), lineWidth: 2)
+                        ctx.draw(Text(o.label).font(.caption2.bold()).foregroundStyle(.white), at: CGPoint(x: rect.minX + 4, y: rect.minY + 4), anchor: .topLeading)
+                    }
+                    // "Why this ID" on the clip itself, over its window, as the web app's clip card (#201).
+                    if let shot = why.shot {
+                        WhyOverlay.draw(&ctx, shot, x0: shot.offsetSec / d * size.width,
+                                        x1: (shot.offsetSec + Clips.windowSeconds) / d * size.width, height: size.height)
+                    }
                 }
-                // "Why this ID" on the clip itself, over its window, as the web app's clip card (#201).
-                if let shot = why.shot {
-                    WhyOverlay.draw(&ctx, shot, x0: shot.offsetSec / d * size.width,
-                                    x1: (shot.offsetSec + Clips.windowSeconds) / d * size.width, height: size.height)
-                }
+                // The moving line and a tap to play from there, as on a recording's spectrogram (#206).
+                PlaybackLine(player: player, url: clip.fileURL, durationSec: clip.durationSec, width: geo.size.width)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture { p in
+                player.play(clip.fileURL, from: RecordingText.seekSec(x: p.x, width: geo.size.width, durationSec: clip.durationSec))
             }
         }
         .frame(height: 140)
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .accessibilityElement()
         .accessibilityLabel("Spectrogram of the saved \(clip.common) clip, with the windows that identified it outlined")
+        .accessibilityHint("Tap to play from that point")
     }
 
     @ViewBuilder private func whyPart(_ best: (offsetSec: Double, confidence: Double, known: Bool)) -> some View {

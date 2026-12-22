@@ -297,7 +297,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               search, list-scope, local list) and SpeciesBrowser.swift (#186).
                               Account banner (signed out) and share switch there: Friends/ShareBirds.swift (#205).
                               Species clips (members): Species/SpeciesClips.swift (web clips.ts rules, SpeciesClipRecord, one
-                              WAV per bird in Application Support/Clips), Audio/LiveRing.swift, SpeciesIDCard.swift (#187).
+                              WAV per bird in Application Support/Clips), Audio/LiveRing.swift, SpeciesIDCard.swift (#187);
+                              its picture shares PlaybackLine and tap-to-jump with a recording's (#206).
                               Recording spectrogram: Recordings/RecordingSpectrogram.swift (strips per window, seek; #188).
                               Help: Settings/HelpView.swift ("How it works", the web app's Help made true for the iPhone; #189).
                               Picked place: Location/PlacePicker.swift (Apple Maps town search), LocationService.picked is the
