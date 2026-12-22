@@ -2567,7 +2567,8 @@ test('live listening updates the result cards in place, so they do not flicker (
   expect(Math.abs(held.after.top - held.before.top), `visuals moved from ${held.before.top} to ${held.after.top}`).toBeLessThanOrEqual(2);
   expect(held.after.scrolled - held.before.scrolled, 'the page scrolled with the new card').toBeGreaterThan(40);
   // The 3D view names the bird over its box, or, on a machine too slow to draw it, the chart is back and says why.
-  await expect(page.locator('.field3d-label', { hasText: /Redpoll \d\.\d\d/ }).first().or(page.getByTestId('field3d-slow'))).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('.field3d-label, [data-testid="field3d-slow"]:not([hidden])').first()).toBeVisible({ timeout: 30_000 });
+  if (!(await page.getByTestId('field3d-slow').isVisible())) await expect(page.locator('.field3d-label').first()).toHaveText(/Redpoll \d\.\d\d/);
   if (await page.getByTestId('field3d-slow').isVisible()) await expect(page.locator('.see-views canvas.timeline')).toBeVisible();
   // And the chime played once: E6 then A6.
   expect(await page.evaluate(() => (window as unknown as { chimeNotes: number[] }).chimeNotes)).toEqual([1319, 1760]);
