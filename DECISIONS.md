@@ -5327,3 +5327,25 @@ Dec 21, 2026. Sabih: "By day, as iPhone" for the website's Recordings (the iPhon
   birds, with its birds, delete a day); the listen-and-remove test now finds cards, not groups.
 - **Checked:** lint, typecheck, 509 unit tests; in Chrome the new e2e test and the import test; screenshots in both
   themes. Not run here: the listening tests (CI only, see #209).
+
+## 211. One name per bird on the website: the English name follows the model too (batch 4 of #208)
+
+Dec 22, 2026. Sabih: "Start it" (one name per bird, the iPhone's #193 and #197).
+
+- **What was missing:** #136 already shows a saved bird under the running model's scientific name. But 1,075 birds
+  have the same scientific name in both models and another English one (V2.4's "Common Redpoll" and "Gray Catbird"
+  are V3.0's "Redpoll" and "Grey Catbird"), and those rows kept the English name they were saved with. So a member on
+  V3.0 with birds saved by V2.4 saw "Common Redpoll" beside "Redpoll" for one bird.
+- **Now:** `renamed()` in `src/species/names.ts` also takes the running model's English name (and rebuilds the
+  label). Every read of saved birds already goes through it (`src/storage/db.ts`, the recording cards), so
+  Sightings, Recordings, the map, exports and the species clip all follow. Nothing stored changes.
+- **Not the iPhone's way, on purpose:** the iPhone rewrites what is stored to V3.0's names and shows them even with
+  V2.4 running. The website keeps #136 (Sabih's option 2): stored names stay, and the name shown is the running
+  model's, so a registered account that chose the smaller V2.4, and every signed-out visitor, reads V2.4's names in
+  Listen, Species and their saved birds alike. Showing V3.0's names with V2.4 running was looked at and left: Listen,
+  the Species list, the ticks, BirdAmp's library and the bird-found alert all compare against the running model's
+  list, and signed-out visitors would have to fetch V3.0's 690 KB name list for it.
+- **Tests:** `tests/names.test.ts` (English-only renames from the real V3.0 list, the three redpolls read as one, an
+  unchanged row comes back itself). e2e "BirdNET+ V3.0 for registered accounts" still expects "Common Redpoll" on
+  the page with V2.4 chosen.
+- **Checked:** lint, typecheck, 510 unit tests.
