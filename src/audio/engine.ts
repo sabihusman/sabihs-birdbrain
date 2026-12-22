@@ -151,6 +151,11 @@ export class AudioEngine extends Emitter<EngineEvents> {
     return this.state;
   }
 
+  /** The running context while listening, for a sound of the app's own (the bird-found chime, DECISIONS.md #212). */
+  get audioContext(): AudioContext | null {
+    return this.ctx;
+  }
+
   get contextSampleRate(): number | null {
     return this.ctx?.sampleRate ?? null;
   }

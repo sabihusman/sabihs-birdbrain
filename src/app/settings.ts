@@ -52,6 +52,8 @@ export interface Settings {
   birdnetModel: ModelId;
   /** Flash (and, on Android, buzz) when a bird is found while listening (DECISIONS.md #134). */
   birdAlert: boolean;
+  /** A quiet two-note chime when a bird is found (DECISIONS.md #212). */
+  birdSound: boolean;
 }
 
 /** Version of the stored settings shape. 2: default threshold moved from 25 % to 60 %. 5: back to 60 % from 70 %. 6: auto-save too. 7: V3.0 the default model. 8: the location card goes, season and range threshold back to defaults. */
@@ -98,6 +100,7 @@ export const DEFAULT_SETTINGS: Settings = {
   // BirdNET+ V3.0 for registered accounts (DECISIONS.md #136); effectiveModel runs V2.4 when signed out.
   birdnetModel: 'v3.0',
   birdAlert: true,
+  birdSound: true,
 };
 
 /** localStorage key of the stored settings; its presence is one of the "returning visitor" signals (src/app/first-visit.ts). */
@@ -197,6 +200,7 @@ export function sanitize(s: Settings): Settings {
     usageCounts: s.usageCounts !== false,
     birdnetModel: MODEL_IDS.includes(s.birdnetModel) ? s.birdnetModel : DEFAULT_SETTINGS.birdnetModel,
     birdAlert: s.birdAlert !== false,
+    birdSound: s.birdSound !== false,
     // A clip is only saved for a detection, so the auto-save bar can never sit below the detection threshold.
     // Auto-save uses the detection minimum itself (Sabih, Nov 24, DECISIONS.md #137): one number for both.
     autoSaveMinConfidence: threshold,

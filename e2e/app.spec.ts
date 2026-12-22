@@ -2517,13 +2517,52 @@ test('live listening updates the result cards in place, so they do not flicker (
     localStorage.setItem('birdbrain.settings.v1', JSON.stringify({ listenLayout: 'consolidated', locationMode: 'off' }));
     localStorage.setItem('birdbrain.model.v1', 'wanted');
     localStorage.setItem('birdbrain.whatsnew.v1', JSON.stringify({ seen: [], muted: true, opened: null }));
+    // The bird-found chime (DECISIONS.md #212): every note it starts, with its pitch.
+    const w = window as unknown as { chimeNotes: number[] };
+    w.chimeNotes = [];
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (this: OscillatorNode, when?: number) {
+      w.chimeNotes.push(Math.round(this.frequency.value));
+      return start.call(this, when);
+    };
   });
   const page = await context.newPage();
   await page.goto('./#/listen');
   await expect(page.getByTestId('model-status')).toContainText('Model ready', { timeout: 200_000 });
+  // The visuals open, as on the iPhone (DECISIONS.md #212): the spectrogram first, no waveform.
+  await page.getByTestId('pipeline').getByText('See the sound').click();
+  await expect(page.locator('.see-views canvas.waveform')).toHaveCount(0);
+  await expect(page.locator('.see-views canvas').first()).toHaveAttribute('aria-label', 'Live spectrogram');
   await page.getByTestId('start-stop').click();
+  await expect(page.getByTestId('stop')).toBeVisible({ timeout: 30_000 });
+  // Bring the visuals on screen before the first bird; its card arrives above them. Every frame notes where the
+  // visuals are, so the frame before the first card can be set against the frame it appeared in.
+  await page.evaluate(() => {
+    const w = window as unknown as { held: { before: { top: number; scrolled: number } | null; after: { top: number; scrolled: number } | null } };
+    w.held = { before: null, after: null };
+    const visuals = document.querySelector('[data-testid="pipeline"]')!;
+    const scroller = document.querySelector('.app-scroll')!;
+    visuals.scrollIntoView({ block: 'center' });
+    const frame = () => {
+      const now = { top: visuals.getBoundingClientRect().top, scrolled: scroller.scrollTop };
+      if (document.querySelector('[data-testid="results"] [data-testid="result-card"]')) {
+        w.held.after = now;
+        return;
+      }
+      w.held.before = now;
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
   const card = page.getByTestId('results').getByTestId('result-card').first();
   await expect(card).toBeVisible({ timeout: 90_000 });
+  // The page scrolled by what the card added, so the visuals held still.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { held: { after: unknown } }).held.after !== null)).toBe(true);
+  const held = await page.evaluate(() => (window as unknown as { held: { before: { top: number; scrolled: number }; after: { top: number; scrolled: number } } }).held);
+  expect(Math.abs(held.after.top - held.before.top), `visuals moved from ${held.before.top} to ${held.after.top}`).toBeLessThanOrEqual(2);
+  expect(held.after.scrolled - held.before.scrolled, 'the page scrolled with the new card').toBeGreaterThan(40);
+  // And the chime played once: E6 then A6.
+  expect(await page.evaluate(() => (window as unknown as { chimeNotes: number[] }).chimeNotes)).toEqual([1319, 1760]);
   // Mark today's card and count every card the page throws away from now on, and every window that reaches
   // the Result step (its chip lights up once per window).
   await page.evaluate(() => {
@@ -3911,6 +3950,7 @@ test('a bird is found: one flash in its colour and one buzz, not every window; o
   await expect(page.getByText('Flash when a bird is found')).toBeVisible();
   await expect(page.getByText('And a short buzz on this phone')).toBeVisible();
   // "Show me": the flash right now, a tint and a thick edge set as plain styles (DECISIONS.md #137), gone after 1 s.
+  await expect(page.getByText('Play a sound when a bird is found')).toBeVisible();
   await page.getByTestId('flash-preview').click();
   const preview = page.getByTestId('bird-flash');
   await expect(preview).toBeAttached();

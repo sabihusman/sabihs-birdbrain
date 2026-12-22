@@ -5349,3 +5349,37 @@ Dec 22, 2026. Sabih: "Start it" (one name per bird, the iPhone's #193 and #197).
   unchanged row comes back itself). e2e "BirdNET+ V3.0 for registered accounts" still expects "Common Redpoll" on
   the page with V2.4 chosen.
 - **Checked:** lint, typecheck, 510 unit tests.
+
+## 212. Listen on the website follows the iPhone: location on long listens, a chime, a smooth spectrogram, no waveform, visuals that hold still (batch 5 of #208)
+
+Dec 22, 2026. Sabih: "Start Listen" (the iPhone's #199, #153, #191, #166, #169).
+
+- **Location during a long listen (#199):** the website took one fix per page load. Now, while listening, the
+  position is read again every 5 minutes, when the page comes back on screen, and on a Start after BirdAmp's pause
+  (`LocationManager.recheck`, a fix at most a minute old). The filter is worked out again only when the phone is 1 km
+  or more from where it was worked out, or a new BirdNET week has begun (`needsRefilter`, `RECHECK_MS`,
+  `REFILTER_KM`); otherwise nothing changes and nothing is announced. No fix: the place stays and only a new week
+  changes it. A typed or picked place is never replaced. Unlike the iPhone the website cannot check with the screen
+  off (the browser stops it), so "back on screen" is the check that matters on a phone.
+- **A chime when a bird is found (#153):** the iPhone's two notes, E6 then A6, 90 ms each, soft edges, a quarter of
+  full scale, at the same moments as the flash (`NewBirdTracker`). Made with Web Audio on the context listening
+  already runs (`AudioEngine.audioContext`), so no file and no change to the CSP. Its own switch, Settings ›
+  Detection › "Play a sound when a bird is found" (`birdSound`, on by default as on the iPhone); "Show me" plays it
+  too. Not checked on an iPhone: whether Safari plays it while the microphone is open, and how loud.
+- **A smooth spectrogram (#191):** the picture was redrawn each frame but only moved when sound arrived, about ten
+  times a second. `DisplayClock` (`src/ui/viz/display-clock.ts`) is the iPhone's clock: real speed, nudged toward two
+  deliveries behind the newest sound, never past it. `SpectrogramView` keeps one extra second of columns and draws
+  the part the clock shows; marks and the dashed box follow the same clock. BirdAmp's strip is the same view.
+- **No waveform on Listen (#166):** "See the sound" opens on the spectrogram. BirdAmp keeps the waveform as its
+  oscilloscope (`WaveformView` is drawn only there).
+- **The visuals hold still (#169):** in Consolidated on a phone a new bird card arrives above the open visuals and
+  pushed them down. `holdingStill` in `listen.ts` scrolls `.app-scroll` by exactly what the change added (the
+  browser's own scroll anchoring off for that change, so it is never corrected twice). Closed, off screen, or beside
+  the cards on a wide screen, nothing is done. Only the cards and the "not usual here" box are covered; the status
+  lines that appear in the first seconds of a listen still move the page once.
+- **Tests:** `tests/location-recheck.test.ts`, `tests/listen-match-ios.test.ts` (the clock, the chime's notes and
+  switch); e2e: the no-flicker listening test also checks no waveform, the frame before and after the first card
+  (visuals within 2 px, page scrolled) and the chime's two notes.
+- **Checked:** lint, typecheck, 521 unit tests; in Chrome with the sample clip as the microphone, three runs: the
+  visuals stayed within 0.25 px while the page scrolled 91 to 130 px, the chime's notes played once per bird;
+  Settings, UX-audit, folds and tabs e2e tests. Not measured: the spectrogram's smoothness on a real screen.

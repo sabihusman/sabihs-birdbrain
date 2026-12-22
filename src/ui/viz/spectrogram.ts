@@ -3,6 +3,7 @@ import { SAMPLE_RATE } from '../../model/constants';
 import type { SpeciesColor } from '../../species/colors';
 import { fitCanvas } from '../dom';
 import { AdaptiveDbRange, columnDb, maxOf } from './autoscale';
+import { DisplayClock } from './display-clock';
 import { cssToken } from '../../theme/theme';
 import { INFERNO } from './colormap';
 import { whyOutlineEdges, whyShares, whyVeilAlpha } from './why-overlay';
@@ -64,6 +65,11 @@ export class SpectrogramView {
   /** Colour range follows the loudest recent bin, so quiet raw mic input is still visible. */
   private readonly range = new AdaptiveDbRange();
   private readonly dbColumn: Float32Array;
+  /** Live mode: the picture's own clock and the time it shows at the right edge (DECISIONS.md #212). */
+  private readonly clock = new DisplayClock();
+  private shownSec = 0;
+  /** Columns kept beyond what is visible, so the picture can trail the newest sound without a gap on the left. */
+  private readonly marginCols: number;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -72,7 +78,8 @@ export class SpectrogramView {
     private readonly imageHeight = 256,
   ) {
     this.image = document.createElement('canvas');
-    this.image.width = Math.round(visibleSeconds * (SAMPLE_RATE / this.hop));
+    this.marginCols = Math.round(SAMPLE_RATE / this.hop);
+    this.image.width = Math.round(visibleSeconds * (SAMPLE_RATE / this.hop)) + this.marginCols;
     this.image.height = imageHeight;
     this.imageCtx = this.image.getContext('2d', { willReadFrequently: true })!;
     this.imageCtx.fillStyle = VIZ_BG;
@@ -89,6 +96,8 @@ export class SpectrogramView {
   reset(): void {
     this.pending = new Float32Array(0);
     this.nowSec = 0;
+    this.shownSec = 0;
+    this.clock.reset();
     this.marks = [];
     this.outlines = [];
     this.heatmap = null;
@@ -107,6 +116,7 @@ export class SpectrogramView {
 
   /** Live mode: append audio and scroll. */
   push(chunk: Float32Array): void {
+    this.clock.pushed(performance.now() / 1000);
     const merged = new Float32Array(this.pending.length + chunk.length);
     merged.set(this.pending);
     merged.set(chunk, this.pending.length);
@@ -203,7 +213,7 @@ export class SpectrogramView {
 
   /** Seconds visible from the left edge. */
   private get leftSec(): number {
-    return this.staticDuration != null ? 0 : this.nowSec - this.visibleSeconds;
+    return this.staticDuration != null ? 0 : this.shownSec - this.visibleSeconds;
   }
 
   private get spanSec(): number {
@@ -223,7 +233,15 @@ export class SpectrogramView {
     const w = this.canvas.clientWidth;
     const h = this.canvas.clientHeight;
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(this.image, 0, 0, w, h);
+    if (this.staticDuration != null) ctx.drawImage(this.image, 0, 0, w, h);
+    else {
+      // Live: the right edge shows the clock's time, a little behind the newest column, moving on every frame.
+      this.shownSec = this.clock.now(this.nowSec, performance.now() / 1000);
+      const perSec = SAMPLE_RATE / this.hop;
+      const visibleCols = this.image.width - this.marginCols;
+      const lagCols = Math.min(this.marginCols, Math.max(0, (this.nowSec - this.shownSec) * perSec));
+      ctx.drawImage(this.image, this.marginCols - lagCols, 0, visibleCols, this.image.height, 0, 0, w, h);
+    }
 
     const octx = fitCanvas(this.overlay);
     octx.clearRect(0, 0, w, h);

@@ -203,17 +203,15 @@ export function listenView(ctx: ViewContext): View {
   const timelineCanvas = el('canvas', { class: 'timeline', 'aria-label': 'Per-species confidence over time' });
   const legend = el('div', { class: 'legend' });
   const waveform = new WaveformView(waveCanvas);
-  const waveLabel = el('p', { 'data-testid': 'waveform-label' }, 'Waveform, last 3 s (auto-scaled)');
   const spectrogram = new SpectrogramView(specCanvas, specOverlay, 10);
   const timeline = new TimelineView(timelineCanvas, legend, () => controller.species);
   timeline.setThreshold(settings.get().threshold);
-  // The four live views stack without their captions, so all of them fit on a phone; the captions open from
-  // the ⓘ on the title row (DECISIONS.md #109). The waveform's gain stays on the canvas itself.
+  // The live views stack without their captions, so all of them fit on a phone; the captions open from
+  // the ⓘ on the title row (DECISIONS.md #109).
   const captions = el(
     'div',
     { class: 'see-captions small muted', id: 'see-captions', hidden: true, 'data-testid': 'see-captions' },
     el('p', null, el('strong', null, 'Steps'), ': where the sound is now, from the mic to the result.'),
-    waveLabel,
     el('p', null, el('strong', null, 'Spectrogram'), ': auto-scaled, close to what BirdNET sees. Dashed box: the 3 s being analysed.'),
     el('p', null, el('strong', null, 'Confidence'), ': per bird over time. Dashed line: your minimum.'),
     el('a', { href: '#/help', 'data-testid': 'see-help-link' }, 'How BirdNET decides ›'),
@@ -223,7 +221,8 @@ export function listenView(ctx: ViewContext): View {
     captions.hidden = !captions.hidden;
     infoBtn.setAttribute('aria-expanded', String(!captions.hidden));
   });
-  const liveViews = el('div', { class: 'stack see-views' }, waveCanvas, specBox, timelineCanvas, legend, captions);
+  // No waveform on Listen, as on the iPhone (DECISIONS.md #212): the spectrogram comes first. BirdAmp keeps it as its oscilloscope.
+  const liveViews = el('div', { class: 'stack see-views' }, specBox, timelineCanvas, legend, captions);
   // One row on the Listen screen, as in the layout spec: the chips in its summary, the live
   // views and the steps inside. The old separate "How it works" row is gone.
   const pipeline = new PipelineView({ open: howItWorksOpen, onToggle: (open) => (howItWorksOpen = open), lead: liveViews, info: infoBtn });
@@ -310,7 +309,10 @@ export function listenView(ctx: ViewContext): View {
     // The header and tab bar wear BirdAmp's skin only while it is the layout here (DECISIONS.md #110).
     setShellSkin(next === 'birdamp' ? 'birdamp' : null);
     // The live views go back into "See the sound" when BirdAmp had them.
-    if (next !== 'birdamp' && waveCanvas.parentElement !== liveViews) liveViews.prepend(waveCanvas, specBox, timelineCanvas, legend);
+    if (next !== 'birdamp' && specBox.parentElement !== liveViews) {
+      liveViews.prepend(specBox, timelineCanvas, legend);
+      waveCanvas.remove();
+    }
     // These nodes live in a different parent per layout; a node has one parent, so
     // detach them first and let each branch place them.
     panel.remove();
@@ -560,9 +562,31 @@ export function listenView(ctx: ViewContext): View {
     const colors = r.detections.map((d) => speciesColor(controller.species[d.index]?.scientific ?? ''));
     const names = r.detections.map((d) => controller.species[d.index]?.common ?? '');
     spectrogram.addMark({ startSec: segmentBase + r.offsetSec, endSec: segmentBase + r.offsetSec + WINDOW_SECONDS, colors, labels: names });
-    renderResults();
-    renderLastBird();
+    holdingStill(() => {
+      renderResults();
+      renderLastBird();
+    });
     if (layout === 'birdamp') amp?.onResult();
+  };
+
+  /**
+   * While the visuals are open and on screen, the page scrolls by exactly what a change adds above them, so they
+   * hold still when a new bird card arrives (DECISIONS.md #212, the iPhone app's #169). Closed, or off screen, or
+   * beside the cards on a wide screen (nothing moves them there), a change shows as before.
+   */
+  const holdingStill = (change: () => void) => {
+    const scroller = root.closest<HTMLElement>('.app-scroll');
+    if (!scroller || !how.open || !how.isConnected || layout === 'birdamp') return change();
+    const before = how.getBoundingClientRect();
+    const view = scroller.getBoundingClientRect();
+    if (before.bottom <= view.top || before.top >= view.bottom) return change();
+    // The browser's own scroll anchoring (not in every Safari) would correct a second time: off for this change.
+    const anchoring = scroller.style.overflowAnchor;
+    scroller.style.overflowAnchor = 'none';
+    change();
+    const moved = how.getBoundingClientRect().top - before.top;
+    if (moved !== 0) scroller.scrollTop += moved;
+    scroller.style.overflowAnchor = anchoring;
   };
 
   const loop = () => {
@@ -570,12 +594,10 @@ export function listenView(ctx: ViewContext): View {
     if (controller.listening) spectrogram.setLiveWindow(Math.max(0, now - WINDOW_SECONDS), now);
     // BirdAmp always shows the pictures; elsewhere they draw only while "See the sound" is open.
     if ((how.open || layout === 'birdamp') && (dirty || controller.listening)) {
-      waveform.draw();
+      if (layout === 'birdamp') waveform.draw();
       spectrogram.draw();
       timeline.draw();
       dirty = false;
-      const label = `Waveform, last 3 s (auto-scaled): gain ×${waveform.gain}`;
-      if (waveLabel.textContent !== label) waveLabel.textContent = label;
     }
     if (layout === 'birdamp') amp?.tick();
     raf = requestAnimationFrame(loop);
@@ -708,7 +730,7 @@ export function listenView(ctx: ViewContext): View {
       if (layout === 'birdamp') amp?.setLevel(l);
     }),
     controller.on('window-result', onResult),
-    controller.on('not-usual', renderNotUsual),
+    controller.on('not-usual', () => holdingStill(renderNotUsual)),
     controller.on('conditions', (a) => {
       conditionsText = a ? a.title : null;
       renderConditions(a);

@@ -28,7 +28,7 @@ import { applyTheme, currentTheme, storedChoice, storeTheme, systemTheme } from 
 import { eclipseToggle } from './components/eclipse-toggle';
 import { listenStatus } from './status';
 import { onShellSkin, shellSkin } from './skin';
-import { buzz, NewBirdTracker } from '../app/bird-alert';
+import { buzz, chime, NewBirdTracker } from '../app/bird-alert';
 import { flashForBird } from './components/bird-flash';
 import { speciesColor } from '../species/colors';
 
@@ -178,7 +178,11 @@ export function mountApp(root: HTMLElement, controller: AppController, api: ApiC
   controller.on('window-result', (r) => {
     const keys = r.detections.map((d) => controller.speciesByIndex(d.index)?.scientific).filter((k): k is string => !!k);
     const found = birds.check(keys, r.time);
-    if (found.length === 0 || !controller.settings.get().birdAlert) return;
+    if (found.length === 0) return;
+    const s = controller.settings.get();
+    // The chime has its own switch, as on the iPhone (DECISIONS.md #212); it plays on the context listening runs.
+    if (s.birdSound) chime(controller.engine.audioContext as never);
+    if (!s.birdAlert) return;
     flashForBird(speciesColor(found[0]).css);
     buzz();
   });

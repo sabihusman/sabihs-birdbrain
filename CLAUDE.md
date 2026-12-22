@@ -72,6 +72,10 @@ Key modules:
 - Recordings by day (DECISIONS.md #210): `recordingsView` lists a card per recording under day headings
   (`groupByDayOf`, `dayHeading` / `confirmDeleteDay` from `sightings.ts`, words in `src/species/recording-text.ts`);
   Delete offers "keep the birds" (`deleteRecordingKeepBirds`); a tap on a spectrogram or clip picture plays from there.
+- Listen follows the iPhone (DECISIONS.md #212): `LocationManager.recheck()` every 5 min and back on screen while
+  listening (1 km or a new week changes the filter); the chime (`chime()` in `bird-alert.ts`, setting `birdSound`);
+  the live spectrogram draws by `src/ui/viz/display-clock.ts`; no waveform outside BirdAmp; `holdingStill` in
+  `listen.ts` keeps open visuals in place when a card arrives.
 - Removing birds (DECISIONS.md #138): `removeSpecies` / `removeListenBirds` / `removeDetections` in `src/storage/db.ts`
   (a sighting with windows left is rebuilt, never orphaned), the species page's "Remove from my birds", and the
   recording Delete sheet (`src/ui/components/choice-sheet.ts`, words in `src/ui/remove-birds-text.ts`).
