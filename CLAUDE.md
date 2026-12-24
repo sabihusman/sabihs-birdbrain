@@ -336,7 +336,7 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               Widget: BirdbrainWidget/ (Home Screen, Lock Screen and Control Center "Listen", all opening
                               birdbrain://listen; ContentView's WidgetLink starts listening; embedded by Xcode's phase; #192).
                               Simulator: `-birdbrain.fakeMic <wav>` (debug builds) plays a file as the microphone (#169).
-                              TestFlight: PrivacyInfo.xcprivacy (update it when what is sent changes); raise
+                              TestFlight: `bash ios/scripts/upload-testflight.sh`; PrivacyInfo.xcprivacy (update it when what is sent changes); raise
                               CURRENT_PROJECT_VERSION in app and widget for every upload; builds expire after 90 days (#214).
 ```
 

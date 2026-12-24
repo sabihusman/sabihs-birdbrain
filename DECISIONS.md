@@ -5428,7 +5428,12 @@ flight route"); his Apple Developer Program membership (Individual) became activ
   bird list). Sound, sightings and exact positions stay on the phone, so they are not listed. Change it when what is
   sent changes.
 - **Encryption:** `ITSAppUsesNonExemptEncryption` = NO (HTTPS only), so App Store Connect does not ask at each upload.
-- **Uploading:** archive Release for `generic/platform=iOS`, then `xcodebuild -exportArchive` with method
-  `app-store-connect`, automatic signing, destination `upload`. Every upload needs a higher
-  `CURRENT_PROJECT_VERSION`, the same in the app and the widget. A build expires after 90 days.
+- **Uploading:** `bash ios/scripts/upload-testflight.sh` (`--check` signs without uploading). Every upload needs a
+  higher `CURRENT_PROJECT_VERSION`, the same in the app and the widget. A build expires after 90 days.
+- **Two libraries corrected in the archive** (Apple refused the first try): the framework Xcode embeds for ONNX
+  Runtime is built for iOS 27.0 while Microsoft's Info.plist says 15.1, so the plist takes the binary's version; and
+  LiteRT's unused `arm64e` copy, built with the iOS 18.5 SDK, is removed. The export signs both again.
+- **Known:** Apple warns that both libraries come without debug symbols, so a crash inside them would not show
+  function names. It does not stop the upload.
 - **Checked:** 177 iPhone tests pass; the exported app is signed "Apple Distribution" and contains the manifest.
+- **Uploaded:** version 1.0 build 1 on Dec 24, 2026. Apple's processing had not finished when this was written.
