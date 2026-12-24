@@ -5415,3 +5415,25 @@ Dec 22, 2026. Sabih: "Start the 3D view" ("Yes, but last" in #208; the iPhone's 
   labelled, confidences following each window; Settings, UX-audit and tabs e2e tests. Headless Chrome draws with
   software, about 13 to 20 frames a second, so smoothness and the speed check's verdict on real phones are not
   measured.
+
+## 214. TestFlight: the first upload (iPhone)
+
+Dec 24, 2026. Sabih shares the iPhone app through TestFlight, not the public App Store ("lets stick with the test
+flight route"); his Apple Developer Program membership (Individual) became active on Dec 24.
+
+- **Privacy manifest:** `Birdbrain/PrivacyInfo.xcprivacy`, which Apple checks on upload. No tracking. System features:
+  UserDefaults (CA92.1, the app's own settings) and file timestamps (C617.1, `stat` on files in the app's container).
+  Data, linked to the account and for the app to work only: name, email, user id, device id (the per-device bird
+  list), coarse location (Ask's region, or the ~10 km position of a nearby question), other content (questions, the
+  bird list). Sound, sightings and exact positions stay on the phone, so they are not listed. Change it when what is
+  sent changes.
+- **Encryption:** `ITSAppUsesNonExemptEncryption` = NO (HTTPS only), so App Store Connect does not ask at each upload.
+- **Uploading:** `bash ios/scripts/upload-testflight.sh` (`--check` signs without uploading). Every upload needs a
+  higher `CURRENT_PROJECT_VERSION`, the same in the app and the widget. A build expires after 90 days.
+- **Two libraries corrected in the archive** (Apple refused the first try): the framework Xcode embeds for ONNX
+  Runtime is built for iOS 27.0 while Microsoft's Info.plist says 15.1, so the plist takes the binary's version; and
+  LiteRT's unused `arm64e` copy, built with the iOS 18.5 SDK, is removed. The export signs both again.
+- **Known:** Apple warns that both libraries come without debug symbols, so a crash inside them would not show
+  function names. It does not stop the upload.
+- **Checked:** 177 iPhone tests pass; the exported app is signed "Apple Distribution" and contains the manifest.
+- **Uploaded:** version 1.0 build 1 on Dec 24, 2026. Apple's processing had not finished when this was written.
