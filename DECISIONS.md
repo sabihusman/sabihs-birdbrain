@@ -5436,7 +5436,8 @@ flight route"); his Apple Developer Program membership (Individual) became activ
 - **Known:** Apple warns that both libraries come without debug symbols, so a crash inside them would not show
   function names. It does not stop the upload.
 - **Checked:** 177 iPhone tests pass; the exported app is signed "Apple Distribution" and contains the manifest.
-- **Uploaded:** version 1.0 build 1 on Dec 24, 2026. Apple's processing had not finished when this was written.
+- **Uploaded:** version 1.0 build 1 on Dec 24, 2026 (approved for outside testers, in use since Dec 25); build 2 on
+  Dec 28, 2026, with the portrait lock (#215).
 
 ## 215. Portrait only while listening (iPhone)
 
