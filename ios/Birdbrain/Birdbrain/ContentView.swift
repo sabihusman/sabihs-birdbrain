@@ -53,7 +53,12 @@ struct ContentView: View {
         // After a listening session, this phone's set of birds goes to the account (members only; #160).
         .onChange(of: listen.isActive) { if !listen.isActive { Task { await syncBirdList() } } }
         // ⇅ Flip lasts while listening, through a pause; stopping turns the screen back (#174).
-        .onChange(of: listen.state) { if !listen.isActive && listen.state != .paused { Flip.shared.set(false) } }
+        // The screen stays in portrait for as long (#215).
+        .onChange(of: listen.state) {
+            let inUse = listen.isActive || listen.state == .paused
+            if !inUse { Flip.shared.set(false) }
+            PortraitLock.set(inUse)
+        }
         .task {
             SightingStore(context: SightingStore.container.mainContext).renameToV3Once() // Birds saved under V2.4 names (#193).
             await syncBirdList()
