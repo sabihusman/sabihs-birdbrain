@@ -290,6 +290,7 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               recording is analysed when opened (Importer.analyseRecording, RecordingRecord.analyzedAt; #173).
                               ⇅ Flip: Listen/Flip.swift turns the window's root view 180° while listening; ContentView swaps
                               the safe areas by hand (#174).
+                              Portrait only while listening: Listen/PortraitLock.swift (the app delegate; #215).
                               Ask on a result card's photo: Account/AskSheet.swift (the species page's members-only Ask as a
                               chat sheet with questions to tap; `-birdbrain.debugAskDemo YES` = sample answers; #175).
                               Welcome: Listen/Welcome.swift (first visit only: not signed in, nothing saved, Start identifying

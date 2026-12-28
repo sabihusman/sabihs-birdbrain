@@ -1,3 +1,4 @@
+import UIKit
 import Foundation
 import QuartzCore
 import Testing
@@ -103,6 +104,13 @@ struct ListenLayoutTests {
         #expect(!flip.hintShowing)
         flip.set(false)
         #expect(!flip.on)
+    }
+
+    /// While listening an iPhone stays in portrait; otherwise it turns with the phone, and an iPad always does (#215).
+    @MainActor @Test func portraitOnlyWhileListening() {
+        #expect(PortraitLock.orientations(locked: true, phone: true) == .portrait)
+        #expect(PortraitLock.orientations(locked: false, phone: true) == .allButUpsideDown)
+        #expect(PortraitLock.orientations(locked: true, phone: false) == .all)
     }
 
     /// The turn has weight: a spring that overshoots a little (under-damped, not bouncy) and settles in about a second.

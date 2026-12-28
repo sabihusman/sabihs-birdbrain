@@ -5437,3 +5437,15 @@ flight route"); his Apple Developer Program membership (Individual) became activ
   function names. It does not stop the upload.
 - **Checked:** 177 iPhone tests pass; the exported app is signed "Apple Distribution" and contains the manifest.
 - **Uploaded:** version 1.0 build 1 on Dec 24, 2026. Apple's processing had not finished when this was written.
+
+## 215. Portrait only while listening (iPhone)
+
+Dec 28, 2026. Sabih: the iPhone app gets stuck sideways when the phone is flipped and turned, as the website did (#142).
+
+- **Why:** the app may turn sideways but an iPhone never turns an app to upside-down portrait, so tipping the phone over
+  took the screen to landscape on the way and left it there.
+- **Now (`Listen/PortraitLock.swift`):** an app, unlike a web page, can say which ways it may turn. While listening (and
+  through BirdAmp's pause, as long as ⇅ Flip lasts) an iPhone allows portrait only; a listen started with the screen
+  sideways brings it upright. After Stop the app turns with the phone again. An iPad always turns.
+- **Tests:** `BirdbrainUITests.staysInPortraitWhileListening` tips the simulator both ways and upside down, flipped and
+  not, and failed before the change with the screen left sideways; `ListenLayoutTests.portraitOnlyWhileListening`.

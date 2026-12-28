@@ -49,4 +49,48 @@ struct BirdbrainUITests {
         shoot("eclipse-\(theme)")
         app.terminate()
     }
+
+    /// Tipping the phone over to point its bottom at a bird passes it through sideways: while listening the screen
+    /// must stay in portrait, with and without ⇅ Flip, and turn freely again after Stop (#215).
+    @Test func staysInPortraitWhileListening() {
+        let phone = XCUIDevice.shared
+        phone.orientation = .portrait
+        defer { phone.orientation = .portrait }
+        let sample = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../../public/samples/birdnet-sample.wav").standardized.path
+        let app = XCUIApplication()
+        app.launchArguments = ["-birdbrain.fakeMic", sample, "-birdbrain.welcome.v1", "YES", "-birdbrain.listen.layout", "consolidated"]
+        app.launch()
+        let window = app.windows.firstMatch
+        func isPortrait(_ want: Bool, after turn: UIDeviceOrientation) -> Bool {
+            phone.orientation = turn
+            Thread.sleep(forTimeInterval: 1.5)
+            return (window.frame.height > window.frame.width) == want
+        }
+        #expect(app.buttons["Start listening"].firstMatch.waitForExistence(timeout: 10))
+
+        // Not listening: the app turns with the phone. Start while it is sideways brings it back upright.
+        #expect(isPortrait(false, after: .landscapeLeft))
+        app.buttons["Start listening"].firstMatch.tap()
+        let flip = app.buttons["Turn the screen upside down, for pointing the phone at a bird"].firstMatch
+        #expect(flip.waitForExistence(timeout: 30))
+        #expect(isPortrait(true, after: .landscapeLeft))
+        #expect(isPortrait(true, after: .portrait))
+
+        // Tipped over, one way and the other, flipped and not.
+        for flipped in [false, true] {
+            if flipped { flip.tap() }
+            for side in [UIDeviceOrientation.landscapeLeft, .landscapeRight] {
+                #expect(isPortrait(true, after: side), "flipped \(flipped)")
+                #expect(isPortrait(true, after: .portraitUpsideDown), "flipped \(flipped)")
+            }
+            shoot("listening-tipped-\(flipped ? "flipped" : "upright")")
+        }
+
+        // Stopped: free to turn again.
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Stop'")).firstMatch.tap()
+        #expect(isPortrait(true, after: .portrait))
+        #expect(isPortrait(false, after: .landscapeRight))
+        app.terminate()
+    }
 }
