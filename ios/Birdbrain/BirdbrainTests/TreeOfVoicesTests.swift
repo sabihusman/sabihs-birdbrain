@@ -1,0 +1,106 @@
+import Foundation
+import SwiftUI
+import Testing
+@testable import Birdbrain
+
+/// Which birds sit on the tree of voices, and where (DECISIONS.md #216).
+struct TreeOfVoicesTests {
+    private let noon = Date(timeIntervalSince1970: 1_766_000_000)
+    private func bird(_ i: Int, _ chance: Float, _ kind: String = "Warbler") -> TreeOfVoices.Expected {
+        .init(scientific: "Avis n\(i)", common: "Bird\(i) \(kind)", chance: chance)
+    }
+    private var many: [TreeOfVoices.Expected] {
+        (0..<80).map { bird($0, 1 - Float($0) * 0.009) } + (80..<90).map { bird($0, 0.3, "Goose") }
+    }
+    private func voice(_ i: Int, after minutes: Double, _ kind: String = "Warbler") -> TreeOfVoices.Heard {
+        let t = noon.addingTimeInterval(minutes * 60)
+        return .init(scientific: "Avis n\(i)", common: "Bird\(i) \(kind)", first: t, last: t, best: 0.8)
+    }
+
+    @Test func expectsOnlyLikelyBirdsMostLikelyFirst() {
+        let species = [Species(index: 0, scientific: "A a", common: "Alpha"), Species(index: 1, scientific: "B b", common: "Beta"),
+                       Species(index: 2, scientific: "C c", common: "Frog", isBird: false), Species(index: 3, scientific: "D d", common: "Delta"),
+                       Species(index: 9, scientific: "E e", common: "Beyond the scores")]
+        let got = TreeOfVoices.expected([0.25, 0.9, 1, 0.24], species: species)
+        #expect(got.map(\.common) == ["Beta", "Alpha"])
+        // Two of V2.4's birds under one V3.0 name count once.
+        #expect(TreeOfVoices.expected([0.5, 0.9, 1, 0.2], species: species) { Species(index: $0.index, scientific: "R r", common: "Redpoll") }.count == 1)
+    }
+
+    @Test func everyPlaceIsTakenOnceAndGeeseStayOnTheGround() {
+        let birds = TreeOfVoices.perched(expected: many, heard: [], day: "2026-12-29")
+        #expect(birds.map(\.spot) == Array(0..<(TreeOfVoices.branches + TreeOfVoices.ground)))
+        #expect(Set(birds.map(\.id)).count == birds.count)
+        #expect(birds.filter { $0.common.hasSuffix("Goose") }.map(\.spot) == [12, 13])
+        #expect(birds == TreeOfVoices.perched(expected: many, heard: [], day: "2026-12-29"))
+        #expect(birds.map(\.id) != TreeOfVoices.perched(expected: many, heard: [], day: "2026-12-30").map(\.id))
+        #expect(TreeOfVoicesView.spots.count == TreeOfVoices.branches + TreeOfVoices.ground)
+    }
+
+    @Test func aHeardBirdTakesAPalePlaceAndNobodyElseMoves() {
+        let day = "2026-12-29"
+        var before = TreeOfVoices.perched(expected: many, heard: [], day: day)
+        // Birds heard one after another, some on the tree and some not expected at all.
+        var heard: [TreeOfVoices.Heard] = []
+        for (n, i) in [200, 3, 201, 70, 202, 8].enumerated() {
+            heard.append(voice(i, after: Double(n)))
+            let after = TreeOfVoices.perched(expected: many, heard: heard, day: day)
+            #expect(after.first { $0.scientific == "Avis n\(i)" }?.heard != nil)
+            #expect(zip(before, after).filter { $0.id != $1.id }.count <= 1)
+            #expect(after.count { $0.heard != nil } == n + 1)
+            before = after
+        }
+        #expect(before.first { $0.scientific == "Avis n200" }?.chance == nil)
+    }
+
+    @Test func aFullTreeKeepsTheNewestVoices() {
+        let heard = (100..<115).map { voice($0, after: Double($0)) }
+        let birds = TreeOfVoices.perched(expected: many, heard: heard, day: "d").filter { $0.spot < TreeOfVoices.branches }
+        #expect(birds.count == 12 && birds.allSatisfy { $0.heard != nil })
+        #expect(birds.contains { $0.scientific == "Avis n114" } && !birds.contains { $0.scientific == "Avis n100" })
+        // Without a location only the heard birds sit there.
+        #expect(TreeOfVoices.perched(expected: [], heard: [voice(1, after: 0)], day: "d").map(\.spot) == [0])
+    }
+
+    @Test func todaysSightingsBecomeOneVoicePerBird() {
+        let start = noon.addingTimeInterval(-3600)
+        let got = TreeOfVoices.heard([
+            ("B b", "Beta", noon, noon.addingTimeInterval(60), 0.7),
+            ("A a", "Alpha", start.addingTimeInterval(-600), start.addingTimeInterval(60), 0.6), // over midnight
+            ("B b", "Beta", noon.addingTimeInterval(600), noon.addingTimeInterval(900), 0.9),
+            ("C c", "Gamma", start.addingTimeInterval(-900), start.addingTimeInterval(-600), 0.9), // yesterday
+            ("Canis lupus", "Dog", noon, noon, 0.9), ("Engine", "Engine", noon, noon, 0.9),
+        ], since: start, nonBirds: ["Canis lupus"])
+        #expect(got.map(\.common) == ["Alpha", "Beta"])
+        #expect(got[0].first == start)
+        #expect(got[1].best == 0.9 && got[1].last == noon.addingTimeInterval(900))
+    }
+
+    @Test func wordsShapesAndSeasons() {
+        #expect(TreeOfVoices.headline(heard: 0, expected: 119) == ("No voices yet.", "119 expected."))
+        #expect(TreeOfVoices.headline(heard: 1, expected: 0) == ("One voice in.", "Today’s birds."))
+        #expect(TreeOfVoices.headline(heard: 6, expected: 214).0 == "6 voices in.")
+        #expect(TreeOfVoices.likelyText(0.999) == "Over 99% likely here this week.")
+        #expect(TreeOfVoices.likelyText(0.07) == "Expected here this week.")
+        #expect(TreeOfVoices.likelyText(0.651) == "65% likely here this week.")
+        #expect(BirdShape.of("Eastern Screech-Owl") == .owl && BirdShape.of("Common Nighthawk") == .songbird)
+        #expect(BirdShape.of("Red-tailed Hawk") == .raptor && BirdShape.of("Canada Goose") == .goose && BirdShape.of("Mallard").onGround)
+        #expect(TreeOfVoices.Season.of(month: 12, latitude: 41.6) == .winter)
+        #expect(TreeOfVoices.Season.of(month: 12, latitude: -33.9) == .summer)
+        #expect(TreeOfVoices.Season.of(month: 4, latitude: -33.9) == .autumn)
+        #expect(TreeOfVoices.Season.of(month: 1, latitude: 1.3) == .summer)
+    }
+
+    /// A misspelt name would leave a painted bird in the species colour, unnoticed.
+    @Test func everyPaintedBirdIsInTheModelsList() throws {
+        let url = try #require(Bundle.main.url(forResource: BirdNETV3Classifier.labelsName, withExtension: "json"))
+        let list = try Species.v3List(labelsJSON: Data(contentsOf: url)).species
+        let birds = Set(list.filter(\.isBird).map(\.scientific))
+        #expect(Plumage.painted.keys.filter { !birds.contains($0) } == [])
+    }
+
+    @Test func outlinesParse() {
+        #expect(SVG.path("M0 0 L10 0 C10 5 5 10 0 10 Z").boundingRect.width >= 9.9)
+        for (shape, parts) in SVG.silhouette { #expect(parts.allSatisfy { !$0.isEmpty }, "\(shape)") }
+    }
+}

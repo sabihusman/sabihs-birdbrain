@@ -27,18 +27,32 @@ final class BirdModelHost {
         name = nil
     }
 
+    /// The load under way: a second caller waits for it instead of loading the model twice (#216).
+    @ObservationIgnored private var loading: (pick: BirdModelChoice, task: Task<any BirdClassifier, Error>)?
+
     /// Loads the chosen model once, off the main thread (compiling the models takes a moment).
     @discardableResult
     func load() async throws -> any BirdClassifier {
         if let classifier { return classifier }
         let pick = choice
-        let loaded: any BirdClassifier = try await withCheckedThrowingContinuation { done in
-            queue.async {
-                done.resume(with: Result {
-                    pick == .v3 ? try BirdNETV3Classifier() as any BirdClassifier : try BirdNETClassifier() as any BirdClassifier
-                })
+        let task: Task<any BirdClassifier, Error>
+        if let loading, loading.pick == pick { task = loading.task } else {
+            let queue = queue
+            task = Task {
+                try await withCheckedThrowingContinuation { done in
+                    queue.async {
+                        done.resume(with: Result {
+                            pick == .v3 ? try BirdNETV3Classifier() as any BirdClassifier : try BirdNETClassifier() as any BirdClassifier
+                        })
+                    }
+                }
             }
+            loading = (pick, task)
         }
+        defer { if loading?.pick == pick { loading = nil } }
+        let loaded = try await task.value
+        guard pick == choice else { return try await load() } // Settings changed the model meanwhile.
+        if let classifier { return classifier }
         classifier = loaded
         name = loaded.name
         return loaded

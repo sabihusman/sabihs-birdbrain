@@ -5450,3 +5450,34 @@ Dec 28, 2026. Sabih: the iPhone app gets stuck sideways when the phone is flippe
   sideways brings it upright. After Stop the app turns with the phone again. An iPad always turns.
 - **Tests:** `BirdbrainUITests.staysInPortraitWhileListening` tips the simulator both ways and upside down, flipped and
   not, and failed before the change with the screen left sideways; `ListenLayoutTests.portraitOnlyWhileListening`.
+
+## 216. The tree of voices (iPhone)
+
+Dec 29, 2026. Sabih asked for a radical reimagining of the app, saw it as a mockup, and said "go for it" to building
+its first screen: a tree full of pale birds, one for each bird to expect, that take their colours as they are heard.
+
+- **Where:** a fourth Listen layout, "Tree" (`ListenLayout.tree`), for everyone, picked with the "Layout: …" button or
+  in Settings. Focus stays the first-run default and the other layouts are unchanged. iPhone only for now.
+- **Which birds are expected (`Listen/TreeOfVoices.swift`):** the location model's score for the place and week, from
+  25% with V3.0 (central Iowa: 110 birds in late December, 214 in early May). V2.4's location model scores the same
+  birds far lower, so its line is 5% (68 and 148) and no "% likely" is shown under 25%.
+- **Who sits on the tree:** 12 places on the branches and 2 on the ground (geese, ducks, herons, shorebirds, …). The day
+  picks them: two in three from the surest birds, the rest from further down the list, so it changes each morning.
+- **When a bird is heard:** it colours in where it sits; one that was not on the tree takes the least likely pale
+  bird's place and no other bird moves. "Heard" means a sighting saved today, so the tree keeps the whole day over
+  several listens and starts afresh at midnight. With more birds than places the newest stay and the rest are counted
+  ("3 more in Sightings").
+- **The drawings (`Listen/BirdArt.swift`):** eight outlines chosen by the last word of the English name, drawn in code.
+  148 birds, those most often expected in the American Midwest, have their own plumage; every other bird gets its
+  species colour. The card under the tree shows the bird's photo.
+- **The scene:** sunrise in light, moon and stars in dark; leaves by season and hemisphere, bare with snow in winter,
+  always in leaf in the tropics. Rings around a bird while it calls (still with Reduce Motion).
+- **Before Start:** `ListenModel.prepareExpected` loads the model and works out the filter when a place is picked or
+  location is already allowed. It never asks for location; without one the tree shows only the birds heard, with
+  the status line's links under it.
+- **Two faults put right on the way:** two callers at once could load the model twice (`BirdModelHost.loading`), and
+  after a change of model the other model's location scores could be read with the wrong list of birds at Start.
+- **Tests:** `TreeOfVoicesTests` (who is expected, places never jump, a full tree, midnight, words, seasons, every
+  painted name is in V3.0's list).
+- **Not done:** the rest of the redesign (pointing at a bird, friends' phones, the continent map, and so on). How fast
+  the birds appear on a real iPhone is not measured.

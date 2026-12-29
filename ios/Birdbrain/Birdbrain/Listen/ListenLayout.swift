@@ -2,10 +2,12 @@ import SwiftUI
 
 /// The Listen layouts (the web app's `ListenLayout`, DECISIONS.md #40, #59, #83, #110; on the iPhone #172):
 /// Consolidated (panel on top, results below), Focus (one big card for the latest bird, the controls above the tab
-/// bar) and, for approved members, BirdAmp (a Winamp-style player and playlist).
+/// bar), the iPhone's own Tree (the birds to expect today, coloured in as they are heard; #216) and, for approved
+/// members, BirdAmp (a Winamp-style player and playlist).
 nonisolated enum ListenLayout: String, CaseIterable, Identifiable, Sendable {
     case consolidated
     case focus
+    case tree
     case birdamp
 
     var id: String { rawValue }
@@ -14,6 +16,7 @@ nonisolated enum ListenLayout: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .consolidated: "Consolidated"
         case .focus: "Focus"
+        case .tree: "Tree"
         case .birdamp: "BirdAmp"
         }
     }
@@ -23,6 +26,7 @@ nonisolated enum ListenLayout: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .consolidated: "Panel on top, results below"
         case .focus: "One big card for the latest bird"
+        case .tree: "Today’s birds, heard and expected"
         case .birdamp: "Winamp player + library"
         }
     }
@@ -82,6 +86,17 @@ struct LayoutArt: View {
                         ctx.fill(box(6, 33, 40, 8, 2), with: row)
                         ctx.fill(box(6, 45, 40, 8, 2), with: row)
                         ctx.fill(box(6, 57, 40, 4, 2), with: row)
+                    } else if layout == .tree {
+                        var branches = Path()
+                        for (from, to) in [((26, 52), (26, 14)), ((26, 40), (12, 30)), ((26, 32), (40, 22)), ((26, 46), (40, 40))] as [((CGFloat, CGFloat), (CGFloat, CGFloat))] {
+                            branches.move(to: CGPoint(x: from.0 * scale, y: from.1 * scale))
+                            branches.addLine(to: CGPoint(x: to.0 * scale, y: to.1 * scale))
+                        }
+                        ctx.stroke(branches, with: row, style: .init(lineWidth: max(1, 3 * scale), lineCap: .round))
+                        for (x, y) in [(12, 25), (40, 17), (40, 35), (26, 11)] as [(CGFloat, CGFloat)] {
+                            ctx.fill(box(x - 4, y - 4, 8, 8, 4), with: panel)
+                        }
+                        ctx.fill(box(6, 55, 40, 7, 3), with: panel)
                     } else {
                         ctx.stroke(box(6, 8, 40, 42, 4), with: row, lineWidth: max(1, 1.5 * scale))
                         ctx.fill(box(10, 12, 32, 20, 3), with: panel)
