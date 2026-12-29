@@ -5506,3 +5506,29 @@ which birds are on their way, which are about to go, and each one's year.
   bird is a plain outline in its species colour.
 - **Tests:** `SeasonYearTests` (stays over New Year, who is next from any week, words, and both real models for central Iowa:
   the tree's numbers, Barn Swallow and Baltimore Oriole in spring, juncos gone by May).
+
+## 218. The migration map (iPhone)
+
+Dec 29, 2026. The third screen of the redesign (#216), after Sabih's "Merge, then start map": the Americas in dots, and
+where a bird is expected through the year.
+
+- **Where:** "Where they are now" on "The year here" (#217), and "Migration map" on every bird's page. iPhone only for now.
+- **The land has no coastline file.** `scripts/export-ios-flyway.mts` lays an even pattern of places 220 km apart over the
+  Americas (Lambert azimuthal equal-area, so each dot is the same area) and keeps those where V3.0's location model expects
+  any land bird, that is any bird it does not also expect far out at sea. 1,148 dots, 14 KB, `Season/flyway-americas.json`.
+- **The whole of the Americas, not North America as in the mockup:** birds that winter in South America would have vanished
+  at Panama. **Only the Americas:** the same recipe loses the Mediterranean and other narrow seas. Elsewhere "Where they are
+  now" is not offered; a bird's page still opens the map, without a place marked. Europe and Asia would need a coastline.
+- **How it is worked out (`Season/FlywayScores.swift`):** the model takes many places at once, 256 here (on a Mac about 20
+  times faster a place than one at a time). It has its own session and queue, so a listen's windows never wait for it. The
+  year is 24 frames, every other BirdNET week, this week first and then ever more finely, drawn blended in between; Play
+  waits for every other frame. On an iPhone 17 Pro: the first map after 0.3 s, the whole year for 158 birds after 3.1 s.
+- **Always V3.0's location model,** whichever model listens: every saved bird is under V3.0's name (#193).
+- **Words:** when it reaches or leaves the listener's place, from the place's own curve; and where the middle of its range is
+  ("about 1,900 miles south"), not the nearest dot: a few orioles winter at feeders in New England and the model knows it, so
+  "nearest: 350 miles east" would have pointed at the stragglers.
+- **Sensitive species** (BirdNET V3.0's acceptable use policy): a dot stands for about 42,000 square kilometres and comes from
+  the model, never from anyone's sighting.
+- **Tests:** `FlywayTests` (the projection there and back, the order of the frames, blending, words, and the real model:
+  Baltimore Orioles in Central America in January and on the Plains in June, the same in batches as one by one; a load given
+  up when a newer position arrives leaves nothing half done). Run on Sabih's iPhone.
