@@ -289,6 +289,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               Tree layout: Listen/TreeOfVoices.swift (which birds are expected and where they sit),
                               TreeOfVoicesView.swift (the scene), BirdArt.swift (outlines and `Plumage.painted`, under
                               V3.0's scientific names); ListenModel.expected / prepareExpected (#216).
+                              The year (from the tree's "The year"): Season/SeasonYear.swift (the location model over 48 weeks,
+                              who arrives and leaves when) and SeasonPage.swift (#217).
                               ● Record / ● REC: ListenModel.toggleRecording (raw, 10 min cap, source "mic"); such a
                               recording is analysed when opened (Importer.analyseRecording, RecordingRecord.analyzedAt; #173).
                               ⇅ Flip: Listen/Flip.swift turns the window's root view 180° while listening; ContentView swaps

@@ -25,6 +25,8 @@ nonisolated enum PlacePicking {
 /// Species with no location (the web app's location banner): "Use my location" and "Pick a place"; with a picked
 /// place, "📍 Ithaca, NY · Change" and a way back to the phone's location.
 struct LocationRecovery: View {
+    /// In place of "… shows every species in the world", on a page that shows none without a place (#217).
+    var title: String?
     @State private var picking = false
     @Environment(\.palette) private var palette
     private var service: LocationService { .shared }
@@ -41,7 +43,7 @@ struct LocationRecovery: View {
                     Text(PlacePicking.finding).font(.footnote).foregroundStyle(palette.muted)
                 } else {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(service.isRefused ? PlacePicking.blockedShort : PlacePicking.worldTitle).font(.footnote.weight(.semibold))
+                        Text(title ?? (service.isRefused ? PlacePicking.blockedShort : PlacePicking.worldTitle)).font(.footnote.weight(.semibold))
                         Text(service.isRefused ? PlacePicking.blockedSteps : PlacePicking.worldBody).font(.footnote).foregroundStyle(palette.muted)
                         HStack(spacing: 10) {
                             Button(service.isRefused ? "Open Settings" : "Use my location") { useMyLocation() }

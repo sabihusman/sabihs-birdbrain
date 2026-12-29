@@ -103,6 +103,7 @@ struct ListenView: View {
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Species.self) { SpeciesPage(species: $0) }
             .navigationDestination(for: NotUsualBird.self) { SpeciesPage(species: $0.species, notUsual: true) }
+            .navigationDestination(for: SeasonLink.self) { _ in SeasonPage() }
             .sheet(item: $asking) { bird in
                 AskSheet(species: bird)
                     // Flipped, the app stands upright while Ask is open: iOS cannot turn the sheet or the keyboard.

@@ -71,7 +71,8 @@ struct BirdbrainUITests {
 
         // Not listening: the app turns with the phone. Start while it is sideways brings it back upright.
         #expect(isPortrait(false, after: .landscapeLeft))
-        app.buttons["Start listening"].firstMatch.tap()
+        // Through the widget's link, not a tap: XCTest works out wrong positions for touches while the phone is sideways.
+        app.open(URL(string: "birdbrain://listen")!)
         let flip = app.buttons["Turn the screen upside down, for pointing the phone at a bird"].firstMatch
         #expect(flip.waitForExistence(timeout: 30))
         #expect(isPortrait(true, after: .landscapeLeft))

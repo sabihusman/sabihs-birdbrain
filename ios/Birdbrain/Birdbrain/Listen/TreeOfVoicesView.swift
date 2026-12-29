@@ -57,6 +57,7 @@ struct TreeOfVoicesView: View {
                         .transition(.opacity)
                 }
                 header(heard: heard.count, onTree: birds.count { $0.heard != nil }, night: night)
+                yearButton(night: night)
                 VStack {
                     Spacer()
                     card(shown, calling: shown.map { calling.contains($0.scientific) } ?? false)
@@ -110,6 +111,22 @@ struct TreeOfVoicesView: View {
         .allowsHitTesting(false)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
+    }
+
+    /// To the birds' year here: who is on the way and who is about to go (#217).
+    private func yearButton(night: Bool) -> some View {
+        NavigationLink(value: SeasonLink()) {
+            Label("The year", systemImage: "calendar").font(.subheadline.weight(.bold))
+                .foregroundStyle(night ? .white : Color(hex: 0x14261F))
+                .padding(.horizontal, 12).frame(minHeight: 36)
+                .background(Capsule().fill(night ? Color(hex: 0x1B2E4A) : Color(hex: 0xFFE9D2)))
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityLabel("The year here: birds arriving and leaving")
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.trailing, Metrics.s3).padding(.top, 10)
     }
 
     @ViewBuilder private func card(_ bird: TreeOfVoices.Perched?, calling: Bool) -> some View {
@@ -237,8 +254,8 @@ private struct TreeScene: View, Equatable {
                 startPoint: .zero, endPoint: CGPoint(x: 0, y: ground)))
             if night {
                 for _ in 0..<46 { ellipse(random.next(0, w), random.next(8, ground * 0.8), random.next(0.7, 1.7), 0xFFFFFF, random.next(0.4, 0.95)) }
-                ellipse(w * 0.84, 46, 24, 0xF6E9C6)
-                ellipse(w * 0.84 - 11, 40, 21, 0x121E38)
+                ellipse(w * 0.92, 86, 21, 0xF6E9C6)
+                ellipse(w * 0.92 - 10, 81, 18, 0x15213C)
             } else {
                 ellipse(w / 2, top + treeHeight * 0.5, min(w * 0.4, treeHeight * 0.46), 0xFFCB7E)
             }

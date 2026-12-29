@@ -178,7 +178,7 @@ nonisolated enum BirdShape: Sendable {
                 + "scoter eider smew shelduck pelican coot grebe loon moorhen gallinule cormorant"),
             (.wader, "heron egret crane stork ibis bittern spoonbill flamingo stilt avocet"),
             (.shorebird, "killdeer plover sandpiper snipe woodcock yellowlegs curlew godwit dunlin sora rail gull tern lapwing dotterel "
-                + "turkey pheasant quail bobwhite partridge grouse chicken junglefowl lark pipit whimbrel redshank greenshank knot willet"),
+                + "turkey pheasant quail bobwhite partridge grouse chicken junglefowl lark pipit whimbrel redshank greenshank knot willet dowitcher phalarope sanderling turnstone"),
         ] as [(BirdShape, String)] {
             for w in list.split(separator: " ") { out[String(w)] = shape }
         }
