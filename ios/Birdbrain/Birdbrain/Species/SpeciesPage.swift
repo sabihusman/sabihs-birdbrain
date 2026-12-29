@@ -73,6 +73,7 @@ struct SpeciesPage: View {
                 } else {
                     Text("Not in your sightings yet.").foregroundStyle(.secondary)
                 }
+                if species.isBird { NavigationLink("Migration map") { FlywayPage(bird: BirdNames.v3(species)) } }
                 RemoveBirdButton(species: species, hasSightings: !sightings.isEmpty)
             }
             if notUsual { NotUsualCard(sections: sections) }

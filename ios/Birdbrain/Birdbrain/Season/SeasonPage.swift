@@ -79,6 +79,23 @@ struct SeasonPage: View {
         }
         YearHill(counts: year.counts, now: now, offset: $offset, latitude: service.filterLocation?.coordinate.latitude)
             .card(padding: 12)
+        if let here = service.filterLocation?.coordinate, !year.birds.isEmpty,
+           FlywayMap.shared?.covers(latitude: here.latitude, longitude: here.longitude) == true {
+            NavigationLink { FlywayPage(bird: nil) } label: {
+                HStack(spacing: 12) {
+                    Image(systemName: "globe.americas.fill").font(.title2).foregroundStyle(palette.accent)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Where they are now").font(.body.weight(.bold)).foregroundStyle(palette.text)
+                        Text("Watch each bird travel through the year").font(.subheadline).foregroundStyle(palette.muted)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").foregroundStyle(palette.muted)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .card(padding: 12)
+        }
         if year.birds.isEmpty {
             Text("The birds here stay all year.").card()
         } else {
@@ -276,7 +293,7 @@ private struct BirdYear: View {
 }
 
 /// The months under a year that starts now.
-private struct YearMonths: View {
+struct YearMonths: View {
     let now: Int
     @Environment(\.palette) private var palette
 
