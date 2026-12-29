@@ -286,6 +286,9 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               Layouts: Listen/ListenLayout.swift (Consolidated, Focus, members' BirdAmp; "Layout: …" button
                               and sheet, Settings), Listen/BirdAmpView.swift + BirdAmpParts.swift (Winamp windows, pause;
                               `-birdbrain.debugBirdAmp YES` in debug builds offers it without an account; DECISIONS.md #172).
+                              Tree layout: Listen/TreeOfVoices.swift (which birds are expected and where they sit),
+                              TreeOfVoicesView.swift (the scene), BirdArt.swift (outlines and `Plumage.painted`, under
+                              V3.0's scientific names); ListenModel.expected / prepareExpected (#216).
                               ● Record / ● REC: ListenModel.toggleRecording (raw, 10 min cap, source "mic"); such a
                               recording is analysed when opened (Importer.analyseRecording, RecordingRecord.analyzedAt; #173).
                               ⇅ Flip: Listen/Flip.swift turns the window's root view 180° while listening; ContentView swaps

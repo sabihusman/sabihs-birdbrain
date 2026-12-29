@@ -8,6 +8,8 @@ import SwiftUI
 /// - Focus (first run): the big Start page once a day until the first Start; after it, one large card for the latest
 ///   bird with "Earlier birds (N)" under it, and the controls pinned above the tab bar (the Start bar, or the
 ///   listening panel).
+/// - Tree (the iPhone's own, #216): the tree of voices, today's birds in colour among the pale ones to expect, the
+///   controls above the tab bar as in Focus, everything else under the tree.
 /// - BirdAmp (approved members): the Winamp-style player, confidence window and playlist (`BirdAmpView`).
 struct ListenView: View {
     let model: ListenModel
@@ -141,7 +143,11 @@ struct ListenView: View {
         GeometryReader { geo in
             ScrollView {
                 VStack(spacing: Metrics.s3) {
-                    if layout == .focus { focusContent(geo) } else { consolidatedContent(geo) }
+                    switch layout {
+                    case .focus: focusContent(geo)
+                    case .tree: treeContent(geo)
+                    default: consolidatedContent(geo)
+                    }
                     credit.id("credit")
                 }
                 .coordinateSpace(.named("listen"))
@@ -160,14 +166,14 @@ struct ListenView: View {
 
     /// The layout button at the bottom right, and in Focus the controls above the tab bar under it.
     @ViewBuilder private var bottomBar: some View {
-        let focusBar = layout == .focus && !focusIntro
+        let focusBar = layout == .tree || (layout == .focus && !focusIntro)
         if showsLayoutButton || focusBar {
             VStack(alignment: .trailing, spacing: Metrics.s2) {
                 if showsLayoutButton { layoutButton.frame(maxWidth: .infinity, alignment: .trailing) }
                 if focusBar {
                     // The 3 s bubble after Start, above Focus's low panel, pointing down at ⇅ Flip (#174).
                     if model.isActive && Flip.shared.hintShowing { FlipHint(pointsUp: false).padding(.trailing, Metrics.s2) }
-                    if model.isActive { listeningPanel } else { startBar }
+                    if model.isActive { listeningPanel(compact: layout == .tree) } else { startBar }
                 }
             }
             .padding(.horizontal, Metrics.s3)
@@ -180,7 +186,7 @@ struct ListenView: View {
     @ViewBuilder private func consolidatedContent(_ geo: GeometryProxy) -> some View {
         let hasResults = model.isActive || !model.heard.isEmpty || !model.notUsual.isEmpty
         if model.isActive {
-            listeningPanel.id("panel")
+            listeningPanel().id("panel")
                 // The 3 s bubble after Start, under Consolidated's panel, pointing up (#174); it covers, never pushes.
                 .overlay(alignment: .bottomTrailing) {
                     if Flip.shared.hintShowing {
@@ -218,6 +224,21 @@ struct ListenView: View {
             results(earlierOpen ? Array(model.heard.dropFirst()) : [], hint: false).id("results")
             Spacer(minLength: 0)
         }
+        howItWorks(geo)
+    }
+
+    /// The tree of voices fills the page; the location line shows under it, so the page reads as one that scrolls.
+    @ViewBuilder private func treeContent(_ geo: GeometryProxy) -> some View {
+        if [.denied].contains(model.state) || isFailed {
+            readyCard(showsButton: false).id("ready")
+        }
+        let placed = !model.expected.isEmpty || LocationService.shared.filterLocation != nil
+        TreeOfVoicesView(model: model, height: max(430, geo.size.height - (placed ? 44 : 110)))
+            .padding([.horizontal, .top], -Metrics.s3)
+            .id("tree")
+        if model.isActive || !model.notUsual.isEmpty { locationLine.id("location") }
+        if model.state == .idle { statusLine.frame(maxWidth: .infinity, alignment: .leading) }
+        results(model.heard).id("results")
         howItWorks(geo)
     }
 
@@ -385,8 +406,9 @@ struct ListenView: View {
     // MARK: Listening
 
     /// The darker panel shown only while the microphone is on.
-    private var listeningPanel: some View {
-        VStack(alignment: .leading, spacing: Metrics.s3) {
+    /// `compact`: the tree's, without the advice under the meter, so the tree keeps its room.
+    private func listeningPanel(compact: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: compact ? Metrics.s2 : Metrics.s3) {
             HStack(spacing: 8) {
                 Circle().fill(model.state == .interrupted ? palette.warn : palette.live).frame(width: 10, height: 10)
                 if model.startedAt != nil {
@@ -398,6 +420,7 @@ struct ListenView: View {
                     Text("Starting…")
                 }
                 Spacer()
+                if compact, let c = model.conditions, c.label != .good { Text(c.title).font(.subheadline.bold()).foregroundStyle(palette.warn) }
                 FlipButton(tint: palette.onPanel)
             }
             .font(.title3)
@@ -405,10 +428,12 @@ struct ListenView: View {
                 .frame(height: 10)
                 .accessibilityLabel("Sound level")
                 .accessibilityValue("\(Int(model.meter * 100)) percent")
-            conditionsLine
-            Text(model.state == .interrupted ? "Another app has the microphone; listening carries on when it lets go."
-                                             : "Keeps listening with the screen off.")
-                .font(.subheadline).foregroundStyle(palette.onPanel.opacity(0.8))
+            if !compact { conditionsLine }
+            if !compact || model.state == .interrupted {
+                Text(model.state == .interrupted ? "Another app has the microphone; listening carries on when it lets go."
+                                                 : "Keeps listening with the screen off.")
+                    .font(.subheadline).foregroundStyle(palette.onPanel.opacity(0.8))
+            }
             HStack(spacing: Metrics.s2) {
                 Button { model.stop() } label: {
                     Text("Stop listening").font(.title3.weight(.semibold))
@@ -420,7 +445,7 @@ struct ListenView: View {
             }
         }
         .foregroundStyle(palette.onPanel)
-        .padding(Metrics.s4)
+        .padding(compact ? Metrics.s3 : Metrics.s4)
         .background(RoundedRectangle(cornerRadius: Metrics.cardRadius).fill(palette.panel))
     }
 

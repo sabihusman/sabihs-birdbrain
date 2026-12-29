@@ -8,8 +8,8 @@ import Testing
 /// `effectiveLayout`, `src/ui/birdamp/library.ts`, `lcd.ts`, `windows.ts`; DECISIONS.md #110, #111, #172).
 struct ListenLayoutTests {
     @Test func birdAmpIsForApprovedMembersOnly() {
-        #expect(ListenLayout.offered(approved: false) == [.consolidated, .focus])
-        #expect(ListenLayout.offered(approved: true) == [.consolidated, .focus, .birdamp])
+        #expect(ListenLayout.offered(approved: false) == [.consolidated, .focus, .tree])
+        #expect(ListenLayout.offered(approved: true) == [.consolidated, .focus, .tree, .birdamp])
         #expect(ListenLayout.effective(.birdamp, approved: false) == .focus)
         #expect(ListenLayout.effective(.birdamp, approved: true) == .birdamp)
         #expect(ListenLayout.effective(.consolidated, approved: false) == .consolidated)

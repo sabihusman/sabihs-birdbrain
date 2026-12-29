@@ -75,6 +75,8 @@ final class ListenModel {
     private(set) var notUsual: [HeardBird] = []
     /// The location model's confidences for the phone's position and this week; `nil` = no location, no filter.
     private(set) var locationConfidences: [Float]?
+    /// The birds to expect here this week, most likely first: the tree of voices' pale birds (#216).
+    private(set) var expected: [TreeOfVoices.Expected] = []
     /// The BirdNET week the filter was worked out for.
     private(set) var filterWeek: Int?
     /// Where it was worked out (on this phone only, for the checks while listening, #199).
@@ -169,6 +171,8 @@ final class ListenModel {
         }
         do {
             try await loadModel()
+            // Scores worked out with the other model belong to another list of birds (#216).
+            if let scores = locationConfidences, scores.count != allSpecies.count { locationConfidences = nil }
             windowCount = 0
             skipped = 0
             current = []
@@ -272,6 +276,17 @@ final class ListenModel {
         }
     }
 
+    /// The tree of voices shows the birds to expect before listening starts (#216): loads the model and works out the
+    /// filter for a picked place or, when location is already allowed, the phone's; it never asks for location.
+    func prepareExpected() async {
+        guard !isActive, state != .paused, location.picked != nil || location.isAllowed else { return }
+        guard (try? await loadModel()) != nil, !isActive, let here = await place(), !isActive else { return }
+        if locationConfidences?.count != allSpecies.count
+            || LocationRefresh.needsRefilter(from: filterPlace, weekThen: filterWeek, to: here, weekNow: BirdNETWeek.of(.now)) {
+            await runFilter(at: here)
+        }
+    }
+
     private func startLocationChecks() {
         refreshTask?.cancel()
         refreshTask = Task { [weak self] in
@@ -305,6 +320,8 @@ final class ListenModel {
         }
         if case .success(let confidences) = result {
             locationConfidences = confidences
+            expected = TreeOfVoices.expected(confidences, species: classifier.species,
+                                             level: host.tag == "v2.4" ? TreeOfVoices.likelyV24 : TreeOfVoices.likely, rename: { BirdNames.v3($0) })
             filterWeek = week
             filterPlace = here
         }
