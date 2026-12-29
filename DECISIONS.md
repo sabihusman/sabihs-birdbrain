@@ -5437,7 +5437,7 @@ flight route"); his Apple Developer Program membership (Individual) became activ
   function names. It does not stop the upload.
 - **Checked:** 177 iPhone tests pass; the exported app is signed "Apple Distribution" and contains the manifest.
 - **Uploaded:** version 1.0 build 1 on Dec 24, 2026 (approved for outside testers, in use since Dec 25); build 2 on
-  Dec 28, 2026, with the portrait lock (#215).
+  Dec 28, 2026, with the portrait lock (#215); build 3 on Dec 29, 2026, with the tree of voices (#216).
 
 ## 215. Portrait only while listening (iPhone)
 
@@ -5450,6 +5450,8 @@ Dec 28, 2026. Sabih: the iPhone app gets stuck sideways when the phone is flippe
   sideways brings it upright. After Stop the app turns with the phone again. An iPad always turns.
 - **Tests:** `BirdbrainUITests.staysInPortraitWhileListening` tips the simulator both ways and upside down, flipped and
   not, and failed before the change with the screen left sideways; `ListenLayoutTests.portraitOnlyWhileListening`.
+  Dec 29: it starts listening through the widget's link, because XCTest works out wrong positions for touches while the
+  simulator is sideways and its tap could miss the button (a real tap there works).
 
 ## 216. The tree of voices (iPhone)
 
@@ -5468,7 +5470,7 @@ its first screen: a tree full of pale birds, one for each bird to expect, that t
   several listens and starts afresh at midnight. With more birds than places the newest stay and the rest are counted
   ("3 more in Sightings").
 - **The drawings (`Listen/BirdArt.swift`):** eight outlines chosen by the last word of the English name, drawn in code.
-  148 birds, those most often expected in the American Midwest, have their own plumage; every other bird gets its
+  148 birds, those most often expected in the American Midwest, have their own plumage (227 since #217); every other bird gets its
   species colour. The card under the tree shows the bird's photo.
 - **The scene:** sunrise in light, moon and stars in dark; leaves by season and hemisphere, bare with snow in winter,
   always in leaf in the tropics. Rings around a bird while it calls (still with Reduce Motion).
@@ -5481,3 +5483,26 @@ its first screen: a tree full of pale birds, one for each bird to expect, that t
   painted name is in V3.0's list).
 - **Not done:** the rest of the redesign (pointing at a bird, friends' phones, the continent map, and so on). How fast
   the birds appear on a real iPhone is not measured.
+
+## 217. The birds' year (iPhone)
+
+Dec 29, 2026. The second screen of the redesign (#216), after Sabih's "Start the season screen after build 3 is uploaded":
+which birds are on their way, which are about to go, and each one's year.
+
+- **Where:** "The year" at the top right of the tree of voices opens `Season/SeasonPage.swift`. Only from there for now.
+- **How it is worked out (`Season/SeasonYear.swift`):** the location model is asked for all 48 BirdNET weeks at the filter's
+  place, on the phone, offline (48 runs took about a quarter of a second on a Mac; not timed on an iPhone), one week at a
+  time so a listen's windows get their turn. A bird is here in the weeks it scores what the tree expects birds from (25%, V2.4 5%), so
+  the number of birds is the tree's. Gaps of one week are closed and stays of one dropped.
+- **Which birds come and go:** those whose score rises to 1.6 times that line and falls to 0.6 of it. Without the first
+  rule Golden Eagle "arrived" in Iowa in January for going from 23% to 28%. Central Iowa: 160 visitors, 51 birds all year.
+- **The year starts now, at the left.** A list of "the next few weeks" would have been empty: in late December one bird
+  arrives in eight weeks. So Arriving and Leaving list every visitor in order, by week, and the hill of the year (birds to
+  expect each week, coloured by season) can be dragged or tapped to look from another week. A swipe up from the hill
+  still scrolls (`SidewaysPan`).
+- **Words:** a BirdNET week is a quarter of a month: "early April", "mid-April", "late April", "the end of April". The page
+  says it is an estimate.
+- **Drawings:** 79 more painted birds (227), so all of central Iowa's visitors have their own plumage; here an unpainted
+  bird is a plain outline in its species colour.
+- **Tests:** `SeasonYearTests` (stays over New Year, who is next from any week, words, and both real models for central Iowa:
+  the tree's numbers, Barn Swallow and Baltimore Oriole in spring, juncos gone by May).
