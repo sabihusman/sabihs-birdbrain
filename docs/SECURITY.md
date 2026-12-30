@@ -303,3 +303,16 @@ stop is a failure the chain falls back from. `ANTHROPIC_API_KEY` lives only in
 at startup. No new outbound host for the app: the server calls
 `api.anthropic.com` (Nginx and the CSP are unaffected; the CSP covers only
 the app's own requests).
+
+## Ask guardrails, second review (2026-12-29)
+
+DECISIONS.md #221. Supersedes the table's LLM01, LLM06 and LLM10 notes where they differ:
+
+- **LLM01:** the fence filter now removes invisible characters first and repeats until no tag is left (nested and
+  control-character spellings used to survive); forged section labels are defused; the question is declared untrusted in the
+  instruction. Residual, as before: wording cannot stop every injection; the small blast radius is the control.
+- **LLM06:** a hard monthly cap for Claude (`ANTHROPIC_MONTHLY_CAP_USD`) beside Gemini's; the daily limits hold for questions
+  sent at the same moment; the per-minute limit is per account as well as per address. Calls already under way when a cap is
+  reached still finish, so a month can end a few cents over.
+- **LLM10:** links, email addresses and invisible characters are removed from answers.
+- **Off-topic use:** a fixed reply replaces the model's words; it still counts against the member's daily limit.

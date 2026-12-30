@@ -12,10 +12,14 @@ import { ProviderError } from './providers/ollama.js';
  * is left, to the generic "busy" answer. After each call the 50 % and 100 %
  * thresholds are checked and the admin is mailed once per level per UTC
  * month. The cap is read from GEMINI_MONTHLY_CAP_USD; 0 means Gemini is never
- * called. Nothing here is on the public /health endpoint.
+ * called. Claude has the same guard with ANTHROPIC_MONTHLY_CAP_USD (#221). Nothing here is on the public /health endpoint.
  */
+export type CappedProvider = 'gemini' | 'anthropic';
+
 export interface CapGuardOptions {
-  costs: AskCostStore;
+  costs: Pick<AskCostStore, 'monthSpendMicros' | 'markAlert'>;
+  /** Named on the log lines; Gemini when absent. */
+  provider?: CappedProvider;
   /** USD; converted to micro-dollars. */
   capUsd: number;
   /** Sends the alert mail; failures are logged, never thrown into a member's request. */
@@ -30,12 +34,13 @@ export function capMicrosOf(capUsd: number): number {
   return Math.round(capUsd * 1_000_000);
 }
 
-export function createGeminiCapGuard(generate: Generator, opts: CapGuardOptions): Generator {
+export function createCapGuard(generate: Generator, opts: CapGuardOptions): Generator {
+  const provider = opts.provider ?? 'gemini';
   const log = opts.log ?? ((line: string) => console.info(line));
   const now = opts.now ?? (() => new Date());
   const capMicros = capMicrosOf(opts.capUsd);
   const sendOne = async (level: CapAlertLevel, status: { month: string; spentMicros: number; capMicros: number }): Promise<void> => {
-    log(`[cap] gemini month=${status.month} spent_usd=${formatUsd(status.spentMicros)} cap_usd=${formatUsd(status.capMicros)} alert=${level}%`);
+    log(`[cap] ${provider} month=${status.month} spent_usd=${formatUsd(status.spentMicros)} cap_usd=${formatUsd(status.capMicros)} alert=${level}%`);
     try {
       await opts.sendAlert?.(level, status);
     } catch (err) {
@@ -56,19 +61,31 @@ export function createGeminiCapGuard(generate: Generator, opts: CapGuardOptions)
     const at = now();
     const spent = opts.costs.monthSpendMicros(at);
     if (spent >= capMicros) {
-      log(`[cap] gemini skipped month=${at.toISOString().slice(0, 7)} spent_usd=${formatUsd(spent)} cap_usd=${formatUsd(capMicros)}`);
+      log(`[cap] ${provider} skipped month=${at.toISOString().slice(0, 7)} spent_usd=${formatUsd(spent)} cap_usd=${formatUsd(capMicros)}`);
       throw new ProviderError('cap');
     }
-    const answer = await generate(input);
-    await checkAlerts();
-    return answer;
+    try {
+      return await generate(input);
+    } finally {
+      // Also after a failure: a refused or cut-off call is billed too.
+      await checkAlerts();
+    }
   };
 }
 
+export const createGeminiCapGuard = createCapGuard;
+
 /** Subject and body of the admin alert; counts and amounts only, no questions. */
-export function capAlertMail(level: CapAlertLevel, status: { month: string; spentMicros: number; capMicros: number }): { subject: string; body: string } {
+export function capAlertMail(level: CapAlertLevel, status: { month: string; spentMicros: number; capMicros: number }, provider: CappedProvider = 'gemini'): { subject: string; body: string } {
   const spent = `$${(status.spentMicros / 1_000_000).toFixed(2)}`;
   const cap = `$${(status.capMicros / 1_000_000).toFixed(2)}`;
+  if (provider === 'anthropic') {
+    const what = level >= 100 ? `Claude cap reached for ${status.month}` : `Claude spend at ${level}% for ${status.month}`;
+    return {
+      subject: `${what}: ${spent} of ${cap}`,
+      body: `The estimated Claude spend for ${status.month} is ${spent} of the ${cap} monthly cap (ANTHROPIC_MONTHLY_CAP_USD).\n\n${level >= 100 ? 'Claude is now skipped for the rest of the month' : 'At the cap Claude is skipped for the rest of the month'}; bird questions then go to the next service in AI_PROVIDER_ORDER, if there is one.\n\nTo change the cap, set ANTHROPIC_MONTHLY_CAP_USD in /opt/birdbrain/.env and recreate the container.`,
+    };
+  }
   if (level >= 100) {
     return {
       subject: `Gemini cap reached for ${status.month}: ${spent} of ${cap}`,

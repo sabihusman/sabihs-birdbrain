@@ -31,6 +31,8 @@ export interface AnthropicOptions {
   model: string;
   timeoutMs?: number;
   client?: AnthropicMessagesClient;
+  /** Told of every call that may be billed, answered or not, for the monthly cap (#221). */
+  onBilled?: (promptTokens: number, answerTokens: number) => void;
 }
 
 export function createAnthropicGenerator(opts: AnthropicOptions): Generator {
@@ -47,16 +49,20 @@ export function createAnthropicGenerator(opts: AnthropicOptions): Generator {
         output_config: { effort: ANTHROPIC_EFFORT },
       });
     } catch (err) {
-      throw new ProviderError(classifyAnthropicError(err), err instanceof Anthropic.APIError ? err.status : undefined);
+      const kind = classifyAnthropicError(err);
+      // A call given up on may still finish and be billed: count the most it could have cost.
+      if (kind === 'timeout') opts.onBilled?.(Math.ceil((systemInstruction.length + prompt.length) / 3), ANTHROPIC_MAX_TOKENS);
+      throw new ProviderError(kind, err instanceof Anthropic.APIError ? err.status : undefined);
     }
+    const u = msg.usage;
+    const promptTokens = u.input_tokens + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
+    opts.onBilled?.(promptTokens, u.output_tokens);
     // Check the stop reason before reading the content: a refusal is a normal 200 response.
     if (msg.stop_reason === 'refusal') throw new ProviderError('refused');
     const text = msg.content
       .filter((b): b is Anthropic.TextBlock => b.type === 'text')
       .map((b) => b.text)
       .join('');
-    const u = msg.usage;
-    const promptTokens = u.input_tokens + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0);
     return {
       text,
       cut: msg.stop_reason === 'max_tokens' || msg.stop_reason === 'model_context_window_exceeded',

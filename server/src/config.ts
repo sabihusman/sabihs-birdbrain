@@ -32,6 +32,8 @@ const envSchema = z.object({
   ANTHROPIC_API_KEY: z.string().trim().min(1).optional(),
   ANTHROPIC_MODEL: z.string().trim().min(1).optional(),
   ANTHROPIC_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(20_000),
+  /** Hard monthly Claude spend cap in USD (UTC calendar month); 0 never calls Claude (DECISIONS.md #221). */
+  ANTHROPIC_MONTHLY_CAP_USD: z.coerce.number().min(0).default(5),
   /** eBird API 2.0 key (optional): without it /v1/ask answers without eBird sightings. Never logged. */
   EBIRD_API_KEY: z.string().trim().min(1).optional(),
   /**

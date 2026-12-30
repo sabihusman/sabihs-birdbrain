@@ -18,7 +18,7 @@ import { createProviderUsageStore, PROVIDER_SUMMARY_DAYS, type ProviderUsageStor
 import { createAnswerCache, type AnswerCache } from './answer-cache.js';
 import { createUsageStats, USAGE_RANGES, usageConfigFrom, UsageUnavailableError, type UsageStats } from './usage-stats.js';
 import type { AnswerBody } from './ask.js';
-import { COST_SUMMARY_DAYS, createAskCostStore, type AskCostStore } from './ask-cost.js';
+import { COST_SUMMARY_DAYS, createAskCostStore, type AskCostStore, type SpendStore } from './ask-cost.js';
 import { createUsageStore } from './db.js';
 import { EmailInvites, friendJoinedMail, joinInviteMail, type JoinedFriend } from './email-invites.js';
 import { BirdListStore, EARLIER_DEVICE_ID, TooManyDevicesError } from './bird-list.js';
@@ -52,6 +52,8 @@ export interface AppDeps {
   model: AnswerModel | null;
   /** Daily ask cost totals; main.ts shares one store with createGeminiModel. Created here when absent. */
   costs?: AskCostStore;
+  /** Claude's spend this month, for the admin's cost summary (#221). */
+  anthropicSpend?: SpendStore;
   /** Per-provider daily totals (DECISIONS.md #49); main.ts shares one store with the provider chain. Created here when absent. */
   providerUsage?: ProviderUsageStore;
   /** Answer cache; created here when absent. */
@@ -133,6 +135,7 @@ export function createApp(deps: AppDeps) {
   const authByIp = new RateLimiter(deps.limits?.ipPerWindow ?? 20, windowMs);
   const loginByEmail = new RateLimiter(deps.limits?.emailPerWindow ?? 6, windowMs);
   const askByIp = new RateLimiter(deps.limits?.askPerMinute ?? 10, 60 * 1000);
+  const askByUser = new RateLimiter(deps.limits?.askPerMinute ?? 10, 60 * 1000);
   // Admin page lives on the first allowed origin (the production front end).
   const signups = new SignupNotifier(mailer, config.adminEmail, `${config.allowedOrigins[0]}/#/admin/users`, deps.limits?.signupNotifyWindowMs, deps.now);
 
@@ -732,6 +735,7 @@ export function createApp(deps: AppDeps) {
       days: costs.summary(COST_SUMMARY_DAYS),
       // Monthly Gemini cap (#53): admin-only, never on /health.
       month: costs.monthStatus(Math.round(config.GEMINI_MONTHLY_CAP_USD * 1_000_000)),
+      anthropicMonth: deps.anthropicSpend?.monthStatus(Math.round(config.ANTHROPIC_MONTHLY_CAP_USD * 1_000_000)) ?? null,
       // Which provider answered (DECISIONS.md #49): one row per provider over the same window, with the configured model names.
       providerOrder: config.providerOrder,
       models: { ollama: config.OLLAMA_MODEL, gemini: config.GEMINI_MODEL, anthropic: config.ANTHROPIC_MODEL ?? null },
@@ -830,6 +834,8 @@ export function createApp(deps: AppDeps) {
     if (!askByIp.allow(`ip:${clientIp(c)}`)) return json(c, 429, { error: 'rate_limited' });
     const s = await sessionUser(c);
     if (!s) return json(c, 401, { error: 'unauthorized' });
+    // Per account too, so changing networks does not raise the pace (#221).
+    if (!askByUser.allow(s.user.id)) return json(c, 429, { error: 'rate_limited' });
     if (!deps.model) return json(c, 502, { error: 'model_unavailable' });
     let raw: unknown;
     try {

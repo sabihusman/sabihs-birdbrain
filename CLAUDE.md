@@ -208,6 +208,9 @@ Back end (`server/`, TypeScript, Hono + Better Auth + `node:sqlite`):
   Tests: `test/fake-ollama.ts`, `test/providers.test.ts`,
   `test/adversarial-ollama.test.ts`, `test/provider-usage.test.ts`.
   `docs/LIVE_HARDENING.md` is the checklist to run against the live server.
+- Ask guardrails (DECISIONS.md #221): `neutralizeFence` / `neutralizeLabels` / `OUT_OF_SCOPE` in `src/ask.ts`, `src/hardening/filters.ts`
+  on every answer, monthly caps in `src/gemini-cap.ts` (`createCapGuard`; Claude's spend in `createSpendStore`,
+  `ANTHROPIC_MONTHLY_CAP_USD`). Tests: `test/ask-guardrails.test.ts`; live probes: `npm run harden` (costs a few cents).
 - Server state (installed 2026-10-19 with `setup.sh` steps 1-8 on 95.216.159.93,
   which also hosts other projects that must never be touched; see
   `server/deploy/README.md`): `/opt/birdbrain/.env` sets `BIRDBRAIN_IMAGE_TAG=latest`,

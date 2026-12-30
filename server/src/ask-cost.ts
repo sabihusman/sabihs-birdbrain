@@ -150,3 +150,30 @@ export function describeCost(cost: number | null): string {
 
 /** The whole `[ask]` line for an answer served from the answer cache. */
 export const CACHE_HIT_LOG_LINE = '[ask] attempt=0 finish=CACHE prompt_tokens=0 answer_tokens=0 thinking_tokens=0 total_tokens=0 cost_usd=0.000000 cached=true';
+
+/** One provider's estimated spend per UTC month, for its monthly cap (Claude's, DECISIONS.md #221). Amounts only. */
+export interface SpendStore extends Pick<AskCostStore, 'monthSpendMicros' | 'monthStatus' | 'markAlert'> {
+  add(micros: number, now?: Date): void;
+}
+
+export function createSpendStore(db: DatabaseSync, provider: string): SpendStore {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS ask_provider_spend (month TEXT NOT NULL, provider TEXT NOT NULL, micros INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (month, provider));
+    CREATE TABLE IF NOT EXISTS ask_provider_alert (month TEXT NOT NULL, provider TEXT NOT NULL, level INTEGER NOT NULL, PRIMARY KEY (month, provider, level));
+  `);
+  const upsert = db.prepare('INSERT INTO ask_provider_spend (month, provider, micros) VALUES (?, ?, ?) ON CONFLICT(month, provider) DO UPDATE SET micros = micros + excluded.micros');
+  const one = db.prepare('SELECT micros FROM ask_provider_spend WHERE month = ? AND provider = ?');
+  const alerts = db.prepare('SELECT level FROM ask_provider_alert WHERE month = ? AND provider = ? ORDER BY level');
+  const alert = db.prepare('INSERT OR IGNORE INTO ask_provider_alert (month, provider, level) VALUES (?, ?, ?)');
+  const monthSpendMicros = (now = new Date()) => Number((one.get(utcMonth(now), provider) as { micros: number } | undefined)?.micros ?? 0);
+  return {
+    add: (micros, now = new Date()) => void upsert.run(utcMonth(now), provider, micros),
+    monthSpendMicros,
+    monthStatus(capMicros, now = new Date()) {
+      const spentMicros = monthSpendMicros(now);
+      const alertsSent = (alerts.all(utcMonth(now), provider) as Array<{ level: number }>).map((r) => Number(r.level) as CapAlertLevel);
+      return { month: utcMonth(now), spentMicros, capMicros, percent: capMicros > 0 ? Math.floor((spentMicros * 100) / capMicros) : 100, alertsSent };
+    },
+    markAlert: (level, now = new Date()) => Number(alert.run(utcMonth(now), provider, level).changes) === 1,
+  };
+}

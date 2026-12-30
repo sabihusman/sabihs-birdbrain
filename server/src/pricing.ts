@@ -137,6 +137,7 @@ export function formatUsd(micros: number | null): string {
 /**
  * Anthropic list prices, USD per 1,000,000 tokens, Claude API, from
  * https://platform.claude.com/docs/en/about-claude/pricing read on 2026-10-25 (DECISIONS.md #91):
+ *   Claude Fable 5.2 $8 / $40, Opus 5.6 $4 / $20, Sonnet 5.6 $2 / $10 (Sonnet 5.6's model page, read on 2026-12-29)
  *   Claude Sonnet 5.5  input $2,  output $10
  *   Claude Opus 5.5    input $4,  output $20
  *   Claude Haiku 5.5   input $0.10, output $0.50 (prompts up to 100,000 tokens; ours are ~2,000)
@@ -145,6 +146,9 @@ export function formatUsd(micros: number | null): string {
  */
 export const ANTHROPIC_PRICES_VERIFIED_ON = '2026-10-25';
 export const ANTHROPIC_PRICES: Readonly<Record<string, { inputPerM: number; outputPerM: number }>> = {
+  'claude-fable-5-2': { inputPerM: 8, outputPerM: 40 },
+  'claude-opus-5-6': { inputPerM: 4, outputPerM: 20 },
+  'claude-sonnet-5-6': { inputPerM: 2, outputPerM: 10 },
   'claude-sonnet-5-5': { inputPerM: 2, outputPerM: 10 },
   'claude-opus-5-5': { inputPerM: 4, outputPerM: 20 },
   'claude-haiku-5-5': { inputPerM: 0.1, outputPerM: 0.5 },
@@ -154,4 +158,10 @@ export const ANTHROPIC_PRICES: Readonly<Record<string, { inputPerM: number; outp
 export function anthropicCostMicros(model: string | undefined, promptTokens: number, answerTokens: number): number | null {
   const p = model ? ANTHROPIC_PRICES[model] : undefined;
   return p ? Math.round(promptTokens * p.inputPerM + answerTokens * p.outputPerM) : null;
+}
+
+/** The same for the monthly cap (#221), which must never miss a call: an unlisted model costs as much as the dearest listed one. */
+export function anthropicCappedCostMicros(model: string, promptTokens: number, answerTokens: number): number {
+  const known = anthropicCostMicros(model, promptTokens, answerTokens);
+  return known ?? Math.max(...Object.keys(ANTHROPIC_PRICES).map((m) => anthropicCostMicros(m, promptTokens, answerTokens) ?? 0));
 }
