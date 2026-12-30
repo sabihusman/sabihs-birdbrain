@@ -152,22 +152,38 @@ final class FlywayModel {
     /// Each tracked bird's 48 weeks at the listener's place.
     private(set) var curves: [String: [Float]] = [:]
     private(set) var tracks: [String: FlywayTrack] = [:]
-    /// The frames worked out, for every tracked bird.
-    private(set) var done: Set<Int> = []
     private(set) var home: CLLocationCoordinate2D?
     private(set) var failed = false
     /// Birds asked for that the location model has no answer for.
     private(set) var unknown: Set<String> = []
+    /// Every bird the map can show, once `prepareSearch` has run (#222).
+    private(set) var search: FlywaySearch?
+    /// The birds expected at the listener's place in some week of the year.
+    private(set) var near: Set<String> = []
     @ObservationIgnored private var scorer: Task<FlywayScorer, Error>?
 
-    func load(_ bird: Species?, at place: CLLocation?, now: Int) async {
+    private func loadScorer() async throws -> FlywayScorer {
+        let task = scorer ?? Task.detached { try FlywayScorer() }
+        scorer = task
+        do { return try await task.value } catch { scorer = nil; throw error }
+    }
+
+    func prepareSearch() async {
+        guard search == nil, let model = try? await loadScorer() else { return }
+        search = await Task.detached {
+            // Without V2.4's list only its American names are missing.
+            let old = Bundle.main.url(forResource: "labels", withExtension: "json")
+                .flatMap { try? Species.list(labelsJSON: Data(contentsOf: $0)) } ?? []
+            return FlywaySearch(model.species, old: old, renamed: BirdNames.shared?.v24ToV3 ?? [:])
+        }.value
+    }
+
+    /// `asked`: birds to show besides the place's visitors.
+    func load(_ asked: [Species], at place: CLLocation?, now: Int) async {
         failed = false
         do {
             guard let map = FlywayMap.shared else { throw CancellationError() }
-            let task = scorer ?? Task.detached { try FlywayScorer() }
-            scorer = task
-            let model: FlywayScorer
-            do { model = try await task.value } catch { scorer = nil; throw error }
+            let model = try await loadScorer()
 
             let here = place?.coordinate
             let covered = here.map { map.covers(latitude: $0.latitude, longitude: $0.longitude) } ?? false
@@ -175,7 +191,7 @@ final class FlywayModel {
             if moved {
                 // The place, its year and its curves change together at the end: a load given up half-way (a newer fix
                 // arrived) leaves nothing that looks finished.
-                year = nil; curves = [:]; home = nil
+                year = nil; curves = [:]; near = []; home = nil
                 if covered, let here {
                     let asks = (1...SeasonYear.weeks).map { FlywayScorer.Ask(latitude: here.latitude, longitude: here.longitude, week: $0) }
                     let birds = model.species
@@ -188,23 +204,21 @@ final class FlywayModel {
                     }.value
                     try Task.checkCancellation()
                     (year, curves, home) = (built, all, here)
+                    near = Set(all.filter { $0.value.contains { $0 >= TreeOfVoices.likely } }.keys)
                 }
             }
-            // One more bird costs nothing while its frames are worked out with the others'; later they all run again.
             var wanted = Set(year?.birds.map(\.scientific) ?? [])
-            if let bird { if model.row[bird.scientific] == nil { unknown.insert(bird.scientific) } else { wanted.insert(bird.scientific) } }
-            if !wanted.isSubset(of: Set(tracks.keys)) {
-                tracks = Dictionary(uniqueKeysWithValues: wanted.map { ($0, FlywayTrack()) })
-                done = []
-            }
-            let names = Array(tracks.keys), rows = names.map { model.row[$0]! }
-            for frame in FlywayTrack.order(from: now / FlywayTrack.weeksPerFrame) where !done.contains(frame) {
+            for bird in asked { if model.row[bird.scientific] == nil { unknown.insert(bird.scientific) } else { wanted.insert(bird.scientific) } }
+            for name in wanted where tracks[name] == nil { tracks[name] = FlywayTrack() }
+            // The model answers for every bird at once, so a frame costs the same for one bird as for all: each frame is
+            // asked for the birds that still lack it, and a bird added later leaves the others' years as they are.
+            for frame in FlywayTrack.order(from: now / FlywayTrack.weeksPerFrame) {
+                let names = tracks.filter { $0.value.scores[frame] == nil }.map(\.key), rows = names.map { model.row[$0]! }
+                guard !names.isEmpty else { continue }
                 let week = frame * FlywayTrack.weeksPerFrame + 1
                 let scores = try await model.scores(map.dots.map { .init(latitude: $0.latitude, longitude: $0.longitude, week: week) }, rows: rows)
                 try Task.checkCancellation()
-                guard Set(names) == Set(tracks.keys) else { return }
                 for (name, s) in zip(names, scores) { tracks[name]?.scores[frame] = s.map { UInt8(max(0, min(255, $0 * 255))) } }
-                done.insert(frame)
             }
         } catch {
             if !Task.isCancelled { failed = true }

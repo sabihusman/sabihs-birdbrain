@@ -1,14 +1,12 @@
 import SwiftData
 import SwiftUI
 
-/// Listen in the web app's three layouts (DECISIONS.md #40, #59, #83, #110; on the iPhone #156, #162, #172), picked
-/// with the "Layout: …" button or in Settings:
-/// - Consolidated: the Ready card with the big round button, the listening panel on top while the microphone is on,
-///   then a card per bird and "How BirdNET decides".
-/// - Focus (first run): the big Start page once a day until the first Start; after it, one large card for the latest
+/// Listen's layouts (DECISIONS.md #40, #59, #83, #110; on the iPhone #156, #162, #172, #223), picked with the
+/// "Layout: …" button or in Settings:
+/// - Focus: the big Start page once a day until the first Start; after it, one large card for the latest
 ///   bird with "Earlier birds (N)" under it, and the controls pinned above the tab bar (the Start bar, or the
 ///   listening panel).
-/// - Tree (the iPhone's own, #216): the tree of voices, today's birds in colour among the pale ones to expect, the
+/// - Tree (first run; the iPhone's own, #216): the tree of voices, today's birds in colour among the pale ones to expect, the
 ///   controls above the tab bar as in Focus, everything else under the tree.
 /// - BirdAmp (approved members): the Winamp-style player, confidence window and playlist (`BirdAmpView`).
 struct ListenView: View {
@@ -143,15 +141,14 @@ struct ListenView: View {
         LayoutButton(layout: layout, approved: ListenLayout.memberAccess(account), chosen: chosenLayout)
     }
 
-    /// Consolidated and Focus: one scrolling page.
+    /// The tree and Focus: one scrolling page.
     private var page: some View {
         GeometryReader { geo in
             ScrollView {
                 VStack(spacing: Metrics.s3) {
                     switch layout {
                     case .focus: focusContent(geo)
-                    case .tree: treeContent(geo)
-                    default: consolidatedContent(geo)
+                    default: treeContent(geo)
                     }
                     credit.id("credit")
                 }
@@ -188,30 +185,6 @@ struct ListenView: View {
         }
     }
 
-    @ViewBuilder private func consolidatedContent(_ geo: GeometryProxy) -> some View {
-        let hasResults = model.isActive || !model.heard.isEmpty || !model.notUsual.isEmpty
-        if model.isActive {
-            listeningPanel().id("panel")
-                // The 3 s bubble after Start, under Consolidated's panel, pointing up (#174); it covers, never pushes.
-                .overlay(alignment: .bottomTrailing) {
-                    if Flip.shared.hintShowing {
-                        FlipHint().padding(.trailing, Metrics.s2).fixedSize(horizontal: false, vertical: true).offset(y: 70)
-                    }
-                }
-                .zIndex(1)
-        } else {
-            // With nothing else on screen the Ready card takes the room, its button in the middle (#162).
-            readyCard(showsButton: true).frame(maxHeight: hasResults ? nil : .infinity).id("ready")
-            NightRow(log: model.log).id("night")
-        }
-        if hasResults {
-            locationLine.id("location")
-            results(model.heard).id("results")
-            Spacer(minLength: 0)
-        }
-        howItWorks(geo)
-    }
-
     @ViewBuilder private func focusContent(_ geo: GeometryProxy) -> some View {
         if focusIntro {
             readyCard(showsButton: true).frame(maxHeight: .infinity).id("ready")
@@ -220,7 +193,13 @@ struct ListenView: View {
             if [.denied].contains(model.state) || isFailed {
                 readyCard(showsButton: false).id("ready")
             }
-            locationLine.id("location")
+            // "Bird calendar" beside the location, no taller than it: a row of its own pushed the bird down (#223).
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Metrics.s2) { locationLine; yearButton() }
+                HStack(spacing: Metrics.s2) { locationLine; yearButton("Calendar") }
+                HStack(spacing: Metrics.s2) { locationLine; yearButton(nil) }
+            }
+            .id("location")
             focusLatest.id("latest")
             if !model.isActive && model.state != .paused { NightRow(log: model.log).id("night") }
             if !model.isActive && model.state == .idle { statusLine.frame(maxWidth: .infinity, alignment: .leading) }
@@ -233,6 +212,11 @@ struct ListenView: View {
             Spacer(minLength: 0)
         }
         howItWorks(geo)
+    }
+
+    private func yearButton(_ words: String? = "Bird calendar") -> some View {
+        YearButton(ink: palette.text, fill: palette.surface2, line: palette.line, words: words)
+            .padding(.vertical, -4) // a full-size target without a taller row
     }
 
     /// The tree of voices fills the page; the location line shows under it, so the page reads as one that scrolls.
@@ -333,6 +317,12 @@ struct ListenView: View {
             HStack(spacing: 12) {
                 Image(systemName: readyIcon).font(.title2).foregroundStyle(readyTint)
                 Text(readyTitle).font(.system(size: 32, weight: .bold)).foregroundStyle(palette.text)
+                    // "Ready" stays whole beside the button on a small iPhone.
+                    .lineLimit(readyTitle.contains(" ") ? nil : 1).minimumScaleFactor(0.7)
+                if focusIntro {
+                    Spacer(minLength: 0)
+                    yearButton()
+                }
             }
             Text(readyText).font(.title3).foregroundStyle(palette.muted)
             if model.state == .idle { statusLine }

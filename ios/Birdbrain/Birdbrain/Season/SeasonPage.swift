@@ -2,8 +2,35 @@ import CoreLocation
 import SwiftData
 import SwiftUI
 
-/// Where the tree's "The year" button goes.
+/// Where "Bird calendar" goes.
 struct SeasonLink: Hashable {}
+
+/// "Bird calendar", on the tree and in Focus (#223): to the birds' year here. Called "The year" until Sabih found that it
+/// did not say what the button does.
+struct YearButton: View {
+    let ink: Color, fill: Color
+    /// An outline where the button is nearly the colour behind it; the tree's sky is not.
+    var line = Color.clear
+    /// Shorter, or only the calendar (nil), where the words have no room.
+    var words: String? = "Bird calendar"
+
+    var body: some View {
+        NavigationLink(value: SeasonLink()) {
+            Group {
+                if let words { Label(words, systemImage: "calendar") } else { Image(systemName: "calendar") }
+            }
+                .font(.subheadline.weight(.bold)).lineLimit(1).fixedSize()
+                .foregroundStyle(ink)
+                .padding(.horizontal, 12).frame(minHeight: 36)
+                .background(Capsule().fill(fill))
+                .overlay(Capsule().stroke(line))
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityLabel("Bird calendar: birds arriving and leaving here")
+    }
+}
 
 /// The birds' year here (DECISIONS.md #217): how many birds to expect through the next twelve months, as a hill to drag
 /// along, and who arrives and who leaves next, each with its own curve. The year starts now, at the left.
@@ -43,7 +70,7 @@ struct SeasonPage: View {
             .frame(maxWidth: .infinity)
         }
         .background(palette.page)
-        .navigationTitle("The year here")
+        .navigationTitle("Bird calendar")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: Key(picked: service.picked, fix: service.location?.timestamp)) {
             if service.filterLocation == nil, service.isAllowed { _ = await service.currentLocation() }

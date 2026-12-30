@@ -8,21 +8,25 @@ import Testing
 /// `effectiveLayout`, `src/ui/birdamp/library.ts`, `lcd.ts`, `windows.ts`; DECISIONS.md #110, #111, #172).
 struct ListenLayoutTests {
     @Test func birdAmpIsForApprovedMembersOnly() {
-        #expect(ListenLayout.offered(approved: false) == [.consolidated, .focus, .tree])
-        #expect(ListenLayout.offered(approved: true) == [.consolidated, .focus, .tree, .birdamp])
-        #expect(ListenLayout.effective(.birdamp, approved: false) == .focus)
+        #expect(ListenLayout.offered(approved: false) == [.tree, .focus])
+        #expect(ListenLayout.offered(approved: true) == [.tree, .focus, .birdamp])
+        #expect(ListenLayout.effective(.birdamp, approved: false) == .tree)
         #expect(ListenLayout.effective(.birdamp, approved: true) == .birdamp)
-        #expect(ListenLayout.effective(.consolidated, approved: false) == .consolidated)
+        #expect(ListenLayout.effective(.focus, approved: false) == .focus)
         #expect(ListenLayout.focus.buttonText == "Layout: Focus")
     }
 
-    @Test func theChoiceIsKeptAndFocusComesFirst() throws {
+    @Test func theChoiceIsKeptAndTheTreeComesFirst() throws {
         let defaults = try #require(UserDefaults(suiteName: "layout-test-\(UUID())"))
+        #expect(AppSettings(defaults: defaults).listenLayout == .tree)
+        AppSettings(defaults: defaults).listenLayout = .focus
         #expect(AppSettings(defaults: defaults).listenLayout == .focus)
         AppSettings(defaults: defaults).listenLayout = .birdamp
         #expect(AppSettings(defaults: defaults).listenLayout == .birdamp)
-        defaults.set("dock", forKey: "birdbrain.listen.layout") // the web app's switched-off layout: not a choice here
-        #expect(AppSettings(defaults: defaults).listenLayout == .focus)
+        for off in ["dock", "consolidated"] { // switched off: not a choice here (#223)
+            defaults.set(off, forKey: "birdbrain.listen.layout")
+            #expect(AppSettings(defaults: defaults).listenLayout == .tree)
+        }
     }
 
     @Test func playlistRowsReadAsTheWebApps() {

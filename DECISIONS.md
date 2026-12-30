@@ -5607,3 +5607,35 @@ memory, the key only on the server, daily limits, answers shown as plain text. W
 
 What stays true: no wording stops every injection. The limits outside the model are the real protection: a fooled model can only
 give one member one wrong plain-text answer. Tests: `server/test/ask-guardrails.test.ts`; probes H14 to H16 in `npm run harden`.
+
+## 222. The migration map: find a bird by name (iPhone)
+
+Dec 29, 2026. Sabih: "there should be a search feature for picking birds". The row under the map (#218) held only the birds that
+visit the listener's place.
+
+- **"Search" stays at the left of the row** while the birds scroll past it. It opens a sheet: type a name, tap a bird, and the map
+  shows it. Birds found stay at the front of the row while the page is open. With nothing typed the sheet lists the birds near
+  you at some time of year; with a name, those come first and the rest of the world's under "Elsewhere". All 9,560 birds the
+  location model knows can be found (`Season/FlywaySearch.swift`).
+- **American names work:** V3.0's list says "Sand Martin" and "Rough-legged Buzzard". V2.4's names for the same birds ("Bank
+  Swallow", "Rough-legged Hawk") find them too, and the row says "Also listed as Bank Swallow". Names shown stay V3.0's (#193).
+  Hyphens, apostrophes, capitals, gray / grey and the order of the words do not matter.
+- **A bird added later no longer starts the map again.** The location model answers for every bird at once, so each frame is asked
+  only for the birds that lack it; the visitors' years stay on screen.
+- **Speed:** names are compared as bytes, about 2 ms a letter typed on a Mac (0.3 s with Swift's own text search).
+- **Tests:** `FlywayTests` (names as people type them, and the app's real lists). `-birdbrain.debugFlyway YES` opens the map in debug
+  builds.
+
+## 223. Listen on the iPhone: the tree first, Consolidated off, "Bird calendar" on Focus
+
+Dec 29, 2026. Sabih: "Deactivate the Consolidated layout and make the tree one the default one that users land on".
+
+- **The tree (#216) is what Listen shows until another layout is picked** (`ListenLayout.standard`), after the first visit's welcome.
+  A phone that had Consolidated saved, or had never picked a layout, shows the tree. Focus and BirdAmp stay as choices, and
+  someone who picked BirdAmp and is not signed in as a member sees the tree, no longer Focus.
+- **Consolidated is gone from the iPhone's choices and code.** The web app is unchanged: it has no tree and keeps Consolidated.
+- **The button to "The year here" (#217) reads "Bird calendar"**, and so does the page: "The year" did not say what it opens
+  (Sabih).
+- **It is also on Focus** (`YearButton`): inside the Listen card, beside "Ready"; once the day's first Start has put
+  the card away, at the end of the location line, shortened to "Calendar", or to the picture alone, when the words do not fit. Not in a row of its own, which
+  pushed the card down (Sabih, the same night). BirdAmp has no such button.

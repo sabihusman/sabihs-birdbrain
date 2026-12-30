@@ -287,16 +287,17 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               3D view: Viz3D/ (Scene3D builds a web of glowing strips and lights from the spectrum and the
                               top birds' boxes, Renderer3D draws with Metal, shaders compiled from source; #165, #169, #170).
                               While the visuals are open Listen scrolls by the height a new bird card adds, so they hold still.
-                              Layouts: Listen/ListenLayout.swift (Consolidated, Focus, members' BirdAmp; "Layout: …" button
+                              Layouts: Listen/ListenLayout.swift (Tree, the default; Focus; members' BirdAmp; Consolidated is off on the iPhone, #223; "Layout: …" button
                               and sheet, Settings), Listen/BirdAmpView.swift + BirdAmpParts.swift (Winamp windows, pause;
                               `-birdbrain.debugBirdAmp YES` in debug builds offers it without an account; DECISIONS.md #172).
                               Tree layout: Listen/TreeOfVoices.swift (which birds are expected and where they sit),
                               TreeOfVoicesView.swift (the scene), BirdArt.swift (outlines and `Plumage.painted`, under
                               V3.0's scientific names); ListenModel.expected / prepareExpected (#216).
-                              The year (from the tree's "The year"): Season/SeasonYear.swift (the location model over 48 weeks,
+                              The year (from "Bird calendar" on the tree and Focus): Season/SeasonYear.swift (the location model over 48 weeks,
                               who arrives and leaves when) and SeasonPage.swift (#217).
                               Migration map: Season/FlywayMap.swift (the Americas' dots, `npx tsx scripts/export-ios-flyway.mts`),
-                              FlywayScores.swift (V3.0's location model in batches, its own session) and FlywayPage.swift (#218).
+                              FlywayScores.swift (V3.0's location model in batches, its own session), FlywayPage.swift (#218) and
+                              FlywaySearch.swift (find a bird by V3.0's or V2.4's name; `-birdbrain.debugFlyway YES`; #222).
                               Last night: Night/ (SunTimes.swift: sunset to an hour after sunrise; ListenLog.swift: when the
                               phone listened, StreamClock, NightClips; NightStory.swift: words and the reel; NightPage.swift);
                               ListenModel.start(night:) is silent and stops itself; `-birdbrain.debugNight YES` = made-up night (#219).

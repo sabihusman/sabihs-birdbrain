@@ -18,8 +18,8 @@ final class AppSettings {
         didSet { defaults.set(soundOnBird, forKey: Keys.sound) }
     }
 
-    /// How Listen is arranged (the web app's `listenLayout`; Focus on first run, #63). A BirdAmp choice is kept when
-    /// signed out and shows as Focus until an approved member signs in (`ListenLayout.effective`).
+    /// How Listen is arranged (the web app's `listenLayout`); the tree until another is picked (#223). A BirdAmp choice is
+    /// kept when signed out and shows as the tree until an approved member signs in (`ListenLayout.effective`).
     var listenLayout: ListenLayout {
         didSet { defaults.set(listenLayout.rawValue, forKey: Keys.layout) }
     }
@@ -84,7 +84,7 @@ final class AppSettings {
         lowCut = defaults.object(forKey: Keys.lowCut) as? Bool ?? true
         autoSaveClips = defaults.object(forKey: Keys.autoSave) as? Bool ?? true
         whyGrid = defaults.string(forKey: Keys.whyGrid).flatMap(Occlusion.Grid.init(rawValue:)) ?? .medium
-        listenLayout = defaults.string(forKey: Keys.layout).flatMap(ListenLayout.init(rawValue:)) ?? .focus
+        listenLayout = defaults.string(forKey: Keys.layout).flatMap(ListenLayout.init(rawValue:)) ?? .standard
         vibrateOnBird = defaults.object(forKey: Keys.vibrate) as? Bool ?? true
         soundOnBird = defaults.object(forKey: Keys.sound) as? Bool ?? true
     }

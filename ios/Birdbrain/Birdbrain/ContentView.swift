@@ -19,6 +19,8 @@ struct ContentView: View {
             NightDemo().environment(\.palette, eclipse.showsDark ? .dark : .light).preferredColorScheme(eclipse.showsDark ? .dark : .light)
         } else if EvidenceDemo.wanted {
             EvidenceDemo().environment(\.palette, eclipse.showsDark ? .dark : .light).preferredColorScheme(eclipse.showsDark ? .dark : .light)
+        } else if FlywayDemo.wanted {
+            FlywayDemo().environment(\.palette, eclipse.showsDark ? .dark : .light).preferredColorScheme(eclipse.showsDark ? .dark : .light)
         } else { shell }
         #else
         shell

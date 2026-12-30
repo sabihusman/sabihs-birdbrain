@@ -1,20 +1,21 @@
 import SwiftUI
 
-/// The Listen layouts (the web app's `ListenLayout`, DECISIONS.md #40, #59, #83, #110; on the iPhone #172):
-/// Consolidated (panel on top, results below), Focus (one big card for the latest bird, the controls above the tab
-/// bar), the iPhone's own Tree (the birds to expect today, coloured in as they are heard; #216) and, for approved
-/// members, BirdAmp (a Winamp-style player and playlist).
+/// The Listen layouts (the web app's `ListenLayout`, DECISIONS.md #40, #59, #83, #110; on the iPhone #172): the iPhone's
+/// own Tree (the birds to expect today, coloured in as they are heard; #216), Focus (one big card for the latest bird,
+/// the controls above the tab bar) and, for approved members, BirdAmp (a Winamp-style player and playlist). The web app's
+/// Consolidated is switched off here (#223): a phone that had it saved shows the tree.
 nonisolated enum ListenLayout: String, CaseIterable, Identifiable, Sendable {
-    case consolidated
-    case focus
     case tree
+    case focus
     case birdamp
+
+    /// What Listen shows until another is picked (#223).
+    static let standard = ListenLayout.tree
 
     var id: String { rawValue }
 
     var name: String {
         switch self {
-        case .consolidated: "Consolidated"
         case .focus: "Focus"
         case .tree: "Tree"
         case .birdamp: "BirdAmp"
@@ -24,7 +25,6 @@ nonisolated enum ListenLayout: String, CaseIterable, Identifiable, Sendable {
     /// The sheet's one line (the web app's `SHORT_DESCRIPTION`).
     var summary: String {
         switch self {
-        case .consolidated: "Panel on top, results below"
         case .focus: "One big card for the latest bird"
         case .tree: "Today’s birds, heard and expected"
         case .birdamp: "Winamp player + library"
@@ -36,10 +36,10 @@ nonisolated enum ListenLayout: String, CaseIterable, Identifiable, Sendable {
     /// The layouts this person may pick: BirdAmp only for approved members.
     static func offered(approved: Bool) -> [ListenLayout] { allCases.filter { approved || !$0.membersOnly } }
 
-    /// What Listen shows for a stored choice: BirdAmp falls back to Focus for anyone not approved, and the choice is
-    /// kept, so signing in brings it back (the web app's `effectiveLayout`).
+    /// What Listen shows for a stored choice: BirdAmp falls back to the tree for anyone not approved, and the choice is
+    /// kept, so signing in brings it back (the web app's `effectiveLayout`, which falls back to Focus).
     static func effective(_ chosen: ListenLayout, approved: Bool) -> ListenLayout {
-        chosen.membersOnly && !approved ? .focus : chosen
+        chosen.membersOnly && !approved ? standard : chosen
     }
 
     /// Whether this person may pick BirdAmp: an approved member, or in debug builds `-birdbrain.debugBirdAmp YES`, so
@@ -81,12 +81,7 @@ struct LayoutArt: View {
                     ctx.stroke(box(1, 1, 50, 71, 7), with: .color(palette.muted), lineWidth: max(1, 2 * scale))
                     let panel = GraphicsContext.Shading.color(palette.accent)
                     let row = GraphicsContext.Shading.color(palette.muted.opacity(0.55))
-                    if layout == .consolidated {
-                        ctx.fill(box(6, 8, 40, 20, 3), with: panel)
-                        ctx.fill(box(6, 33, 40, 8, 2), with: row)
-                        ctx.fill(box(6, 45, 40, 8, 2), with: row)
-                        ctx.fill(box(6, 57, 40, 4, 2), with: row)
-                    } else if layout == .tree {
+                    if layout == .tree {
                         var branches = Path()
                         for (from, to) in [((26, 52), (26, 14)), ((26, 40), (12, 30)), ((26, 32), (40, 22)), ((26, 46), (40, 40))] as [((CGFloat, CGFloat), (CGFloat, CGFloat))] {
                             branches.move(to: CGPoint(x: from.0 * scale, y: from.1 * scale))

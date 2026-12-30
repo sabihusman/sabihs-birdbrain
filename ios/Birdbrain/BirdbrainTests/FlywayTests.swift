@@ -84,21 +84,53 @@ struct FlywayTests {
     @Test @MainActor func aLoadGivenUpLeavesNothingHalfDone() async throws {
         let model = FlywayModel(), here = CLLocation(latitude: 41.6, longitude: -93.6)
         for wait in [0, 30, 120] {
-            let first = Task { await model.load(nil, at: here, now: 47) }
+            let first = Task { await model.load([], at: here, now: 47) }
             try await Task.sleep(for: .milliseconds(wait))
             first.cancel()
             await first.value
             #expect((model.home == nil) == (model.year == nil))
         }
-        await model.load(nil, at: here, now: 47)
-        #expect(model.home != nil && !model.failed && model.done.count == FlywayTrack.frames)
+        await model.load([], at: here, now: 47)
+        #expect(model.home != nil && !model.failed && model.tracks.values.allSatisfy { $0.scores.count == FlywayTrack.frames })
         #expect(model.year?.birds.count ?? 0 > 100)
         #expect(model.tracks["Icterus galbula"]?.scores.count == FlywayTrack.frames)
         // From its own page: a bird that is not one of the place's visitors joins them.
         #expect(model.tracks["Fratercula arctica"] == nil)
-        await model.load(Species(index: 0, scientific: "Fratercula arctica", common: "Atlantic Puffin", isBird: true), at: here, now: 47)
+        await model.load([Species(index: 0, scientific: "Fratercula arctica", common: "Atlantic Puffin", isBird: true)], at: here, now: 47)
         #expect(model.tracks["Fratercula arctica"]?.scores.count == FlywayTrack.frames && model.tracks["Icterus galbula"]?.scores.count == FlywayTrack.frames)
-        await model.load(Species(index: 0, scientific: "No bird", common: "No bird", isBird: true), at: here, now: 47)
+        await model.load([Species(index: 0, scientific: "No bird", common: "No bird", isBird: true)], at: here, now: 47)
         #expect(model.unknown == ["No bird"])
+    }
+
+    /// Typed names find birds as people type them, with American names where V3.0 has another.
+    @Test func findsBirdsByName() throws {
+        func bird(_ scientific: String, _ common: String) -> Species { Species(index: 0, scientific: scientific, common: common, isBird: true) }
+        let search = FlywaySearch([bird("Riparia riparia", "Sand Martin"), bird("Poecile atricapillus", "Black-capped Chickadee"),
+                                   bird("Leiothlypis peregrina", "Tennessee Warbler"), bird("Buteo plagiatus", "Grey Hawk"),
+                                   bird("Chordeiles minor", "Common Nighthawk"), bird("Botaurus exilis", "Least Bittern")],
+                                  old: [bird("Riparia riparia", "Bank Swallow"), bird("Ixobrychus exilis", "Least Bittern")],
+                                  renamed: ["Ixobrychus exilis": "Botaurus exilis"])
+        func names(_ typed: String, near: Set<String> = []) -> [String] { search.find(typed, near: near).elsewhere.map(\.species.common) }
+        #expect(names("black capped") == ["Black-capped Chickadee"] && names("  CHICKADEE ") == ["Black-capped Chickadee"])
+        #expect(names("warbler tenn") == ["Tennessee Warbler"] && names("leiothlypis") == ["Tennessee Warbler"])
+        #expect(names("gray hawk") == ["Grey Hawk"] && names("hawk") == ["Grey Hawk", "Common Nighthawk"])
+        #expect(names("penguin").isEmpty && names("").isEmpty)
+        #expect(search.find("bank sw", near: []).elsewhere.first?.also == "Bank Swallow")
+        #expect(search.find("sand", near: []).elsewhere.first?.also == nil && search.find("least", near: []).elsewhere.first?.also == nil)
+        let split = search.find("a", near: ["Riparia riparia"])
+        #expect(split.near.map(\.species.common) == ["Sand Martin"] && !split.elsewhere.contains { $0.id == "Riparia riparia" })
+        #expect(search.find(" ", near: ["Riparia riparia"]).near.count == 1)
+    }
+
+    /// The app's own lists: American names find V3.0's birds, and every bird found is one the map can work out.
+    @Test @MainActor func searchKnowsTheRealBirds() async throws {
+        let model = FlywayModel()
+        await model.prepareSearch()
+        let search = try #require(model.search), scorer = try FlywayScorer()
+        for (typed, scientific) in [("bank swallow", "Riparia riparia"), ("rough-legged hawk", "Buteo lagopus"), ("american robin", "Turdus migratorius"),
+                                    ("atlantic puffin", "Fratercula arctica")] {
+            #expect(search.find(typed, near: []).elsewhere.first?.id == scientific, "\(typed)")
+        }
+        #expect(search.find("a", near: []).elsewhere.allSatisfy { scorer.row[$0.id] != nil })
     }
 }
