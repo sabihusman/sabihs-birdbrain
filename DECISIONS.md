@@ -5639,3 +5639,24 @@ Dec 29, 2026. Sabih: "Deactivate the Consolidated layout and make the tree one t
 - **It is also on Focus** (`YearButton`): inside the Listen card, beside "Ready"; once the day's first Start has put
   the card away, at the end of the location line, shortened to "Calendar", or to the picture alone, when the words do not fit. Not in a row of its own, which
   pushed the card down (Sabih, the same night). BirdAmp has no such button.
+
+## 224. Listen on the iPhone: what the first night turned up
+
+Dec 30, 2026. Sabih listened through the night (7 h 17 min) and sent a picture of Listen in the morning: "this whole line and button
+is confusing". The same picture showed "The microphone could not start again: Session activation failed".
+
+- **Birds held back are one row, "3 birds not usual here · Show"**, and their list opens right under it. It was a chip reading "Not
+  usual here: 3 · hide Allow in Settings", and in Focus its "show" opened a list below the large bird card, out of sight. The row
+  shows while listening or when birds are held back; otherwise the line at the bottom says what the filter does. BirdAmp keeps its own.
+- **"Bird calendar" is a row with words** in Focus once birds are on show, in place of a calendar picture beside that chip. In the
+  Listen card it stays the button of #223.
+- **"Allow in Settings" was wrong.** In the background iOS answers "denied" to an app allowed "While Using", and the app took that for
+  the listener's refusal. Only the permission itself counts now (`LocationService.isRefused`).
+- **An alarm or a call no longer ends a listen.** iOS refuses a background app a session that would silence others (`cannotInterruptOthers`,
+  "!int"), and the app tried once and gave up. Now it asks for a session that shares the sound (`.playAndRecord`, `.mixWithOthers`), tries
+  again after 1, 2, 4 … 30 seconds, and at once when Birdbrain is back on screen (`MicrophoneCapture.retryNow`). iOS lets it try in the
+  background for about half a minute. Until then Listen says that something else has the microphone, and the listen, its birds and its
+  clock stay.
+- **Tried on Sabih's iPhone the same day:** a timer rang while the phone was locked and listening; on opening Birdbrain afterwards it said
+  "Listening", no longer "Problem". **Not known yet:** whether the microphone came back while the phone was still locked, or only on opening the app.
+- **Tests:** `MicrophoneRetryTests`, `LocationBannerTests`. `-birdbrain.debugHeld YES` shows the row over made-up birds in debug builds.
