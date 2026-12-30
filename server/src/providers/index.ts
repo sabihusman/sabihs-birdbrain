@@ -1,6 +1,7 @@
 import { finishCutAnswer, type AnswerModel, type GenAiClient, type GeneratedAnswer, type Generator } from '../ask.js';
-import type { AskCostStore, CapAlertLevel } from '../ask-cost.js';
-import { capAlertMail, createGeminiCapGuard } from '../gemini-cap.js';
+import type { AskCostStore, CapAlertLevel, SpendStore } from '../ask-cost.js';
+import { capAlertMail, createCapGuard, createGeminiCapGuard, type CappedProvider } from '../gemini-cap.js';
+import { anthropicCappedCostMicros } from '../pricing.js';
 import type { Mailer } from '../mailer.js';
 import type { Config, ProviderName } from '../config.js';
 import type { ProviderUsageStore } from '../provider-usage.js';
@@ -74,6 +75,8 @@ export interface ChainDeps {
   log?: (line: string) => void;
   /** Gemini's billed calls and estimated spend (#48); with it the monthly cap (#53) is enforced. */
   costs?: AskCostStore;
+  /** Claude's estimated spend; with it ANTHROPIC_MONTHLY_CAP_USD is enforced (#221). */
+  anthropicSpend?: SpendStore;
   providerUsage?: ProviderUsageStore;
   /** For the 50 % / 100 % cap alerts to the admin; without a mailer the alerts are only logged. */
   mailer?: Mailer;
@@ -84,7 +87,7 @@ export interface ChainDeps {
 
 export type ChainConfig = Pick<
   Config,
-  'providerOrder' | 'OLLAMA_API_KEY' | 'OLLAMA_MODEL' | 'OLLAMA_TIMEOUT_MS' | 'GEMINI_API_KEY' | 'GEMINI_MODEL' | 'GEMINI_MONTHLY_CAP_USD' | 'ANTHROPIC_API_KEY' | 'ANTHROPIC_MODEL' | 'ANTHROPIC_TIMEOUT_MS'
+  'providerOrder' | 'OLLAMA_API_KEY' | 'OLLAMA_MODEL' | 'OLLAMA_TIMEOUT_MS' | 'GEMINI_API_KEY' | 'GEMINI_MODEL' | 'GEMINI_MONTHLY_CAP_USD' | 'ANTHROPIC_API_KEY' | 'ANTHROPIC_MODEL' | 'ANTHROPIC_TIMEOUT_MS' | 'ANTHROPIC_MONTHLY_CAP_USD'
 >;
 
 /**
@@ -131,8 +134,7 @@ export function configuredProviders(config: ChainConfig, deps: ChainDeps = {}): 
     } else if (name === 'gemini') {
       providers.push({ name, generate: geminiWithCap(config, deps, log) });
     } else {
-      // loadConfig refuses a key without ANTHROPIC_MODEL, so the model is set here.
-      providers.push({ name, generate: createAnthropicGenerator({ apiKey: config.ANTHROPIC_API_KEY!, model: config.ANTHROPIC_MODEL!, timeoutMs: config.ANTHROPIC_TIMEOUT_MS, client: deps.anthropicClient }) });
+      providers.push({ name, generate: anthropicWithCap(config, deps, log) });
     }
   }
   return providers;
@@ -148,8 +150,21 @@ function geminiWithCap(config: ChainConfig, deps: ChainDeps, log: (line: string)
   return createGeminiCapGuard(generate, { costs, capUsd: config.GEMINI_MONTHLY_CAP_USD, sendAlert, log, now: deps.now });
 }
 
-async function sendCapMail(mailer: Mailer, adminEmail: string, level: CapAlertLevel, status: { month: string; spentMicros: number; capMicros: number }): Promise<void> {
-  const m = capAlertMail(level, status);
+/** The Claude provider behind its own monthly cap (#221), when a spend store is present. */
+function anthropicWithCap(config: ChainConfig, deps: ChainDeps, log: (line: string) => void): Generator {
+  const { anthropicSpend: spend, mailer, adminEmail } = deps;
+  // loadConfig refuses a key without ANTHROPIC_MODEL, so the model is set here.
+  const model = config.ANTHROPIC_MODEL!;
+  const onBilled = spend ? (promptTokens: number, answerTokens: number) => spend.add(anthropicCappedCostMicros(model, promptTokens, answerTokens), deps.now?.()) : undefined;
+  const generate = createAnthropicGenerator({ apiKey: config.ANTHROPIC_API_KEY!, model, timeoutMs: config.ANTHROPIC_TIMEOUT_MS, client: deps.anthropicClient, onBilled });
+  if (!spend) return generate;
+  const sendAlert = mailer && adminEmail ? (level: CapAlertLevel, status: { month: string; spentMicros: number; capMicros: number }) => sendCapMail(mailer, adminEmail, level, status, 'anthropic') : undefined;
+  log(`[startup] anthropic monthly cap: $${config.ANTHROPIC_MONTHLY_CAP_USD.toFixed(2)} (ANTHROPIC_MONTHLY_CAP_USD)`);
+  return createCapGuard(generate, { provider: 'anthropic', costs: spend, capUsd: config.ANTHROPIC_MONTHLY_CAP_USD, sendAlert, log, now: deps.now });
+}
+
+async function sendCapMail(mailer: Mailer, adminEmail: string, level: CapAlertLevel, status: { month: string; spentMicros: number; capMicros: number }, provider: CappedProvider = 'gemini'): Promise<void> {
+  const m = capAlertMail(level, status, provider);
   await mailer.send({ to: adminEmail, subject: `[Birdbrain] ${m.subject}`, text: m.body });
 }
 

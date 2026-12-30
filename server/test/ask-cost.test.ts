@@ -97,7 +97,7 @@ describe('answer cache', () => {
   it('normalises questions (case, whitespace, punctuation, length) into a region-independent key', () => {
     expect(normalizeQuestion('  What does it EAT?!  ')).toBe('what does it eat');
     expect(normalizeQuestion('what\n does   it eat')).toBe('what does it eat');
-    expect(normalizeQuestion('x'.repeat(300))).toHaveLength(200);
+    expect(normalizeQuestion('x'.repeat(600))).toHaveLength(500);
     expect(answerCacheKey('Turdus merula', 'What does it eat?')).toBe(answerCacheKey('turdus merula ', 'what does it eat'));
     expect(answerCacheKey('Turdus merula', 'What does it eat?')).not.toBe(answerCacheKey('Parus major', 'What does it eat?'));
     expect(answerCacheKey('Turdus merula', 'What does it eat?')).not.toContain('eat');

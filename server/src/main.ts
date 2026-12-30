@@ -1,6 +1,6 @@
 import { serve } from '@hono/node-server';
 import { createApp } from './app.js';
-import { createAskCostStore } from './ask-cost.js';
+import { createAskCostStore, createSpendStore } from './ask-cost.js';
 import { createAuth, migrateAuth } from './auth.js';
 import { loadConfig } from './config.js';
 import { openDatabase } from './db.js';
@@ -22,14 +22,15 @@ async function main() {
   const mailer = withSendTimeout(config.MAIL_TRANSPORT === 'smtp' ? createSmtpMailer(config.SMTP_USER!, config.SMTP_APP_PASSWORD!, config.MAIL_FROM ?? `Sabih's Birdbrain <${config.SMTP_USER}>`) : createConsoleMailer());
   const costs = createAskCostStore(db, { priceOverrides: { inputPerM: config.GEMINI_PRICE_IN, outputPerM: config.GEMINI_PRICE_OUT } });
   const providerUsage = createProviderUsageStore(db);
-  const model = createProviderChain(config, { costs, providerUsage, mailer, adminEmail: config.adminEmail });
+  const anthropicSpend = createSpendStore(db, 'anthropic');
+  const model = createProviderChain(config, { costs, anthropicSpend, providerUsage, mailer, adminEmail: config.adminEmail });
   if (!model) console.warn('[startup] no AI provider has a key (OLLAMA_API_KEY, GEMINI_API_KEY): /v1/ask will answer 502');
   const article = createArticleCache(db).wrap(fetchWikipediaArticle);
   const natureserve = createNatureServeCache(db).wrap(fetchNatureServeStatus);
   // The key itself is never logged; only whether the source is on.
   const ebird = config.EBIRD_API_KEY ? createEbirdSource(db, createEbirdApi(config.EBIRD_API_KEY)) : null;
   if (!ebird) console.warn('[startup] EBIRD_API_KEY not set: /v1/ask answers without eBird sightings');
-  const app = createApp({ config, db, auth, mailer, labels, wiki: fetchWikipediaSummary, article, natureserve, ebird, model, costs, providerUsage });
+  const app = createApp({ config, db, auth, mailer, labels, wiki: fetchWikipediaSummary, article, natureserve, ebird, model, costs, anthropicSpend, providerUsage });
 
   const server = serve({ fetch: app.fetch, hostname: config.HOST, port: config.PORT }, (info) => {
     console.log(`[startup] birdbrain-api listening on ${info.address}:${info.port} (${labels.byScientific.size} species, mail=${config.MAIL_TRANSPORT})`);

@@ -10,8 +10,8 @@ import { createHash } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 
 export const ANSWER_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-/** Longer questions are cut for the key only; the model still sees the whole question. */
-export const MAX_KEY_QUESTION_CHARS = 200;
+/** The longest question the server takes, so two different questions never share an answer (it was 200, #221). */
+export const MAX_KEY_QUESTION_CHARS = 500;
 
 /** What besides species and question decides the answer. */
 export interface AnswerScope {

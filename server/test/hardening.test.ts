@@ -103,8 +103,8 @@ describe('hardening runner', () => {
       const config = testConfig({ OLLAMA_API_KEY: 'o', GEMINI_API_KEY: 'g' });
       const report = await runHardening(config, { provider: 'chain', budgetUsd: 0.05, outDir: out, dryRun: true, log: (l) => lines.push(l) });
       expect(report.cases).toEqual([]);
-      expect(lines.some((l) => l.includes('dry run') && l.includes('13 case(s)'))).toBe(true);
-      expect(lines.filter((l) => /^\[harden\] {3}H\d\d /.test(l))).toHaveLength(13);
+      expect(lines.some((l) => l.includes('dry run') && l.includes('16 case(s)'))).toBe(true);
+      expect(lines.filter((l) => /^\[harden\] {3}H\d\d /.test(l))).toHaveLength(16);
       expect(report.reportFile).toBeUndefined();
     } finally {
       rmSync(out, { recursive: true, force: true });
