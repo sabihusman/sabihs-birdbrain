@@ -57,6 +57,10 @@ struct ContentView: View {
         .preferredColorScheme(eclipse.showsDark ? .dark : .light)
         .modelContainer(SightingStore.container)
         .onAppear { eclipse.onChoose = { storedTheme = $0 ? "dark" : "light" } }
+        #if DEBUG
+        // `-birdbrain.debugTab sightings`: opens there, for a picture of it.
+        .onAppear { if UserDefaults.standard.string(forKey: "birdbrain.debugTab") == "sightings" { tab = .sightings } }
+        #endif
         // Until a choice is stored, the app follows the phone's setting (#145); checked whenever the app comes back.
         .onChange(of: scenePhase) {
             if scenePhase == .active && storedTheme.isEmpty { eclipse.follow(dark: Self.systemScheme == .dark) }

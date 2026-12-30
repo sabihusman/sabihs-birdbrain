@@ -215,7 +215,7 @@ struct ListenView: View {
             readyCard(showsButton: false).id("ready")
         }
         let placed = !model.expected.isEmpty || LocationService.shared.filterLocation != nil
-        TreeOfVoicesView(model: model, height: max(430, geo.size.height - (placed ? 44 : 110)))
+        TreeOfVoicesView(model: model, height: max(430, geo.size.height - (placed ? 44 : 110))) { proving = $0 }
             .padding([.horizontal, .top], -Metrics.s3)
             .id("tree")
         if !model.isActive && model.state != .paused { NightRow(log: model.log).id("night") }

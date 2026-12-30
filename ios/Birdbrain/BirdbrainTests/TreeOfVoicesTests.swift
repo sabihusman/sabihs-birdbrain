@@ -76,6 +76,17 @@ struct TreeOfVoicesTests {
         #expect(got[1].best == 0.9 && got[1].last == noon.addingTimeInterval(900))
     }
 
+    /// "best 84%" stands beside "How sure is it?" (#226), so the line above it no longer says it; an unheard bird has neither.
+    @Test func theCardsLines() {
+        let heard = TreeOfVoices.Heard(scientific: "A a", common: "Alpha", first: noon, last: noon, best: 0.84)
+        let bird = TreeOfVoices.Perched(spot: 0, scientific: "A a", common: "Alpha", chance: 0.6, heard: heard)
+        #expect(TreeOfVoices.best(bird) == "best 84%")
+        #expect(TreeOfVoices.line(bird, calling: true, everHeard: true) == "Calling now")
+        #expect(!TreeOfVoices.line(bird, calling: false, everHeard: true).contains("best"))
+        let expected = TreeOfVoices.Perched(spot: 0, scientific: "A a", common: "Alpha", chance: 0.6, heard: nil)
+        #expect(TreeOfVoices.best(expected) == nil)
+    }
+
     @Test func wordsShapesAndSeasons() {
         #expect(TreeOfVoices.headline(heard: 0, expected: 119) == ("No voices yet.", "119 expected."))
         #expect(TreeOfVoices.headline(heard: 1, expected: 0) == ("One voice in.", "Today’s birds."))

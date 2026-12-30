@@ -42,4 +42,18 @@ struct LocationRefreshTests {
     @Test func checkedEveryFiveMinutes() {
         #expect(LocationRefresh.interval == 300 && LocationRefresh.maxAge < LocationRefresh.interval)
     }
+
+    /// Locked right after Start (#225): the newest place of the last day filters until a fix arrives.
+    @Test func theLastKnownPlaceStandsIn() {
+        let now = Date(timeIntervalSince1970: 1_798_000_000)
+        func place(_ latitude: Double, hoursAgo: Double, accuracy: Double = 1000) -> CLLocation {
+            CLLocation(coordinate: .init(latitude: latitude, longitude: -93.7), altitude: 0, horizontalAccuracy: accuracy,
+                       verticalAccuracy: -1, timestamp: now.addingTimeInterval(-hoursAgo * 3600))
+        }
+        #expect(LocationRefresh.lastKnown([place(41, hoursAgo: 5), place(42, hoursAgo: 1)], now: now)?.coordinate.latitude == 42)
+        #expect(LocationRefresh.lastKnown([nil, place(41, hoursAgo: 23)], now: now)?.coordinate.latitude == 41)
+        #expect(LocationRefresh.lastKnown([place(41, hoursAgo: 25), nil], now: now) == nil) // it may be another region
+        #expect(LocationRefresh.lastKnown([place(41, hoursAgo: 1, accuracy: -1)], now: now) == nil) // not a valid fix
+        #expect(LocationRefresh.lastKnown([], now: now) == nil)
+    }
 }

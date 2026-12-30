@@ -65,6 +65,10 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     /// Location is already allowed, so asking for a position shows no question (Listen's status line asks only then, #184).
     var isAllowed: Bool { [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus) }
 
+    /// The last place the phone was known to be, the app's or iOS's own, while location is allowed: what the filter works
+    /// for until a new fix arrives (#225). Never a sighting's position.
+    var lastKnown: CLLocation? { isAllowed ? LocationRefresh.lastKnown([location, manager.location], now: .now) : nil }
+
     /// A position, asking for permission the first time; `nil` if refused or not found.
     /// `maxAge`: a reading this recent is used as it is (five minutes for Start; a minute for the checks while
     /// listening, #199).

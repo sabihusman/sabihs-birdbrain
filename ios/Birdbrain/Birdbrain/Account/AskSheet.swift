@@ -226,11 +226,12 @@ struct AskSheet: View {
 
 /// The translucent "Ask" on a bird's picture.
 struct AskPill: View {
+    var title = "Ask", icon = "bubble.left.and.text.bubble.right", spoken = "Ask about this bird"
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Label("Ask", systemImage: "bubble.left.and.text.bubble.right")
+            Label(title, systemImage: icon)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, 14)
@@ -243,6 +244,6 @@ struct AskPill: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Ask about this bird")
+        .accessibilityLabel(spoken)
     }
 }

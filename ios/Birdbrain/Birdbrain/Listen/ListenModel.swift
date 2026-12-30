@@ -320,7 +320,10 @@ final class ListenModel {
 
     /// Finds the phone's position and runs the location model for this BirdNET week. Listening does not wait for it:
     /// until it is ready (or if location is refused) every species can show, as the banner says.
+    /// The phone locked right after Start gets no position (iOS gives a "while using" app none in the background), and the
+    /// whole listen went unfiltered: the last known place filters until a new one arrives (#225).
     func updateLocationFilter() async {
+        if location.picked == nil, let known = location.lastKnown { await runFilter(at: known) }
         guard let here = await place() else { return }
         await runFilter(at: here)
     }

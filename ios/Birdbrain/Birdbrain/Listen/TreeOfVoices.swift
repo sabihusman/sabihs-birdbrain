@@ -126,14 +126,17 @@ nonisolated enum TreeOfVoices {
         return chance >= 0.995 ? "Over 99% likely here this week." : "\(Int((chance * 100).rounded()))% likely here this week."
     }
 
+    /// The card's second line; a bird heard today has `best` under it.
     static func line(_ bird: Perched, calling: Bool, everHeard: Bool) -> String {
         if let h = bird.heard {
-            let best = "best \(Int((h.best * 100).rounded()))%"
-            return calling ? "Calling now · \(best)" : "Heard today at \(h.last.formatted(date: .omitted, time: .shortened)) · \(best)"
+            return calling ? "Calling now" : "Heard today at \(h.last.formatted(date: .omitted, time: .shortened))"
         }
         let chance = bird.chance.map(likelyText) ?? ""
         return (everHeard ? "Not heard today. " : "It would be new for you. ") + chance
     }
+
+    /// "best 84%", beside "How sure is it?" (#226); nil: not heard today.
+    static func best(_ bird: Perched) -> String? { bird.heard.map { "best \(Int(($0.best * 100).rounded()))%" } }
 
     // MARK: Season
 

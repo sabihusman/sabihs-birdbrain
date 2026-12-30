@@ -7,6 +7,8 @@ import SwiftUI
 struct TreeOfVoicesView: View {
     let model: ListenModel
     let height: CGFloat
+    /// "How sure is it?" on the card of a bird heard today (#226).
+    let onProof: (Species) -> Void
     @Query private var sightings: [SightingRecord]
     @Environment(\.modelContext) private var context
     @Environment(\.scenePhase) private var scenePhase
@@ -17,9 +19,10 @@ struct TreeOfVoicesView: View {
     @State private var nonBirds: Set<String> = []
     private let dayStart: Date
 
-    init(model: ListenModel, height: CGFloat) {
+    init(model: ListenModel, height: CGFloat, onProof: @escaping (Species) -> Void) {
         self.model = model
         self.height = height
+        self.onProof = onProof
         let start = Calendar.current.startOfDay(for: .now)
         dayStart = start
         _sightings = Query(filter: #Predicate<SightingRecord> { $0.lastTime >= start }, sort: \.firstTime)
@@ -127,7 +130,8 @@ struct TreeOfVoicesView: View {
                     BirdPicture(species: species)
                         .id(bird.scientific)
                         .frame(width: 60, height: 60).clipShape(RoundedRectangle(cornerRadius: 14))
-                    TreeCardText(title: bird.common, line: TreeOfVoices.line(bird, calling: calling, everHeard: everHeard(bird.scientific)))
+                    TreeCardText(title: bird.common, line: TreeOfVoices.line(bird, calling: calling, everHeard: everHeard(bird.scientific)),
+                                 best: TreeOfVoices.best(bird)) { onProof(species) }
                     Image(systemName: "chevron.right").foregroundStyle(.secondary)
                 }
                 .card(padding: 12)
@@ -150,12 +154,27 @@ struct TreeOfVoicesView: View {
 
 private struct TreeCardText: View {
     let title: String, line: String
+    var best: String?
+    var onProof: () -> Void = {}
     @Environment(\.palette) private var palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.title3.weight(.bold)).foregroundStyle(palette.text).lineLimit(1).minimumScaleFactor(0.7)
             Text(line).font(.subheadline).foregroundStyle(palette.muted).lineLimit(3).monospacedDigit()
+            if let best {
+                HStack(spacing: 10) {
+                    Text(best).foregroundStyle(palette.muted).monospacedDigit()
+                    // Taller to the finger than to the eye: the card keeps its height.
+                    Button(action: onProof) {
+                        Label("How sure is it?", systemImage: "checkmark.seal").fontWeight(.semibold).foregroundStyle(palette.accent)
+                            .padding(.vertical, 12).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.vertical, -12)
+                }
+                .font(.subheadline).lineLimit(1).minimumScaleFactor(0.7)
+            }
         }
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .frame(maxWidth: .infinity, alignment: .leading)

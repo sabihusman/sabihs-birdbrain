@@ -5660,3 +5660,39 @@ is confusing". The same picture showed "The microphone could not start again: Se
 - **Tried on Sabih's iPhone the same day:** a timer rang while the phone was locked and listening; on opening Birdbrain afterwards it said
   "Listening", no longer "Problem". **Not known yet:** whether the microphone came back while the phone was still locked, or only on opening the app.
 - **Tests:** `MicrophoneRetryTests`, `LocationBannerTests`. `-birdbrain.debugHeld YES` shows the row over made-up birds in debug builds.
+
+## 225. The last known place filters until a new one arrives (iPhone)
+
+Dec 30, 2026. Sabih asked whether location still weeds out false identifications overnight. It does: the filter worked out at Start stays for
+the whole listen (his night held 3 birds back). One gap turned up in the code: a phone locked right after Start, before its first position,
+got none (iOS gives a "while using" app no position in the background), and that listen ran unfiltered.
+
+- **At Start the filter is worked out at once for the last known place,** the app's or iOS's own (`LocationService.lastKnown`), then again
+  for the new position when it arrives, or when Birdbrain is back on screen.
+- **At most a day old:** after a journey an old place would hold back the right birds and let the wrong ones through.
+- **Only the filter uses it:** a sighting keeps a real position or none. A picked place still comes first, and with location switched off in
+  Settings nothing is used.
+- **Tests:** `LocationRefreshTests.theLastKnownPlaceStandsIn`.
+
+## 226. "How sure is it?" in fewer taps (iPhone)
+
+Dec 30, 2026. Sabih: "I have to go through a number of windows to get to this how sure it is page". Counted from the open app, in the code:
+
+| From | Before | Now |
+|---|---|---|
+| Focus, the large card / an earlier bird | 1 / 2 | 1 / 2 |
+| Tree, the card shown / another bird | 2 / 3, and a scroll | 1 / 2 |
+| Last night | 3, and a scroll | 2 |
+| Sightings | 3 | 2 |
+| Map, a dot | 3 | 3 |
+| Recordings | 4, and a scroll | 3 |
+
+- **On the tree's card it stands beside "best 84%"** (Sabih's choice), under "Heard today at 7:41 AM"; only for a bird heard today.
+- **Rows in Sightings, a recording and Last night have a "How sure?" button** (`HowSureButton`), in words: a bare picture was what confused in #224.
+  In Sightings and a recording it stands
+  under the confidence (Sabih's choice). The rest of the row opens what it did.
+- **On a bird's page it is on the picture beside "Ask"**, for a bird heard before; "About this bird" stays first (#203). The row below stays,
+  for a page with no picture.
+- **A recording's bird opens its own sighting,** found by the window's time (`SightingStore.sighting(of:in:)`).
+- **A bird not in the listen on show** is judged by its whole last listen, as from its page; it was its last sighting alone.
+- **Tests:** `TreeOfVoicesTests.theCardsLines`, `HowSureFromARecordingTests`.
