@@ -5561,6 +5561,31 @@ Dec 29, 2026. The next screen of the redesign (#216), after Sabih's "Start Last 
 - **Looking at it:** `-birdbrain.debugNight YES` in debug builds shows a made-up night kept in memory.
 - **Tests:** `NightTests` (sunrise in Iowa and none in Tromso, which nights count, gaps, interruptions, words, the reel).
 
+## 220. "How sure is it?" (iPhone, and one server route)
+
+Dec 29, 2026. The next screen of the redesign (#216), after Sabih's "Start it": the evidence behind a bird's name.
+
+- **Where:** "How sure is it?" on Listen's bird cards, on a bird's page (its last sighting) and on a sighting.
+- **Three witnesses, never one number:** the sound (best confidence, how many separate times), the place and week (the
+  location model's score for where and when it was heard) and people nearby (eBird). BirdNET's confidence, a location score
+  and a count of reports are different kinds of number, so multiplying them would only look exact. The verdict is words by
+  simple rules (`Evidence.headline`): "Three witnesses agree", "The sound fits, the place doesn't", "Heard once so far".
+  The place alone never makes a bird sure: a faint sound stays "not clear yet" however common the bird is.
+- **Doubts (`SoundAlikes.swift`):** a copycat (Blue Jay for a Red-shouldered Hawk) heard within ten minutes in the same listen,
+  or a look-alike BirdNET scored 10% or more in the same 3 s. With neither, up to two "good to know" tips, only for birds that
+  can be here. North America only. Every pair was looked up on Dec 29 (Audubon, BirdNote, Cornell Lab, state wildlife pages,
+  some only through a search result's summary); pairs without a source were left out (Snow and Ross's Goose, starling and
+  Purple Martin, mockingbird and kestrel).
+- **Look-alikes are only known for the listen that is on or just over** (`ListenModel.rivals`): what BirdNET scored below the
+  minimum is not saved, so an older sighting shows the tips instead.
+- **eBird only on a tap,** because something leaves the phone: the bird's name and the position rounded to 0.1 degree (about
+  10 km), said under the button. `POST /v1/nearby-reports` (approved members, 20 a minute) answers with how many places
+  reported it within 50 km in 30 days and the latest day, never where or by whom. "eBird does not know this name" is not "no
+  reports"; a renamed bird is also looked up by its English name. Needs the server from this change: until it is deployed the
+  page says eBird can't be checked right now. The app's privacy manifest already covers both.
+- **Looking at it:** `-birdbrain.debugEvidence YES` in debug builds (a made-up hawk with a jay before it).
+- **Tests:** `EvidenceTests`; `server/test/nearby-reports.test.ts`.
+
 ## 221. Ask: guardrails checked again, five gaps closed
 
 Dec 29, 2026. Sabih, after the move to a new Anthropic key and Claude Sonnet 5.6: make sure the AI can't be misused, injected or

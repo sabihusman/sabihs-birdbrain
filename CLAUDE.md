@@ -170,6 +170,7 @@ Back end (`server/`, TypeScript, Hono + Better Auth + `node:sqlite`):
   the email second factor; `src/ask.ts` the Gemini pipeline and caps;
   `src/wiki-article.ts`, `src/natureserve.ts`, `src/ebird.ts` the three
   fetched, cached sources (`EBIRD_API_KEY` optional; DECISIONS #47);
+  `/v1/nearby-reports` (#220) answers a count and a day from `ebird.ts`;
   `src/context-select.ts` (Wikipedia sections relevant to the question, the
   whole fenced source ~1,500 tokens), `src/answer-cache.ts` (same species +
   region + position + question → 7-day reuse), `src/pricing.ts` (list prices
@@ -299,6 +300,9 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               Last night: Night/ (SunTimes.swift: sunset to an hour after sunrise; ListenLog.swift: when the
                               phone listened, StreamClock, NightClips; NightStory.swift: words and the reel; NightPage.swift);
                               ListenModel.start(night:) is silent and stops itself; `-birdbrain.debugNight YES` = made-up night (#219).
+                              How sure is it?: Evidence/ (Evidence.swift: three witnesses, verdict in words, doubts;
+                              SoundAlikes.swift: copycats and look-alikes, sourced; EvidencePage.swift); eBird on a tap through
+                              the server's /v1/nearby-reports; `-birdbrain.debugEvidence YES` (#220).
                               ● Record / ● REC: ListenModel.toggleRecording (raw, 10 min cap, source "mic"); such a
                               recording is analysed when opened (Importer.analyseRecording, RecordingRecord.analyzedAt; #173).
                               ⇅ Flip: Listen/Flip.swift turns the window's root view 180° while listening; ContentView swaps

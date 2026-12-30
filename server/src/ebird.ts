@@ -60,6 +60,7 @@ export interface EbirdSource {
 
 interface TaxonomyRow {
   sciName?: string;
+  comName?: string;
   speciesCode?: string;
   category?: string;
 }
@@ -79,7 +80,7 @@ export function stripCoordinates(locality: string): string {
     .trim();
 }
 
-/** Pure: taxonomy rows → name map (species rows only). */
+/** Pure: taxonomy rows → name map (species rows only); English names too, for birds whose Latin name has changed since (#220). */
 export function taxonomyMap(rows: unknown): Record<string, string> {
   const out: Record<string, string> = {};
   if (!Array.isArray(rows)) return out;
@@ -87,7 +88,9 @@ export function taxonomyMap(rows: unknown): Record<string, string> {
     if (typeof r?.sciName !== 'string' || typeof r.speciesCode !== 'string') continue;
     if (r.category && r.category !== 'species') continue;
     const code = r.speciesCode.trim();
-    if (/^[a-z0-9]{3,12}$/.test(code)) out[r.sciName.trim().toLowerCase()] = code;
+    if (!/^[a-z0-9]{3,12}$/.test(code)) continue;
+    out[r.sciName.trim().toLowerCase()] = code;
+    if (typeof r.comName === 'string') out[r.comName.trim().toLowerCase()] ??= code;
   }
   return out;
 }
@@ -152,12 +155,34 @@ export function createEbirdSource(db: DatabaseSync, api: EbirdApi, ttl: { obsMs?
   };
   return {
     speciesCode: async (scientific, now = Date.now()) => {
-      const map = await cached('taxonomy', taxTtl, now, () => api.taxonomy());
+      const map = await cached('taxonomy:names', taxTtl, now, () => api.taxonomy());
       return map[scientific.trim().toLowerCase()] ?? null;
     },
     recentInRegion: (code, region, now = Date.now()) => cached(`region:${region}:${code}`, obsTtl, now, () => api.recentInRegion(code, region)),
     recentNearby: (code, lat, lon, now = Date.now()) => cached(`near:${code}:${lat.toFixed(1)}:${lon.toFixed(1)}`, obsTtl, now, () => api.recentNearby(code, lat, lon)),
   };
+}
+
+/** "How sure is it?" (DECISIONS.md #220): how many places reported the bird and the latest day; no place names. */
+export interface NearbyReports {
+  /** eBird knows no bird by this name: nothing can be said, which is not "no reports". */
+  listed: boolean;
+  places: number;
+  /** `places` is the most that is counted; there may be more. */
+  more: boolean;
+  latest: string | null;
+  days: number;
+  km: number;
+  url: string;
+}
+
+export async function nearbyReports(source: EbirdSource, scientific: string, common: string | undefined, lat: number, lon: number, now?: number): Promise<NearbyReports> {
+  const code = (await source.speciesCode(scientific, now)) ?? (common ? await source.speciesCode(common, now) : null);
+  const base = { days: EBIRD_DAYS_BACK, km: EBIRD_NEARBY_KM, url: ebirdSpeciesUrl(code) };
+  if (!code) return { listed: false, places: 0, more: false, latest: null, ...base };
+  const obs = await source.recentNearby(code, lat, lon, now);
+  const latest = obs.map((o) => o.date).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().at(-1) ?? null;
+  return { listed: true, places: obs.length, more: obs.length >= MAX_OBSERVATIONS, latest, ...base };
 }
 
 export type EbirdScope = { kind: 'region'; region: RegionCode } | { kind: 'near' };

@@ -22,6 +22,8 @@ struct ListenView: View {
     @State private var showLow = false
     /// The bird whose "Ask" sheet is open (#175).
     @State private var asking: Species?
+    /// "How sure is it?" on a bird's card (#220).
+    @State private var proving: Species?
     /// While the visuals are open and on screen, a new bird card above them must not move them (#169): the page is
     /// scrolled by exactly the height that was added. (#166's `scrollPosition(id:)` pulled the page back every window.)
     @State private var scroll = ScrollPosition()
@@ -105,6 +107,7 @@ struct ListenView: View {
             .navigationDestination(for: NotUsualBird.self) { SpeciesPage(species: $0.species, notUsual: true) }
             .navigationDestination(for: SeasonLink.self) { _ in SeasonPage() }
             .navigationDestination(for: NightLink.self) { _ in NightPage(model: model) }
+            .navigationDestination(item: $proving) { EvidencePage(species: $0, listen: model) }
             .sheet(item: $asking) { bird in
                 AskSheet(species: bird)
                     // Flipped, the app stands upright while Ask is open: iOS cannot turn the sheet or the keyboard.
@@ -254,7 +257,7 @@ struct ListenView: View {
             NavigationLink(value: bird.species) {
                 ResultCard(species: bird.species, confidence: bird.best, windows: bird.windows, lastHeard: bird.lastHeard,
                            live: model.isActive && model.current.contains { $0.species == bird.species }, large: true,
-                           onAsk: { asking = bird.species }, conditions: model.isActive ? model.conditions?.title : nil,
+                           onAsk: { asking = bird.species }, onProof: { proving = bird.species }, conditions: model.isActive ? model.conditions?.title : nil,
                            clip: Clips.collecting, listening: model.isActive)
             }
             .buttonStyle(.plain)
@@ -507,7 +510,7 @@ struct ListenView: View {
                 NavigationLink(value: bird.species) {
                     ResultCard(species: bird.species, confidence: bird.best, windows: bird.windows, lastHeard: bird.lastHeard,
                                live: model.isActive && model.current.contains { $0.species == bird.species },
-                               onAsk: { asking = bird.species }, clip: Clips.collecting, listening: model.isActive)
+                               onAsk: { asking = bird.species }, onProof: { proving = bird.species }, clip: Clips.collecting, listening: model.isActive)
                 }
                 .buttonStyle(.plain)
             }
@@ -653,6 +656,7 @@ private struct ResultCard: View {
     var large = false
     /// The translucent "Ask" on the picture (#175).
     var onAsk: (() -> Void)?
+    var onProof: (() -> Void)?
     /// Focus's large card adds the listening conditions ("· Windy"), as the web app's.
     var conditions: String?
     /// Members: the bird's saved clip under the line (#198); it plays once listening stops.
@@ -680,6 +684,13 @@ private struct ResultCard: View {
             TimelineView(.periodic(from: lastHeard, by: 10)) { context in
                 Text("best \(Text("\(Int((confidence * 100).rounded()))%").bold()) · \(windows == 1 ? "Heard once" : "Heard \(windows) times") · \(Self.ago(lastHeard, context.date))\(conditions.map { " · \($0)" } ?? "")")
                     .font(.subheadline).foregroundStyle(palette.muted).monospacedDigit()
+            }
+            if let onProof, species.isBird {
+                Button(action: onProof) {
+                    Label("How sure is it?", systemImage: "checkmark.seal").font(.subheadline.weight(.semibold))
+                        .foregroundStyle(palette.accent).frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
             }
             if clip { ListenClip(species: species, listening: listening) }
         }

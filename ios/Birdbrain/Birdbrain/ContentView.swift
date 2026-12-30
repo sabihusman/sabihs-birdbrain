@@ -17,6 +17,8 @@ struct ContentView: View {
         #if DEBUG
         if NightDemo.wanted {
             NightDemo().environment(\.palette, eclipse.showsDark ? .dark : .light).preferredColorScheme(eclipse.showsDark ? .dark : .light)
+        } else if EvidenceDemo.wanted {
+            EvidenceDemo().environment(\.palette, eclipse.showsDark ? .dark : .light).preferredColorScheme(eclipse.showsDark ? .dark : .light)
         } else { shell }
         #else
         shell

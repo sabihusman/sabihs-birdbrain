@@ -70,6 +70,11 @@ final class ListenModel {
     private(set) var lastRanked: [Detection] = []
     /// Birds heard since Start, most recent first.
     private(set) var heard: [HeardBird] = []
+    /// Look-alikes BirdNET also heard in a bird's own windows, with their best confidence, by V3.0's names: for "How sure
+    /// is it?" (#220). Only for this listen, and only on the phone.
+    private(set) var rivals: [String: [String: Float]] = [:]
+    /// This listen's id, as its sightings carry it.
+    var session: String { sessionId }
     /// Birds matched at or above the threshold that the location model does not expect here this week: held back
     /// from the lists above, but counted and shown on request, never dropped in silence (the web app's #93).
     private(set) var notUsual: [HeardBird] = []
@@ -190,6 +195,7 @@ final class ListenModel {
             bestGuess = nil
             lastRanked = []
             heard = []
+            rivals = [:]
             notUsual = []
             sessionId = UUID().uuidString
             position = nil
@@ -388,6 +394,7 @@ final class ListenModel {
                                            includeNonBird: settings.includeNonBird).filter { !$0.inRange }
             let now = Date.now
             for d in current { Self.add(d, at: now, to: &heard) }
+            noteRivals(ranked)
             for d in held {
                 Self.add(d, at: now, to: &notUsual)
                 if let i = notUsual.firstIndex(where: { $0.species == d.species }),
@@ -404,6 +411,18 @@ final class ListenModel {
             keepLog(from: time)
         case .failure(let error):
             modelError = error.localizedDescription
+        }
+    }
+
+    /// Remembers which look-alikes were heard in the same window as each bird shown (#220).
+    private func noteRivals(_ ranked: [Detection]) {
+        for d in current {
+            let bird = BirdNames.v3(d.species).scientific, alike = Set(SoundAlikes.alike(bird).map(\.scientific))
+            guard !alike.isEmpty else { continue }
+            for r in ranked where r.confidence >= Evidence.rivalFloor {
+                let other = BirdNames.v3(r.species).scientific
+                if alike.contains(other) { rivals[bird, default: [:]][other] = max(r.confidence, rivals[bird]?[other] ?? 0) }
+            }
         }
     }
 

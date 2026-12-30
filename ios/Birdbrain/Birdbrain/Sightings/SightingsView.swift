@@ -112,6 +112,7 @@ struct SightingDetailView: View {
                 LabeledContent("Confidence", value: "\(Int((sighting.peakConfidence * 100).rounded()))%")
                 LabeledContent("Heard", value: heardText)
                 if sighting.hits > 1 { LabeledContent("Windows", value: "\(sighting.hits)") }
+                NavigationLink("How sure is it?") { EvidencePage(sighting: sighting) }
                 NavigationLink("About this bird") {
                     SpeciesPage(species: Species(index: -1, scientific: sighting.scientific, common: sighting.common, isBird: true))
                 }
