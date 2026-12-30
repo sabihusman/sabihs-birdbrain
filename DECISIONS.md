@@ -5437,7 +5437,8 @@ flight route"); his Apple Developer Program membership (Individual) became activ
   function names. It does not stop the upload.
 - **Checked:** 177 iPhone tests pass; the exported app is signed "Apple Distribution" and contains the manifest.
 - **Uploaded:** version 1.0 build 1 on Dec 24, 2026 (approved for outside testers, in use since Dec 25); build 2 on
-  Dec 28, 2026, with the portrait lock (#215); build 3 on Dec 29, 2026, with the tree of voices (#216).
+  Dec 28, 2026, with the portrait lock (#215); build 3 on Dec 29, 2026, with the tree of voices (#216);
+  build 4 the same day, with the year (#217) and the migration map (#218).
 
 ## 215. Portrait only while listening (iPhone)
 
@@ -5533,6 +5534,58 @@ where a bird is expected through the year.
   Baltimore Orioles in Central America in January and on the Plains in June, the same in batches as one by one; a load given
   up when a newer position arrives leaves nothing half done). Run on Sabih's iPhone.
 
+## 219. Last night, and listening through it (iPhone)
+
+Dec 29, 2026. The next screen of the redesign (#216), after Sabih's "Start Last night": who called while you slept.
+
+- **Where:** a row on Listen in Consolidated, Focus and the tree while nothing is running: "Last night" for ten hours after
+  a listened night, else "Listen tonight". Earlier nights from the menu at the top. BirdAmp has no row. iPhone only for now.
+- **A night** runs from sunset to an hour after sunrise (`Night/SunTimes.swift`, worked out on the phone), so the morning's
+  first singers belong to it; without a place, 8 pm to 7 am. It counts after five minutes of "Listen tonight", or an hour of
+  any listening.
+- **"Start for the night":** no chime or vibration, and it stops by itself an hour after sunrise.
+- **The listening log (`ListenLog`)** says how long the phone really listened and where it was cut off: times, battery and the
+  place to a tenth of a degree, in one file on the phone, never sent; "Delete all" removes it. A page that only showed birds
+  could not tell a quiet night from an app that iOS had closed at 11 pm.
+- **The page:** each bird with when it was first heard, a lane of its calls across the night, "Through the night" and "At dawn"
+  (from 90 minutes before sunrise), the first day bird of the morning against sunrise, "New for you". One unclear window is
+  drawn pale and called a possible mistake.
+- **"Play the night":** up to 20 clips of 3 s, one per bird first and then spread over the night, low-cut and made louder. The
+  line under the button says the real length, a minute at most.
+- **Clips:** the everyday rule keeps a new clip only when it beats the last, so a bird calling all night left one or two. At
+  night each bird also gets one every half hour, to 60 clips (about 17 MB).
+- **Long listens, day or night:** times stay right after a call or alarm (`StreamClock`; they ran early before), the live
+  pictures are not worked out with the screen off, and "Not usual here" keeps sound for its 20 surest birds only. After Stop the
+  audio session leaves recording; until now Play went on answering "Stop listening to play it."
+- **Not known yet:** what a whole night costs in battery, and whether iOS lets it run to the morning. The first real night says.
+- **Looking at it:** `-birdbrain.debugNight YES` in debug builds shows a made-up night kept in memory.
+- **Tests:** `NightTests` (sunrise in Iowa and none in Tromso, which nights count, gaps, interruptions, words, the reel).
+
+## 220. "How sure is it?" (iPhone, and one server route)
+
+Dec 29, 2026. The next screen of the redesign (#216), after Sabih's "Start it": the evidence behind a bird's name.
+
+- **Where:** "How sure is it?" on Listen's bird cards, on a bird's page (its last sighting) and on a sighting.
+- **Three witnesses, never one number:** the sound (best confidence, how many separate times), the place and week (the
+  location model's score for where and when it was heard) and people nearby (eBird). BirdNET's confidence, a location score
+  and a count of reports are different kinds of number, so multiplying them would only look exact. The verdict is words by
+  simple rules (`Evidence.headline`): "Three witnesses agree", "The sound fits, the place doesn't", "Heard once so far".
+  The place alone never makes a bird sure: a faint sound stays "not clear yet" however common the bird is.
+- **Doubts (`SoundAlikes.swift`):** a copycat (Blue Jay for a Red-shouldered Hawk) heard within ten minutes in the same listen,
+  or a look-alike BirdNET scored 10% or more in the same 3 s. With neither, up to two "good to know" tips, only for birds that
+  can be here. North America only. Every pair was looked up on Dec 29 (Audubon, BirdNote, Cornell Lab, state wildlife pages,
+  some only through a search result's summary); pairs without a source were left out (Snow and Ross's Goose, starling and
+  Purple Martin, mockingbird and kestrel).
+- **Look-alikes are only known for the listen that is on or just over** (`ListenModel.rivals`): what BirdNET scored below the
+  minimum is not saved, so an older sighting shows the tips instead.
+- **eBird only on a tap,** because something leaves the phone: the bird's name and the position rounded to 0.1 degree (about
+  10 km), said under the button. `POST /v1/nearby-reports` (approved members, 20 a minute) answers with how many places
+  reported it within 50 km in 30 days and the latest day, never where or by whom. "eBird does not know this name" is not "no
+  reports"; a renamed bird is also looked up by its English name. Needs the server from this change: until it is deployed the
+  page says eBird can't be checked right now. The app's privacy manifest already covers both.
+- **Looking at it:** `-birdbrain.debugEvidence YES` in debug builds (a made-up hawk with a jay before it).
+- **Tests:** `EvidenceTests`; `server/test/nearby-reports.test.ts`.
+
 ## 221. Ask: guardrails checked again, five gaps closed
 
 Dec 29, 2026. Sabih, after the move to a new Anthropic key and Claude Sonnet 5.6: make sure the AI can't be misused, injected or
@@ -5554,3 +5607,35 @@ memory, the key only on the server, daily limits, answers shown as plain text. W
 
 What stays true: no wording stops every injection. The limits outside the model are the real protection: a fooled model can only
 give one member one wrong plain-text answer. Tests: `server/test/ask-guardrails.test.ts`; probes H14 to H16 in `npm run harden`.
+
+## 222. The migration map: find a bird by name (iPhone)
+
+Dec 29, 2026. Sabih: "there should be a search feature for picking birds". The row under the map (#218) held only the birds that
+visit the listener's place.
+
+- **"Search" stays at the left of the row** while the birds scroll past it. It opens a sheet: type a name, tap a bird, and the map
+  shows it. Birds found stay at the front of the row while the page is open. With nothing typed the sheet lists the birds near
+  you at some time of year; with a name, those come first and the rest of the world's under "Elsewhere". All 9,560 birds the
+  location model knows can be found (`Season/FlywaySearch.swift`).
+- **American names work:** V3.0's list says "Sand Martin" and "Rough-legged Buzzard". V2.4's names for the same birds ("Bank
+  Swallow", "Rough-legged Hawk") find them too, and the row says "Also listed as Bank Swallow". Names shown stay V3.0's (#193).
+  Hyphens, apostrophes, capitals, gray / grey and the order of the words do not matter.
+- **A bird added later no longer starts the map again.** The location model answers for every bird at once, so each frame is asked
+  only for the birds that lack it; the visitors' years stay on screen.
+- **Speed:** names are compared as bytes, about 2 ms a letter typed on a Mac (0.3 s with Swift's own text search).
+- **Tests:** `FlywayTests` (names as people type them, and the app's real lists). `-birdbrain.debugFlyway YES` opens the map in debug
+  builds.
+
+## 223. Listen on the iPhone: the tree first, Consolidated off, "Bird calendar" on Focus
+
+Dec 29, 2026. Sabih: "Deactivate the Consolidated layout and make the tree one the default one that users land on".
+
+- **The tree (#216) is what Listen shows until another layout is picked** (`ListenLayout.standard`), after the first visit's welcome.
+  A phone that had Consolidated saved, or had never picked a layout, shows the tree. Focus and BirdAmp stay as choices, and
+  someone who picked BirdAmp and is not signed in as a member sees the tree, no longer Focus.
+- **Consolidated is gone from the iPhone's choices and code.** The web app is unchanged: it has no tree and keeps Consolidated.
+- **The button to "The year here" (#217) reads "Bird calendar"**, and so does the page: "The year" did not say what it opens
+  (Sabih).
+- **It is also on Focus** (`YearButton`): inside the Listen card, beside "Ready"; once the day's first Start has put
+  the card away, at the end of the location line, shortened to "Calendar", or to the picture alone, when the words do not fit. Not in a row of its own, which
+  pushed the card down (Sabih, the same night). BirdAmp has no such button.

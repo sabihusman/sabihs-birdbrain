@@ -56,8 +56,13 @@ struct TreeOfVoicesView: View {
                         .position(x: w * spot.x, y: top + treeHeight * spot.y - birdWidth * 0.32)
                         .transition(.opacity)
                 }
-                header(heard: heard.count, onTree: birds.count { $0.heard != nil }, night: night)
-                yearButton(night: night)
+                HStack(alignment: .top, spacing: Metrics.s2) {
+                    // Smaller on a small iPhone, to leave the button its room.
+                    header(heard: heard.count, onTree: birds.count { $0.heard != nil }, night: night)
+                    Spacer(minLength: 0)
+                    YearButton(ink: night ? .white : Color(hex: 0x14261F), fill: night ? Color(hex: 0x1B2E4A) : Color(hex: 0xFFE9D2))
+                        .padding(.trailing, Metrics.s3).padding(.top, 10)
+                }
                 VStack {
                     Spacer()
                     card(shown, calling: shown.map { calling.contains($0.scientific) } ?? false)
@@ -103,30 +108,15 @@ struct TreeOfVoicesView: View {
         let words = TreeOfVoices.headline(heard: heard, expected: model.expected.count)
         return VStack(alignment: .leading, spacing: 2) {
             Text("\(words.0)\n\(words.1)").font(.system(.title, weight: .heavy)).lineSpacing(-2)
+                .lineLimit(2).minimumScaleFactor(0.7)
             if heard > onTree { Text("\(heard - onTree) more in Sightings").font(.footnote.weight(.semibold)) }
         }
         .foregroundStyle(night ? .white : Color(hex: 0x14261F))
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .padding(.horizontal, Metrics.s3).padding(.top, 14)
+        .padding(.leading, Metrics.s3).padding(.top, 14)
         .allowsHitTesting(false)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
-    }
-
-    /// To the birds' year here: who is on the way and who is about to go (#217).
-    private func yearButton(night: Bool) -> some View {
-        NavigationLink(value: SeasonLink()) {
-            Label("The year", systemImage: "calendar").font(.subheadline.weight(.bold))
-                .foregroundStyle(night ? .white : Color(hex: 0x14261F))
-                .padding(.horizontal, 12).frame(minHeight: 36)
-                .background(Capsule().fill(night ? Color(hex: 0x1B2E4A) : Color(hex: 0xFFE9D2)))
-                .frame(minHeight: 44).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
-        .accessibilityLabel("The year here: birds arriving and leaving")
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        .padding(.trailing, Metrics.s3).padding(.top, 10)
     }
 
     @ViewBuilder private func card(_ bird: TreeOfVoices.Perched?, calling: Bool) -> some View {

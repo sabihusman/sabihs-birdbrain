@@ -6,6 +6,9 @@ import SwiftUI
 struct FlywayPage: View {
     let bird: Species?
     @State private var chosen: Species?
+    /// Birds found by name (#222), the latest first; they stay in the row while the page is open.
+    @State private var found: [Species] = []
+    @State private var searching = false
     /// Weeks from now, with fractions while it plays.
     @State private var offset = 0.0
     @State private var playing = false
@@ -22,17 +25,25 @@ struct FlywayPage: View {
     private var time: Double { (Double(now) + offset).truncatingRemainder(dividingBy: Double(SeasonYear.weeks)) }
     private var week: Int { Int(time.rounded()) % SeasonYear.weeks }
     private var shown: Species? { chosen ?? bird ?? birds.first }
-    private var ready: Bool { FlywayTrack.playable(model.done, from: now / FlywayTrack.weeksPerFrame) }
-
-    /// The birds that visit here: the next to arrive first, then those here now, the next to leave first.
-    private var birds: [Species] {
-        guard let year = model.year else { return bird.map { [$0] } ?? [] }
-        let visiting = (year.arriving(from: now) + year.leaving(from: now)).map {
-            Species(index: -1, scientific: $0.bird.scientific, common: $0.bird.common, isBird: true)
-        }
-        guard let bird, !visiting.contains(where: { $0.scientific == bird.scientific }) else { return visiting }
-        return [bird] + visiting
+    private var ready: Bool {
+        guard let shown, let track = model.tracks[shown.scientific] else { return false }
+        return FlywayTrack.playable(track.scores.keys, from: now / FlywayTrack.weeksPerFrame)
     }
+
+    /// The birds found by name and the page's own, then those that visit here: the next to arrive first, then those here
+    /// now, the next to leave first.
+    private var birds: [Species] {
+        let visiting = model.year.map { year in
+            (year.arriving(from: now) + year.leaving(from: now)).map {
+                Species(index: -1, scientific: $0.bird.scientific, common: $0.bird.common, isBird: true)
+            }
+        } ?? []
+        var seen = Set(visiting.map(\.scientific))
+        return (found + (bird.map { [$0] } ?? [])).filter { seen.insert($0.scientific).inserted } + visiting
+    }
+
+    /// Those the map must work out besides the visitors.
+    private var asked: [Species] { found + (bird.map { [$0] } ?? []) }
 
     var body: some View {
         GeometryReader { geo in
@@ -57,18 +68,25 @@ struct FlywayPage: View {
         .background(scene.sea.ignoresSafeArea())
         .navigationTitle("Migration map")
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: Key(picked: service.picked, fix: service.location?.timestamp)) {
+        .task(id: Key(picked: service.picked, fix: service.location?.timestamp, asked: asked.map(\.scientific))) {
             if service.filterLocation == nil, service.isAllowed { _ = await service.currentLocation() }
-            await model.load(bird, at: service.filterLocation, now: now)
+            await model.load(asked, at: service.filterLocation, now: now)
         }
         .task(id: playing) { await play() }
         .onDisappear { playing = false }
+        .sheet(isPresented: $searching) { FlywaySearchSheet(model: model, pick: show) }
     }
 
     /// A picked place is a new `CLLocation` each time it is read, so the place itself is what is watched.
     private struct Key: Equatable {
         let picked: LocationService.PickedPlace?
         let fix: Date?
+        let asked: [String]
+    }
+
+    private func show(_ picked: Species) {
+        if !asked.contains(where: { $0.scientific == picked.scientific }) { found.insert(picked, at: 0) }
+        chosen = picked
     }
 
     /// The year in about twelve seconds, round and round until paused.
@@ -152,7 +170,7 @@ struct FlywayPage: View {
         HStack(alignment: .top, spacing: 12) {
             Button { playing.toggle() } label: {
                 Group {
-                    if ready { Image(systemName: playing ? "pause.fill" : "play.fill") } else {
+                    if ready || shown.map({ model.unknown.contains($0.scientific) }) == true { Image(systemName: playing ? "pause.fill" : "play.fill") } else {
                         ProgressView().tint(scene.onBird)
                     }
                 }
@@ -174,7 +192,26 @@ struct FlywayPage: View {
         }
     }
 
+    /// Search stays at the left while the birds scroll past it.
     private var picker: some View {
+        HStack(alignment: .top, spacing: 6) {
+            Button { playing = false; searching = true } label: {
+                VStack(spacing: 4) {
+                    Image(systemName: "magnifyingglass").font(.title3.weight(.bold)).foregroundStyle(scene.onBird)
+                        .frame(width: 50, height: 50)
+                        .background(Circle().fill(scene.bird))
+                    Text("Search").font(.caption.weight(.bold)).foregroundStyle(scene.ink).lineLimit(1).fixedSize()
+                }
+                .frame(minWidth: 56)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Search for a bird")
+            .padding(.vertical, 3)
+            row
+        }
+    }
+
+    private var row: some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 6) {
@@ -200,6 +237,8 @@ struct FlywayPage: View {
                 .padding(.vertical, 3)
             }
             .onChange(of: birds.count) { if let shown { proxy.scrollTo(shown.scientific, anchor: .leading) } }
+            // Closing the search: the bird picked may be anywhere in the row.
+            .onChange(of: searching) { if !searching, let shown { proxy.scrollTo(shown.scientific, anchor: .leading) } }
         }
         .fixedSize(horizontal: false, vertical: true)
     }

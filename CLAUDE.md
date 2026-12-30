@@ -170,6 +170,7 @@ Back end (`server/`, TypeScript, Hono + Better Auth + `node:sqlite`):
   the email second factor; `src/ask.ts` the Gemini pipeline and caps;
   `src/wiki-article.ts`, `src/natureserve.ts`, `src/ebird.ts` the three
   fetched, cached sources (`EBIRD_API_KEY` optional; DECISIONS #47);
+  `/v1/nearby-reports` (#220) answers a count and a day from `ebird.ts`;
   `src/context-select.ts` (Wikipedia sections relevant to the question, the
   whole fenced source ~1,500 tokens), `src/answer-cache.ts` (same species +
   region + position + question → 7-day reuse), `src/pricing.ts` (list prices
@@ -286,16 +287,23 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               3D view: Viz3D/ (Scene3D builds a web of glowing strips and lights from the spectrum and the
                               top birds' boxes, Renderer3D draws with Metal, shaders compiled from source; #165, #169, #170).
                               While the visuals are open Listen scrolls by the height a new bird card adds, so they hold still.
-                              Layouts: Listen/ListenLayout.swift (Consolidated, Focus, members' BirdAmp; "Layout: …" button
+                              Layouts: Listen/ListenLayout.swift (Tree, the default; Focus; members' BirdAmp; Consolidated is off on the iPhone, #223; "Layout: …" button
                               and sheet, Settings), Listen/BirdAmpView.swift + BirdAmpParts.swift (Winamp windows, pause;
                               `-birdbrain.debugBirdAmp YES` in debug builds offers it without an account; DECISIONS.md #172).
                               Tree layout: Listen/TreeOfVoices.swift (which birds are expected and where they sit),
                               TreeOfVoicesView.swift (the scene), BirdArt.swift (outlines and `Plumage.painted`, under
                               V3.0's scientific names); ListenModel.expected / prepareExpected (#216).
-                              The year (from the tree's "The year"): Season/SeasonYear.swift (the location model over 48 weeks,
+                              The year (from "Bird calendar" on the tree and Focus): Season/SeasonYear.swift (the location model over 48 weeks,
                               who arrives and leaves when) and SeasonPage.swift (#217).
                               Migration map: Season/FlywayMap.swift (the Americas' dots, `npx tsx scripts/export-ios-flyway.mts`),
-                              FlywayScores.swift (V3.0's location model in batches, its own session) and FlywayPage.swift (#218).
+                              FlywayScores.swift (V3.0's location model in batches, its own session), FlywayPage.swift (#218) and
+                              FlywaySearch.swift (find a bird by V3.0's or V2.4's name; `-birdbrain.debugFlyway YES`; #222).
+                              Last night: Night/ (SunTimes.swift: sunset to an hour after sunrise; ListenLog.swift: when the
+                              phone listened, StreamClock, NightClips; NightStory.swift: words and the reel; NightPage.swift);
+                              ListenModel.start(night:) is silent and stops itself; `-birdbrain.debugNight YES` = made-up night (#219).
+                              How sure is it?: Evidence/ (Evidence.swift: three witnesses, verdict in words, doubts;
+                              SoundAlikes.swift: copycats and look-alikes, sourced; EvidencePage.swift); eBird on a tap through
+                              the server's /v1/nearby-reports; `-birdbrain.debugEvidence YES` (#220).
                               ● Record / ● REC: ListenModel.toggleRecording (raw, 10 min cap, source "mic"); such a
                               recording is analysed when opened (Importer.analyseRecording, RecordingRecord.analyzedAt; #173).
                               ⇅ Flip: Listen/Flip.swift turns the window's root view 180° while listening; ContentView swaps

@@ -16,7 +16,7 @@ import { REGION_CODES, type Region } from './regions.js';
 export const MAX_ANSWER_CHARS = 2000;
 
 /** A coordinate the app rounded on the device: at most one decimal (about 10 km). */
-const roundedCoordinate = (limit: number) =>
+export const roundedCoordinate = (limit: number) =>
   z
     .number()
     .min(-limit)

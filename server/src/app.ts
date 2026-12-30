@@ -5,7 +5,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
 import type { DatabaseSync } from 'node:sqlite';
 import { APIError } from 'better-auth/api';
-import { answerQuestion, type AnswerModel, type CapConfig } from './ask.js';
+import { answerQuestion, type AnswerModel, type CapConfig, roundedCoordinate } from './ask.js';
 import { publicUser, toAppUser, type AppUser, type Auth, type UserStatus } from './auth.js';
 import { deleteUserCompletely, deletionMail } from './account-deletion.js';
 import { existingAccountMail, pendingApprovalMail, signupCodeMail } from './account-mail.js';
@@ -33,7 +33,7 @@ import { Users } from './users.js';
 import { WhatsNewStore, whatsNewSchema } from './whats-new.js';
 import type { WikiFetcher } from './wiki.js';
 import type { ArticleFetcher } from './wiki-article.js';
-import type { EbirdSource } from './ebird.js';
+import { nearbyReports, type EbirdSource } from './ebird.js';
 import type { NatureServeFetcher } from './natureserve.js';
 
 export interface AppDeps {
@@ -61,7 +61,7 @@ export interface AppDeps {
   /** Admin › Usage from PostHog (DECISIONS.md #121); created from the config when absent. */
   usage?: UsageStats;
   /** Override limits in tests. */
-  limits?: { ipPerWindow?: number; emailPerWindow?: number; windowMs?: number; askPerMinute?: number; signupNotifyWindowMs?: number; invitesPerDay?: number };
+  limits?: { ipPerWindow?: number; emailPerWindow?: number; windowMs?: number; askPerMinute?: number; reportsPerMinute?: number; signupNotifyWindowMs?: number; invitesPerDay?: number };
   /** Clock for the sign-up notifier (tests). */
   now?: () => number;
 }
@@ -87,6 +87,8 @@ export const displayNameSchema = z
   .max(40)
   .refine((v) => !/[\p{Cc}\p{Cf}]/u.test(v), 'control characters are not allowed');
 const nameSchema = z.object({ name: displayNameSchema }).strict();
+/** One bird and the position the app rounded to 0.1° (about 10 km), nothing else (DECISIONS.md #220). */
+const nearbyReportsSchema = z.object({ species: z.string().min(1).max(80), lat: roundedCoordinate(90), lon: roundedCoordinate(180) }).strict();
 const inviteTokenSchema = z.string().min(16).max(128);
 const signupSchema = z.object({ email: emailSchema, password: passwordSchema, name: displayNameSchema.optional(), invite: inviteTokenSchema.optional(), shareWithInviter: z.boolean().optional() }).strict();
 const inviteInfoSchema = z.object({ token: inviteTokenSchema }).strict();
@@ -136,6 +138,7 @@ export function createApp(deps: AppDeps) {
   const loginByEmail = new RateLimiter(deps.limits?.emailPerWindow ?? 6, windowMs);
   const askByIp = new RateLimiter(deps.limits?.askPerMinute ?? 10, 60 * 1000);
   const askByUser = new RateLimiter(deps.limits?.askPerMinute ?? 10, 60 * 1000);
+  const reportsByUser = new RateLimiter(deps.limits?.reportsPerMinute ?? 20, 60 * 1000);
   // Admin page lives on the first allowed origin (the production front end).
   const signups = new SignupNotifier(mailer, config.adminEmail, `${config.allowedOrigins[0]}/#/admin/users`, deps.limits?.signupNotifyWindowMs, deps.now);
 
@@ -826,6 +829,26 @@ export function createApp(deps: AppDeps) {
       }
     }
     return json(c, 200, { ok: true, user: publicUser({ ...target, status }), emailed });
+  });
+
+  /**
+   * "How sure is it?" (DECISIONS.md #220): has anyone reported this bird to eBird near the phone in the last 30 days?
+   * A count and a day, never where or by whom. Members only; nothing is kept but the hourly eBird cache.
+   */
+  app.post('/v1/nearby-reports', async (c) => {
+    const m = await requireMember(c);
+    if ('error' in m) return m.error;
+    if (!reportsByUser.allow(m.user.id)) return json(c, 429, { error: 'rate_limited' });
+    const body = await readJson(c, nearbyReportsSchema);
+    if (!body) return json(c, 400, { error: 'invalid_request' });
+    if (!labels.has(body.species)) return json(c, 400, { error: 'unknown_species' });
+    if (!deps.ebird) return json(c, 503, { error: 'ebird_unavailable' });
+    try {
+      return json(c, 200, await nearbyReports(deps.ebird, body.species, labels.byScientific.get(body.species), body.lat, body.lon));
+    } catch (e) {
+      console.warn(`[nearby-reports] ${e instanceof Error ? e.message : 'failed'}`);
+      return json(c, 502, { error: 'ebird_unavailable' });
+    }
   });
 
   // ---- ask ------------------------------------------------------------------

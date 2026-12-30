@@ -91,6 +91,7 @@ final class LiveVisuals {
 
     /// Raw sound as it arrives (mono 48 kHz).
     func push(_ samples: [Float]) {
+        skipping = false
         let perColumn = BirdNETAudio.sampleRate / Self.waveColumnsPerSecond
         for v in samples {
             acc.min = min(acc.min, v); acc.max = max(acc.max, v); acc.n += 1
@@ -131,6 +132,19 @@ final class LiveVisuals {
         marks.removeAll { $0.startSec + 3 < nowSec - Double(Self.specSeconds) - 3 }
         version += 1
     }
+
+    /// Sound that nobody watches (the screen is off, #219): the clock goes on, the pictures start afresh when it is back.
+    func skip(_ samples: Int) {
+        if !skipping {
+            skipping = true
+            pending = []; specHead = 0; latestColumnDb = []; display = nil; lastPushAt = 0
+            clearSpectrogram()
+        }
+        if !marks.isEmpty { marks = [] }
+        nowSec += Double(samples) / Double(BirdNETAudio.sampleRate)
+    }
+
+    @ObservationIgnored private var skipping = false
 
     /// A window's result: its start in the stream, the birds found (for the marks) and its confidences.
     func addResult(startSec: Double, ranked: [Detection], found: [Detection]) {

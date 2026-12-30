@@ -59,7 +59,7 @@ struct BirdbrainUITests {
         let sample = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../../public/samples/birdnet-sample.wav").standardized.path
         let app = XCUIApplication()
-        app.launchArguments = ["-birdbrain.fakeMic", sample, "-birdbrain.welcome.v1", "YES", "-birdbrain.listen.layout", "consolidated"]
+        app.launchArguments = ["-birdbrain.fakeMic", sample, "-birdbrain.welcome.v1", "YES", "-birdbrain.listen.layout", "focus"]
         app.launch()
         let window = app.windows.firstMatch
         func isPortrait(_ want: Bool, after turn: UIDeviceOrientation) -> Bool {

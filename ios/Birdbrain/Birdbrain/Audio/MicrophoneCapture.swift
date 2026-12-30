@@ -131,7 +131,10 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
             engine.inputNode.removeTap(onBus: 0)
             engine.stop()
             resampler = nil
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            let session = AVAudioSession.sharedInstance()
+            try? session.setActive(false, options: .notifyOthersOnDeactivation)
+            // Out of recording, or every Play button would go on saying "Stop listening to play it." (#219).
+            try? session.setCategory(.soloAmbient)
         }
     }
 

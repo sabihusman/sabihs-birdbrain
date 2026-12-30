@@ -70,6 +70,7 @@ struct SpeciesPage: View {
                 if let last = sightings.first {
                     LabeledContent("Your sightings", value: "\(sightings.count)")
                     LabeledContent("Last heard", value: last.lastTime.formatted(date: .abbreviated, time: .shortened))
+                    if species.isBird { NavigationLink("How sure is it?") { EvidencePage(sighting: last) } }
                 } else {
                     Text("Not in your sightings yet.").foregroundStyle(.secondary)
                 }

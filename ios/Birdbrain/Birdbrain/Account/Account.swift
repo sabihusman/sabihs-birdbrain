@@ -114,6 +114,17 @@ final class Account {
         }
     }
 
+    /// Has anyone reported this bird to eBird near here lately (#220)? Sends its name and the position rounded to 0.1°.
+    func nearbyReports(species: String, latitude: Double, longitude: Double) async throws -> Evidence.Reports {
+        struct Body: Encodable { let species: String; let lat: Double; let lon: Double }
+        do {
+            return try await API.call("/v1/nearby-reports", body: Body(species: species, lat: AskRegion.roundCoordinate(latitude), lon: AskRegion.roundCoordinate(longitude)), token: session?.token)
+        } catch let f as API.Failure where f.status == 401 {
+            set(nil)
+            throw f
+        }
+    }
+
     /// The login answer: a session, or a challenge for the emailed code.
     nonisolated enum LoginReply: Decodable {
         case session(API.Session)

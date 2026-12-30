@@ -304,6 +304,13 @@ at startup. No new outbound host for the app: the server calls
 `api.anthropic.com` (Nginx and the CSP are unaffected; the CSP covers only
 the app's own requests).
 
+## Nearby eBird reports (2026-12-29)
+
+`POST /v1/nearby-reports` (DECISIONS.md #220) is for approved members only, 20 calls a minute per user. The strict body is
+one known species name and a point with at most one decimal; anything else is a 400. The answer holds a count of places, a
+day and a link: no locality, observer or coordinate. No AI model is involved. The point is not logged; as with `/v1/ask`,
+it is part of the key of the one-hour eBird cache, without the user.
+
 ## Ask guardrails, second review (2026-12-29)
 
 DECISIONS.md #221. Supersedes the table's LLM01, LLM06 and LLM10 notes where they differ:

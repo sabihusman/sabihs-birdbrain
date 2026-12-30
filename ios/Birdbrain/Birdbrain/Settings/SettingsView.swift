@@ -225,7 +225,7 @@ struct SettingsView: View {
         } footer: {
             Text("Sabih’s Birdbrain · BirdNET+ V3.0 (Apache 2.0) and V2.4 (CC BY-NC-SA 4.0). Audio never leaves this phone. "
                  + "The iPhone app sends no usage counts. Only what you choose goes to the server: your account, your bird "
-                 + "list if you share it, and your questions to Ask.")
+                 + "list if you share it, your questions to Ask, and a bird’s name with your rough position when you check eBird.")
         }
     }
 
@@ -250,6 +250,7 @@ struct SettingsView: View {
     private func deleteAll() {
         do {
             try SightingStore(context: context).deleteAll()
+            ListenLog.shared.deleteAll()
             dataNote = "All recordings and detections deleted."
         } catch {
             dataNote = "Couldn’t delete (\(error.localizedDescription))."
