@@ -112,13 +112,17 @@ nonisolated enum FlywayWords {
         return "\(max(50, Int((value / 50).rounded()) * 50).formatted()) \(metric ? "km" : "miles")"
     }
 
-    /// Its comings and goings at the listener's place.
+    /// Whether it is at the listener's place that week, by the dates `here` gives.
+    static func isHere(_ curve: [Float], week: Int, level: Float = TreeOfVoices.likely) -> Bool {
+        curve.allSatisfy { $0 >= level } || SeasonYear.stays(of: curve, level: level).contains { $0.contains(week) }
+    }
+
+    /// Its comings and goings at the listener's place, with the calendar's dates.
     static func here(_ curve: [Float], week: Int, level: Float = TreeOfVoices.likely) -> String {
-        let present = curve.map { $0 >= level }
-        if present.allSatisfy(\.self) { return "Near you all year" }
-        let stays = SeasonYear.stays(present)
+        if curve.allSatisfy({ $0 >= level }) { return "Near you all year" }
+        let stays = SeasonYear.stays(of: curve, level: level)
         func on(_ w: Int) -> String { "\(w % 4 == 3 ? "at" : "in") \(SeasonYear.when(w))" }
-        if let stay = stays.first(where: { $0.contains(week) }) { return "Near you until \(SeasonYear.when(stay.end))" }
+        if let stay = stays.first(where: { $0.contains(week) }) { return "Near you, mostly gone by \(SeasonYear.when(stay.end))" }
         guard let next = stays.map(\.start).min(by: { SeasonYear.ahead(from: week, to: $0) < SeasonYear.ahead(from: week, to: $1) }) else {
             return "Not expected near you"
         }

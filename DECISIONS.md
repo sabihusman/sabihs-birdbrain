@@ -5784,3 +5784,55 @@ Dec 30, 2026. Apple (4.8) wants a sign-in that can hide the address wherever Goo
 - **On the web** there is no Apple button; those people can set a password by email.
 - **Not tried yet:** a real Apple sign-in; it needs Sabih's key.
 - **Tests:** `server/test/apple-sign-in.test.ts`, `GoogleSignInTests` on the iPhone.
+
+## 235. The bird calendar's dates: near a bird's own best week, and "Mostly gone by" (iPhone)
+
+Dec 30, 2026. In Chicago the calendar (#217) said "Barn Swallow: stays until mid-December". (#233 and #234 are on other branches.)
+
+- **Checked against** eBird's records in GBIF, 2015-2024, by BirdNET week, around eight cities: how often each bird is reported, set
+  against the most reported bird of that week. "Really here" = at least a tenth of its own best weeks. For the birds below also
+  BirdCast's dates for the Upper Midwest and Northeast (Cornell Lab, from twelve years of eBird:
+  https://birdcast.org/?p=13372, ?p=13777, ?p=16882).
+- **Both the rule and the model were at fault.** The model blurs the seasons, more in some places than others: in Chicago Barn Swallow
+  scores 94% in early October and 64% in mid-November; in central Iowa it is sharp. The rule, "here from 25%", took in the
+  whole blur, so arrivals were early too.
+- **The rule now:** a bird is here while it scores at least 70% of its own best week, never under the tree's 25%. A dip that stays above
+  60% of the best is a breeding bird gone quiet in July, not one that left. Which birds are listed has not changed (#217).
+- **Why 70%:** 80% was better in Chicago but made central Iowa worse (arrivals 2.5 weeks out instead of 1.0). 70% is as good as the old
+  rule in Iowa and better everywhere else. It was chosen on the first five places; the last three were only used to check it.
+  Average distance from the real week, for birds with one stay, arriving / leaving:
+
+  | Place | Before | Now |
+  |---|---|---|
+  | Chicago | 3.0 / 7.3 | 1.3 / 3.0 |
+  | Central Iowa | 1.0 / 2.2 | 1.1 / 2.2 |
+  | Ithaca | 2.2 / 5.4 | 1.0 / 2.6 |
+  | Seattle | 2.8 / 5.0 | 0.9 / 2.5 |
+  | Houston | 2.8 / 4.1 | 1.3 / 1.7 |
+  | Denver (check) | 4.1 / 5.5 | 1.8 / 2.6 |
+  | Atlanta (check) | 1.9 / 2.4 | 1.1 / 1.4 |
+  | London (check, 17 birds) | 3.9 / 5.3 | 1.8 / 2.9 |
+
+  Within two weeks, all eight: arriving 64% before, 90% now; leaving 34% before, 69% now.
+- **Chicago, before and now** (first week here, first week gone; "real" is Cook County's eBird records; BirdCast: begin arriving, last depart):
+
+  | Bird | Before | Now | Real | BirdCast |
+  |---|---|---|---|---|
+  | Barn Swallow | mid-Mar, mid-Dec | end of Mar, mid-Nov | mid-Apr, late Sep | Apr 5, Sep 16 |
+  | Northern Rough-winged Swallow | mid-Mar, late Nov | end of Mar, end of Oct | mid-Apr, early Sep | Mar 31, Oct 24 |
+  | Purple Martin | late Mar, mid-Oct | early Apr, late Sep | late Apr, mid-Sep | Mar 29, Sep 8 |
+  | Chimney Swift | early Apr, late Nov | late Apr, end of Oct | end of Apr, end of Oct | Apr 19, Oct 25 |
+  | Ruby-throated Hummingbird | mid-Apr, late Nov | end of Apr, end of Oct | early May, mid-Oct | Apr 27, Oct 5 |
+  | Baltimore Oriole | early Apr, early Feb | end of Apr, mid-Oct | early May, mid-Sep | Apr 28, Sep 18 |
+  | Eastern Kingbird | mid-Apr, late Oct | end of Apr, early Oct | early May, late Sep | Apr 25, Sep 12 |
+  | Common Nighthawk | end of Apr, early Nov | early May, mid-Oct | mid-May, early Oct | May 5, Sep 25 |
+  | Indigo Bunting | early Apr, late Dec | late Apr, early Nov | early May, mid-Oct | Apr 27, not given |
+  | Northern House Wren | end of Mar, end of Dec | mid-Apr, mid-Nov | late Apr, end of Oct | not used |
+
+- **What is left is the model:** in Chicago Barn Swallow is still about six weeks late, and no one line fixes that without spoiling other places. So
+  the words changed: "Mostly gone by mid-November" instead of "Stays until", and the page says that leaving is harder to
+  tell and some birds go a month or more before the date shown.
+- **The migration map (#218)** uses the same dates ("Near you, mostly gone by …") and the same rule for "Expected near you".
+- **Not changed:** the number of birds on the hill is still the tree's (25%, #216), so late autumn still counts birds that have left.
+- **Tests:** `SeasonYearTests` (Chicago's Barn Swallow curve, dips, the real model for Chicago and Iowa), `FlywayTests` (words). Run on the
+  Mac against the real model with a small package around these files; the whole app and its tests build for iPhone. Not seen on a phone.

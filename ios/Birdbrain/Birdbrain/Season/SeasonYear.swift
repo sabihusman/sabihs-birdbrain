@@ -47,7 +47,7 @@ nonisolated struct SeasonYear: Equatable, Sendable {
 
     /// `scores`: the 48 weeks' scores, in `species`' order. `level`: the score a bird counts as expected from (the
     /// tree's). A bird comes and goes when its score rises well over that (1.6 times) and falls well under it (0.6),
-    /// so one that hovers around the line is not said to arrive.
+    /// so one that hovers around the line is not said to arrive. When it does is `stays(of:level:)`.
     static func build(_ scores: [[Float]], species: [Species], level: Float = TreeOfVoices.likely,
                       rename: (Species) -> Species = { $0 }) -> SeasonYear {
         var curves: [String: (common: String, curve: [Float])] = [:]
@@ -60,12 +60,32 @@ nonisolated struct SeasonYear: Equatable, Sendable {
         }
         let birds = curves.compactMap { name, bird -> Bird? in
             guard bird.curve.max()! >= level * 1.6, bird.curve.min()! <= level * 0.6 else { return nil }
-            let stays = stays(bird.curve.map { $0 >= level })
+            let stays = stays(of: bird.curve, level: level)
             return stays.isEmpty ? nil : Bird(scientific: name, common: bird.common, curve: bird.curve, stays: stays)
         }
         return SeasonYear(birds: birds.sorted { ($0.common, $0.scientific) < ($1.common, $1.scientific) },
                           counts: scores.indices.map { w in curves.values.count { $0.curve[w] >= level } },
                           allYear: curves.values.count { $0.curve.allSatisfy { $0 >= level } })
+    }
+
+    /// A bird is here while its score is near its own best: the model blurs the seasons, most of all in autumn, and in
+    /// some places more than others. In Chicago a Barn Swallow, gone by early October, still scores 64% in mid-November.
+    /// Seven tenths of the best was much closer to real sightings and no worse than 25% in Iowa, where the model is sharp (DECISIONS.md #235).
+    static let ofBest: Float = 0.7
+    /// Between two stays the score falls under this much of the best; a shallower dip (a breeding bird gone quiet in
+    /// July) is not a bird that left.
+    static let dip: Float = 0.6
+
+    /// When a bird with this curve is here, never while it scores under `level`.
+    static func stays(of curve: [Float], level: Float = TreeOfVoices.likely) -> [Stay] {
+        guard let best = curve.max(), best >= level else { return [] }
+        let n = curve.count, line = max(level, best * ofBest), away = max(level, best * dip)
+        var present = curve.map { $0 >= line }
+        for start in 0..<n where !present[start] && present[(start + n - 1) % n] {
+            let gap = (0..<n).map { (start + $0) % n }.prefix { !present[$0] }
+            if gap.allSatisfy({ curve[$0] >= away }) { for w in gap { present[w] = true } }
+        }
+        return stays(present)
     }
 
     /// The stretches of a year (a ring: December runs into January), after closing gaps of one week and dropping stays
@@ -138,8 +158,9 @@ nonisolated struct SeasonYear: Equatable, Sendable {
         }
     }
 
+    /// "Mostly gone by", not "Stays until": the model runs late in autumn, so many birds leave before the date (DECISIONS.md #235).
     static func line(_ m: Move, arriving: Bool) -> String {
-        arriving ? "Stays until \(when(m.until))" : "Back \(m.until % 4 == 3 ? "at" : "in") \(when(m.until))"
+        arriving ? "Mostly gone by \(when(m.until))" : "Back \(m.until % 4 == 3 ? "at" : "in") \(when(m.until))"
     }
 }
 

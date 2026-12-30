@@ -182,7 +182,7 @@ struct SeasonPage: View {
             }
         }
         Text((year.allYear > 0 ? "\(year.allYear) more birds stay all year. " : "")
-             + "From BirdNET’s location model, worked out on this phone. It is an estimate: real birds come a week or two either side.")
+             + "From BirdNET’s location model, worked out on this phone. It is an estimate: birds usually arrive within two weeks of these dates, but leaving is harder to tell, and some go a month or more before the date shown.")
             .font(.footnote).foregroundStyle(palette.muted)
     }
 
