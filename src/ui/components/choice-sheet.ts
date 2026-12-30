@@ -16,7 +16,7 @@ let sheetCount = 0;
  * #138). Resolves with the chosen id, or null for Cancel, ✕, Escape or a tap on the dimmed page. Appended to <body>, so
  * it is never turned by ⇅ Flip.
  */
-export function askChoice(opts: { title: string; lines: string[]; choices: Choice[]; testid?: string }): Promise<string | null> {
+export function askChoice(opts: { title: string; lines: string[]; choices: Choice[]; testid?: string; link?: HTMLAnchorElement }): Promise<string | null> {
   const titleId = `choice-sheet-title-${++sheetCount}`;
   const returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   return new Promise((resolve) => {
@@ -33,6 +33,7 @@ export function askChoice(opts: { title: string; lines: string[]; choices: Choic
       el('div', { class: 'layout-sheet-grab', 'aria-hidden': 'true' }),
       el('div', { class: 'layout-sheet-top' }, el('h2', { class: 'layout-sheet-title', id: titleId }, opts.title), closeBtn),
       ...opts.lines.map((line) => el('p', { class: 'small layout-sheet-intro' }, line)),
+      opts.link ? el('p', { class: 'small' }, opts.link) : null,
       el('div', { class: 'stack choice-sheet-buttons' }, ...buttons),
     );
     const backdrop = el('div', { class: 'layout-sheet-backdrop' }, sheet);
@@ -46,8 +47,8 @@ export function askChoice(opts: { title: string; lines: string[]; choices: Choic
       }
       // Keep Tab inside the sheet while it is open.
       if (e.key === 'Tab') {
-        const stops = [closeBtn, ...buttons];
-        const at = stops.indexOf(document.activeElement as HTMLButtonElement);
+        const stops: HTMLElement[] = [closeBtn, ...(opts.link ? [opts.link] : []), ...buttons];
+        const at = stops.indexOf(document.activeElement as HTMLElement);
         let next = (at + 1) % stops.length;
         if (e.shiftKey) next = at <= 0 ? stops.length - 1 : at - 1;
         e.preventDefault();

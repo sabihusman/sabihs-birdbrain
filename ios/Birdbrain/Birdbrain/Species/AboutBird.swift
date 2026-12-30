@@ -17,6 +17,8 @@ struct AboutBird<Middle: View>: View {
     @ViewBuilder var middle: Middle
     @State private var summary: WikiClient.SummaryResult?
     @State private var loaded: WikiClient.SectionsResult?
+    /// The picture is open on the whole screen (#233).
+    @State private var enlarged = false
     private let wiki = WikiClient()
 
     init(species: Species, reload: Int = 0, sections: Binding<WikiClient.SectionsResult?> = .constant(nil),
@@ -56,6 +58,11 @@ struct AboutBird<Middle: View>: View {
                     } placeholder: {
                         Color.secondary.opacity(0.1).frame(height: 180)
                     }
+                    .contentShape(Rectangle())
+                    .onTapGesture { enlarged = true }
+                    .accessibilityLabel("\(s.title) (Wikipedia image)")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityHint("Makes the picture larger")
                     .overlay(alignment: .bottomTrailing) {
                         HStack(spacing: 8) {
                             if let onProof { AskPill(title: "How sure is it?", icon: "checkmark.seal", spoken: "How sure is it?", action: onProof) }
@@ -65,8 +72,8 @@ struct AboutBird<Middle: View>: View {
                         .padding(10)
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 10))
-                    .accessibilityLabel("\(s.title) (Wikipedia image)")
-                    if let credit = s.image { imageCredit(credit) }
+                    .fullScreenCover(isPresented: $enlarged) { PictureViewer(title: species.common, picture: url, credit: s.image) }
+                    if let credit = s.image { Text(verbatim: credit.line).font(.caption).foregroundStyle(.secondary) }
                 }
                 if let d = s.description { Text(d).font(.subheadline).foregroundStyle(.secondary) }
                 Text(s.extract)
@@ -77,6 +84,7 @@ struct AboutBird<Middle: View>: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             .padding(.vertical, 4)
+            .buttonStyle(.borderless) // or a tap anywhere in this row opens its link (#233)
         case .disambiguation(let page, let search)?:
             Text("Wikipedia has several pages with this name.")
             if let p = URL(string: page) { Link("Open the disambiguation page", destination: p) }
@@ -89,20 +97,6 @@ struct AboutBird<Middle: View>: View {
         case .error(let message)?:
             Text("Wikipedia request failed: \(message). Pull down to try again.")
         }
-    }
-
-    private func imageCredit(_ c: WikiClient.ImageCredit) -> some View {
-        HStack(spacing: 4) {
-            Text("Image: \(c.artist.map { "\($0), " } ?? "")")
-            if let license = c.license {
-                if let u = c.licenseURL.flatMap(URL.init(string:)) { Link(license, destination: u) } else { Text(license) }
-            } else {
-                Text("see licence on Commons")
-            }
-            if let u = URL(string: c.filePageURL) { Text("·"); Link("image file page", destination: u) }
-        }
-        .font(.caption)
-        .foregroundStyle(.secondary)
     }
 
     @ViewBuilder private var sectionsView: some View {
@@ -126,6 +120,7 @@ struct AboutBird<Middle: View>: View {
                                         .font(.footnote)
                                 }
                             }
+                            .buttonStyle(.borderless)
                         }
                     }
                 }

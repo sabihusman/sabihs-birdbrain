@@ -294,7 +294,7 @@ struct AskBox: View {
                 Text("Sections cited:")
                 ForEach(cites, id: \.url) { c in if let u = URL(string: c.url) { Link(c.section, destination: u) } }
             }
-            .font(.caption)
+            .font(.caption).buttonStyle(.borderless) // each link only on itself, not on the whole row (#233)
         }
         let sources = a.sources?.isEmpty == false ? a.sources! : [.init(name: a.source.title.isEmpty ? "Wikipedia" : a.source.title, url: a.source.url)]
         HStack(spacing: 4) {
@@ -302,7 +302,7 @@ struct AskBox: View {
             ForEach(sources, id: \.url) { s in if let u = URL(string: s.url) { Link(s.name, destination: u) } }
             if a.context == "summary" { Text("(Wikipedia summary only)") }
         }
-        .font(.caption)
+        .font(.caption).buttonStyle(.borderless)
         if let left = AskRules.leftText(a.left) { Text(left).font(.footnote) }
     }
 

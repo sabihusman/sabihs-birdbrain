@@ -77,6 +77,7 @@ struct HelpView: View {
                     Text("BirdNET+ V3.0 model files by Lasseck, Eibl, Klinck and Kahl (Cornell Lab of Ornithology and Chemnitz University of Technology), [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0); bird names follow the BirdNET+ Taxonomy v0.5, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).")
                     Text("BirdNET+ V3.0 runs on Microsoft’s ONNX Runtime (MIT).")
                     Text("App code is MIT licensed. Maps and place names from Apple Maps. Species text and images from Wikipedia and Wikimedia Commons, each under its own licence.")
+                    Link("Welcome photo: \(Welcome.credit)", destination: Welcome.creditURL)
                     Link("Source code on GitHub", destination: URL(string: "https://github.com/sabihusman/sabihs-birdbrain")!)
                 }
             }

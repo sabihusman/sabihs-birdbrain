@@ -110,4 +110,16 @@ struct WikiTests {
             "titles": "Acanthis cabaret", "format": "json", "formatversion": "2",
         ])
     }
+
+    /// The same cases as tests/photo-text.test.ts (#233).
+    @Test func pictureCreditIsTextAndTheLargePictureIsOfTheSameFile() {
+        let c = WikiClient.ImageCredit(fileName: "a.jpg", filePageURL: "https://commons.wikimedia.org/wiki/File:a.jpg", artist: "Ann",
+                                       license: "CC BY-SA 4.0", licenseURL: "https://creativecommons.org/licenses/by-sa/4.0")
+        #expect(c.line == "Image: Ann, CC BY-SA 4.0 · Wikimedia Commons" && c.licenseAddress == "creativecommons.org/licenses/by-sa/4.0")
+        let bare = WikiClient.ImageCredit(fileName: "a.jpg", filePageURL: "", artist: nil, license: nil, licenseURL: nil)
+        #expect(bare.line == "Image: licence on Wikimedia Commons" && bare.licenseAddress == nil)
+        func at(_ w: Int) -> String { "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/98/A.jpg/\(w)px-A.jpg?utm_source=x" }
+        #expect(WikiClient.larger(at(330)) == at(1280))
+        #expect(WikiClient.larger(at(1280)) == nil && WikiClient.larger("https://upload.wikimedia.org/wikipedia/commons/9/98/A.jpg") == nil)
+    }
 }

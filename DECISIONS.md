@@ -5438,7 +5438,9 @@ flight route"); his Apple Developer Program membership (Individual) became activ
 - **Checked:** 177 iPhone tests pass; the exported app is signed "Apple Distribution" and contains the manifest.
 - **Uploaded:** version 1.0 build 1 on Dec 24, 2026 (approved for outside testers, in use since Dec 25); build 2 on
   Dec 28, 2026, with the portrait lock (#215); build 3 on Dec 29, 2026, with the tree of voices (#216);
-  build 4 the same day, with the year (#217) and the migration map (#218).
+  build 4 the same day, with the year (#217) and the migration map (#218);
+  build 5 on Dec 30, 2026, with last night (#219), "How sure is it?" (#220, #226), bird search (#222), the tree first (#223) and the
+  fixes of #224 and #225.
 
 ## 215. Portrait only while listening (iPhone)
 
@@ -5746,7 +5748,7 @@ the birds that they detect". Apple (5.1.2(i)) also wants a clear yes before anyt
 - **The list comes from the phone,** so someone determined could send a made-up one. The three a day, the 200 a day for everyone and the monthly
   caps (#221) still bound the cost.
 - **Permission first:** a card names the companies (from `/v1/ai-services`), what they get and what they don't. The yes is kept on the phone per
-  account, with the companies it named; a new company asks again. Settings takes it back.
+  account, with the companies it named; a new company asks again. The switch in Settings is off until that yes; turning it on shows the same card first (Sabih, the same day).
 - **Older apps** have no permission card, but the server's limits hold for them too.
 - **Tests:** `server/test/ask-own-birds.test.ts`, `tests/ask-rules.test.ts`, one in `e2e/app.spec.ts`, `AskRulesTests` on the iPhone.
 
@@ -5784,3 +5786,17 @@ Dec 30, 2026. Apple (4.8) wants a sign-in that can hide the address wherever Goo
 - **On the web** there is no Apple button; those people can set a password by email.
 - **Not tried yet:** a real Apple sign-in; it needs Sabih's key.
 - **Tests:** `server/test/apple-sign-in.test.ts`, `GoogleSignInTests` on the iPhone.
+
+## 233. A tap on a bird's picture makes it larger
+
+Dec 30, 2026. Sabih tapped a bird's picture on the iPhone and landed on Creative Commons' website: "The reason they are tapping on the image of
+the bird it to make it larger".
+
+- **Why it happened:** in an iPhone list, a link in a row answers a tap anywhere in that row. The picture shared its row with its credit's links.
+  Links that share a row with anything else now answer only on themselves (`.buttonStyle(.borderless)`), as Google Maps' already did (#182).
+- **The picture opens on the whole screen,** first as it is, then in a sharper copy (1280 px, a size Wikimedia keeps ready). Pinch or double-tap to
+  look closer on the iPhone, pinch on the web, "Close" to go back.
+- **The credit is plain text** in both apps, also under the welcome photo. The large picture shows the licence's address too, because Creative
+  Commons asks for the address or a link; the welcome photo's link moved to How it works.
+- **Pictures on Listen, the map and lists** still open the bird's page, where the large picture is one tap away.
+- **Tests:** `tests/photo-text.test.ts`, one in `e2e/app.spec.ts`, `WikiTests` on the iPhone.

@@ -114,7 +114,9 @@ test('first visit: the welcome layer shows before any download, the tabs work be
   await expect(welcome.getByRole('heading', { name: 'Who’s singing out there?' })).toBeVisible();
   await expect(welcome.getByRole('img', { name: 'A song thrush standing on a mossy stump' })).toBeVisible();
   await expect.poll(() => welcome.getByRole('img').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0), { message: 'the bundled photo loads' }).toBe(true);
-  await expect(welcome.getByRole('link', { name: 'Song thrush: Dion Art, CC BY-SA 4.0' })).toHaveAttribute('href', /commons\.wikimedia\.org\/wiki\/File:/);
+  // The credit is plain text, so a tap near the photo stays in the app (DECISIONS.md #233); its link is in How it works.
+  await expect(welcome.locator('figcaption')).toHaveText('Song thrush: Dion Art, CC BY-SA 4.0');
+  await expect(welcome.locator('figure a')).toHaveCount(0);
   await expect(welcome).toContainText('Birdbrain listens and tells you which birds are singing.');
   await expect(welcome).toContainText('once the 78 MB bird model is downloaded.');
   await expect(welcome).toContainText('An account is optional.');
@@ -713,6 +715,36 @@ test('Map tab photo pins: a bird card shows round photo pins and no popup; a pin
 function svgPhoto(width: number, height: number, fill: string): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${fill}"/></svg>`;
 }
+
+test('a tap on a bird’s picture makes it larger and never leaves the app; its credit is plain text (DECISIONS.md #233)', async ({ page }) => {
+  await page.addInitScript(returningVisitor);
+  const thumb = (w: number) => `https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ab/Redpoll.jpg/${w}px-Redpoll.jpg`;
+  await page.route(/thumb\.wikimedia\.org/, (route) => route.fulfill({ contentType: 'image/svg+xml', body: route.request().url().includes('1280px') ? svgPhoto(1280, 860, '#4a7') : svgPhoto(330, 221, '#a74') }));
+  await page.route(/en\.wikipedia\.org/, (route) =>
+    /page\/summary/.test(route.request().url())
+      ? route.fulfill({ contentType: 'application/json', body: JSON.stringify({ type: 'standard', title: 'Redpoll', extract: 'A finch.', thumbnail: { source: thumb(330), width: 330, height: 221 } }) })
+      : route.abort(),
+  );
+  const info = { Artist: { value: 'Ann' }, LicenseShortName: { value: 'CC BY-SA 4.0' }, LicenseUrl: { value: 'https://creativecommons.org/licenses/by-sa/4.0' } };
+  await page.route(/w\/api\.php\?.*imageinfo/, (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ query: { pages: [{ imageinfo: [{ extmetadata: info }] }] } }) }));
+  await page.goto('./#/species/Acanthis%20cabaret');
+  const about = page.getByTestId('about-bird');
+  await expect(about.getByTestId('photo-credit')).toHaveText('Image: Ann, CC BY-SA 4.0 · Wikimedia Commons');
+  await expect(about.locator('a[href*="creativecommons"], a[href*="commons.wikimedia"]')).toHaveCount(0);
+  const open = about.getByRole('button', { name: /^Enlarge the picture of / });
+  await open.click();
+  const viewer = page.getByTestId('photo-viewer');
+  await expect(viewer).toContainText('creativecommons.org/licenses/by-sa/4.0');
+  await expect(viewer.locator('a')).toHaveCount(0);
+  await expect(viewer.locator('img')).toHaveAttribute('src', thumb(1280));
+  await viewer.getByRole('button', { name: 'Close' }).click();
+  await expect(viewer).toHaveCount(0);
+  await expect(open).toBeFocused();
+  await open.click();
+  await page.keyboard.press('Escape');
+  await expect(viewer).toHaveCount(0);
+  expect(page.context().pages()).toHaveLength(1);
+});
 
 test('Map tab photo pins: a wide or tall Wikipedia photo fills the round pin exactly (DECISIONS.md #76)', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
@@ -1745,8 +1777,20 @@ test('Ask needs a bird you have found and your permission; nothing is sent befor
   await page.keyboard.press('Escape');
   // Settings › Privacy shows the yes and takes it back.
   await page.goto('./#/settings');
-  await expect(page.getByTestId('ask-consent-switch')).toBeChecked();
-  await page.getByTestId('ask-consent-switch').uncheck();
+  const consent = page.getByTestId('ask-consent-switch');
+  await expect(consent).toBeChecked();
+  await consent.uncheck();
+  // Turning it on again shows the same notice first; only "Allow" turns it on.
+  const notice = page.getByTestId('ask-consent-sheet');
+  await consent.click();
+  await expect(notice).toContainText('Your question is answered by an AI company');
+  await expect(notice).toContainText('They don’t get your name, email, recordings or exact position.');
+  await notice.getByRole('button', { name: 'Not now' }).click();
+  await expect(consent).not.toBeChecked();
+  await consent.click();
+  await notice.getByRole('button', { name: 'Allow and continue' }).click();
+  await expect(consent).toBeChecked();
+  await consent.uncheck();
   await open('Acanthis cabaret');
   await expect(sheet.getByTestId('ask-consent')).toBeVisible();
 });

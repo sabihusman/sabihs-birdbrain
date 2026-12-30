@@ -16,6 +16,14 @@ nonisolated struct WikiClient: Sendable {
         let artist: String?
         let license: String?
         let licenseURL: String?
+
+        /// The credit as plain text: a tap near a picture must not leave the app (#233).
+        var line: String {
+            let by = artist.map { "\($0), " } ?? ""
+            return license.map { "Image: \(by)\($0) · Wikimedia Commons" } ?? "Image: \(by)licence on Wikimedia Commons"
+        }
+        /// The licence's address to read, which the Creative Commons licences ask for; shown under the large picture.
+        var licenseAddress: String? { licenseURL.map { $0.replacing(/^https?:\/\//, with: "") } }
     }
 
     struct Summary: Codable, Sendable {
@@ -55,6 +63,12 @@ nonisolated struct WikiClient: Sendable {
 
     var session: URLSession = .shared
     var cacheFolder: URL = URL.cachesDirectory.appendingPathComponent("wiki", isDirectory: true)
+
+    /// The same picture 1280 px wide, a size Wikimedia keeps ready; nil when the address is not of a smaller one.
+    static func larger(_ source: String) -> String? {
+        guard source.contains("/thumb/"), let m = source.firstMatch(of: /\/(\d+)px-/), let width = Int(m.1), width < 1280 else { return nil }
+        return source.replacingCharacters(in: m.range, with: "/1280px-")
+    }
 
     // MARK: Summary
 

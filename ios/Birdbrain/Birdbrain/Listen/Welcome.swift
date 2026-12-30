@@ -51,7 +51,7 @@ struct WelcomeView: View {
                                 .accessibilityLabel(Welcome.photoAlt)
                         }
                         .clipShape(RoundedRectangle(cornerRadius: Metrics.controlRadius))
-                    Link(Welcome.credit, destination: Welcome.creditURL)
+                    Text(Welcome.credit)
                         .font(.caption2).foregroundStyle(palette.muted)
                 }
                 Text(Welcome.title)
