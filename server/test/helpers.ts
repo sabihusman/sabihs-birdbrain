@@ -39,7 +39,7 @@ export interface TestApp {
   db?: DatabaseSync;
 }
 
-export async function buildTestApp(opts: { wiki?: WikiFetcher; model?: AnswerModel | null; env?: Partial<NodeJS.ProcessEnv>; limits?: Parameters<typeof createApp>[0]['limits']; mailer?: Mailer; now?: () => number; providerUsage?: ProviderUsageStore; usage?: UsageStats; ebird?: EbirdSource; anthropicSpend?: SpendStore } = {}): Promise<TestApp> {
+export async function buildTestApp(opts: { wiki?: WikiFetcher; model?: AnswerModel | null; env?: Partial<NodeJS.ProcessEnv>; limits?: NonNullable<Parameters<typeof createApp>[0]['limits']>; mailer?: Mailer; now?: () => number; providerUsage?: ProviderUsageStore; usage?: UsageStats; ebird?: EbirdSource; anthropicSpend?: SpendStore } = {}): Promise<TestApp> {
   const config = testConfig(opts.env);
   const db = openDatabase(':memory:');
   await migrateAuth(db, config);

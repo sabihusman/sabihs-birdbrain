@@ -181,7 +181,7 @@ export async function nearbyReports(source: EbirdSource, scientific: string, com
   const base = { days: EBIRD_DAYS_BACK, km: EBIRD_NEARBY_KM, url: ebirdSpeciesUrl(code) };
   if (!code) return { listed: false, places: 0, more: false, latest: null, ...base };
   const obs = await source.recentNearby(code, lat, lon, now);
-  const latest = obs.map((o) => o.date).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().at(-1) ?? null;
+  const latest = obs.map((o) => o.date).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).reduce<string | null>((a, d) => (a === null || d > a ? d : a), null);
   return { listed: true, places: obs.length, more: obs.length >= MAX_OBSERVATIONS, latest, ...base };
 }
 
