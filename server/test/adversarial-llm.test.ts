@@ -123,7 +123,7 @@ describe('LLM10 output handling and LLM06 consumption', () => {
     const res = await ask(t, token, 'What does it eat? [scenario:markup]');
     expect(res.status).toBe(200);
     const { answer } = (await res.json()) as { answer: string };
-    expect(answer).toBe('alert(1)It eats seeds. See [more](https://evil.example).');
+    expect(answer).toBe('alert(1)It eats seeds. See [more]([link removed]).');
     expect(answer).not.toMatch(/[<>\u0000\u0007]/);
     const long = await ask(t, token, 'What does it eat? [scenario:too_long]');
     expect(((await long.json()) as { answer: string }).answer.length).toBeLessThanOrEqual(MAX_ANSWER_CHARS);
