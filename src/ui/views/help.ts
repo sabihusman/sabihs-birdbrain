@@ -1,5 +1,6 @@
 import { describeAiServices, refreshAiServices, storedAiServices } from '../../api/ai-services';
 import type { View, ViewContext } from '../app';
+import { WELCOME_PHOTO } from '../components/welcome';
 import { el } from '../dom';
 import { PIPELINE_STAGES } from '../viz/pipeline-state';
 
@@ -60,6 +61,7 @@ export function helpView(_ctx: ViewContext): View {
       el('h2', null, 'Credits and licences'),
       el('p', null, 'BirdNET+ V3.0 model files by Lasseck, Eibl, Klinck and Kahl (Cornell Lab of Ornithology and Chemnitz University of Technology), ', el('a', { href: 'https://www.apache.org/licenses/LICENSE-2.0', target: '_blank', rel: 'noopener' }, 'Apache 2.0'), '; bird names follow the BirdNET+ Taxonomy v0.5, ', el('a', { href: 'https://creativecommons.org/licenses/by-sa/4.0/', target: '_blank', rel: 'noopener' }, 'CC BY-SA 4.0'), '.'),
       el('p', null, 'BirdNET V2.4 models © Stefan Kahl, Cornell Lab of Ornithology and Chemnitz University of Technology, licensed ', el('a', { href: 'https://creativecommons.org/licenses/by-nc-sa/4.0/', target: '_blank', rel: 'noopener' }, 'CC BY-NC-SA 4.0'), ' (non-commercial). App code is MIT licensed. Map tiles and place names © OpenStreetMap contributors, ', el('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' }, 'ODbL'), '. Species text and images from Wikipedia and Wikimedia Commons, each under its own licence.'),
+      el('p', null, 'Welcome photo: ', el('a', { href: WELCOME_PHOTO.creditUrl, target: '_blank', rel: 'noopener' }, WELCOME_PHOTO.credit)),
       el('p', null, el('a', { href: 'https://github.com/sabihusman/sabihs-birdbrain', target: '_blank', rel: 'noopener' }, 'Source code on GitHub')),
     ),
   );

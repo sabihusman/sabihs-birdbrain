@@ -76,7 +76,7 @@ export function welcomeCard(h: WelcomeHandlers): HTMLElement {
       'figure',
       { class: 'welcome-photo' },
       el('img', { src: WELCOME_PHOTO.src, alt: WELCOME_PHOTO.alt, width: '720', height: '327', decoding: 'async' }),
-      el('figcaption', null, el('a', { href: WELCOME_PHOTO.creditUrl, target: '_blank', rel: 'noopener' }, WELCOME_PHOTO.credit)),
+      el('figcaption', null, WELCOME_PHOTO.credit),
     ),
     el('h2', { class: 'state-title welcome-title', id: 'welcome-title' }, WELCOME_TEXT.title),
     el('p', { class: 'welcome-pitch' }, WELCOME_TEXT.pitch),

@@ -7,6 +7,7 @@ import type { GeoLocation } from '../../model/geo';
 import type { Species } from '../../model/labels';
 import type { SpeciesSharer } from '../../species/sharing';
 import { el } from '../dom';
+import { askChoice } from './choice-sheet';
 import { privacyLink } from './public-pages';
 import { switchRow } from './rows';
 
@@ -95,17 +96,21 @@ export async function withAskConsent(api: ApiClient, host: HTMLElement, ready: (
   host.replaceChildren(card);
 }
 
-/** Settings › Privacy, for members: the same permission as a switch, so it can be taken back (DECISIONS.md #229). */
+/** Settings › Privacy, for members: the same permission as a switch, off until a yes, so it can be taken back (DECISIONS.md #229). */
 export function askConsentRow(api: ApiClient, onError: (text: string) => void): HTMLElement | null {
   const user = api.user;
   if (!isMember(user) || !user) return null;
   const input = el('input', { type: 'checkbox', checked: askConsent(user.id) !== null, 'data-testid': 'ask-consent-switch' });
   input.addEventListener('change', () => {
     if (!input.checked) return withdrawAskConsent(user.id);
-    void refreshAiServices().then((services) => {
-      if (services?.length) return giveAskConsent(user.id, services);
-      input.checked = false;
-      onError('Couldn’t check which AI company answers questions. Try again when you’re online.');
+    // Off until the same notice as before a question has been answered with a yes.
+    input.checked = false;
+    void refreshAiServices().then(async (services) => {
+      if (!services?.length) return onError('Couldn’t check which AI company answers questions. Try again when you’re online.');
+      const answer = await askChoice({ title: CONSENT_TITLE, lines: consentLines(services), link: privacyLink('ask-consent-policy'), testid: 'ask-consent-sheet', choices: [{ id: 'allow', label: 'Allow and continue' }, { id: 'cancel', label: 'Not now', tone: 'plain' }] });
+      if (answer !== 'allow') return;
+      giveAskConsent(user.id, services);
+      input.checked = true;
     });
   });
   const lines = consentLines(storedAiServices() ?? []);

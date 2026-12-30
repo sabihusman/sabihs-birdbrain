@@ -68,6 +68,7 @@ struct NotUsualCard: View {
                 }
             }
             .padding(.vertical, 4)
+            .buttonStyle(.borderless) // or a tap anywhere in this row opens its link (#233)
             .accessibilityElement(children: .contain)
         }
     }

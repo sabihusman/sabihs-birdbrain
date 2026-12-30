@@ -169,6 +169,8 @@ Key modules:
 - Ask's rules (DECISIONS.md #229): members ask 3 questions a day, only about birds on their account's list (`ownsBird` in
   `server/src/ask.ts`, `ASK_DAILY_PER_USER`, `ASK_OWN_BIRDS_ONLY`; the admin 20 a day, any bird), after a yes to the AI companies by name
   (`src/app/ask-consent.ts`, `src/ui/components/ask-common.ts`; iPhone `Account/AskRules.swift`). `not_your_bird` = send the list, try once more.
+- Bird pictures (DECISIONS.md #233): a tap enlarges (`src/ui/components/photo-viewer.ts`, `src/ui/photo-text.ts`; iPhone `Species/PictureViewer.swift`); credits
+  are plain text. iPhone: a `Link` sharing a list row needs `.buttonStyle(.borderless)`, or the whole row opens it.
 - Block or report (DECISIONS.md #230): `server/src/blocks.ts`, `/v1/blocks`; `friends-panel.ts`; iPhone `Friends/BlockReport.swift`.
 - Sign in with Apple (DECISIONS.md #232), iPhone only: `server/src/apple-sign-in.ts`, `/v1/auth/apple/finish`, `accountFor(provider, …)`,
   `APPLE_TEAM_ID` / `APPLE_KEY_ID` / `APPLE_PRIVATE_KEY`; without them no button. iPhone `Account/AppleSignIn.swift`, `Birdbrain.entitlements`.

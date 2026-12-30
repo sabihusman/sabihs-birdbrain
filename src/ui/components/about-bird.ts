@@ -2,7 +2,9 @@ import type { Species } from '../../model/labels';
 import { getSpeciesSummary, type WikiResult } from '../../species/wiki';
 import { getSpeciesSections, SECTION_LABELS, type WikiSectionsResult } from '../../species/wiki-sections';
 import { el } from '../dom';
+import { photoCredit } from '../photo-text';
 import { askPill } from './ask-sheet';
+import { openPhoto } from './photo-viewer';
 
 /**
  * "About this bird": the Wikipedia summary (text, thumbnail with Commons
@@ -35,11 +37,13 @@ export function aboutBird(species: Species, opts: { onAsk?: () => void } = {}): 
     askFallback.hidden = !onAsk || pictured;
     switch (result.status) {
       case 'ok': {
-        const picture = result.thumbnail ? el('img', { class: 'wiki-thumb', src: result.thumbnail.source, alt: `${result.title} (Wikipedia image)`, loading: 'lazy' }) : null;
+        const { thumbnail, image } = result;
+        const alt = `${result.title} (Wikipedia image)`;
+        // A tap makes the picture larger (DECISIONS.md #233).
+        const picture = thumbnail ? el('button', { class: 'photo-open', type: 'button', 'aria-label': `Enlarge the picture of ${species.common}` }, el('img', { class: 'wiki-thumb', src: thumbnail.source, alt, loading: 'lazy' })) : null;
+        if (thumbnail) picture?.addEventListener('click', () => openPhoto(species.common, thumbnail.source, image));
         const img = picture && onAsk ? el('div', { class: 'wiki-figure' }, picture, askPill(species.common, onAsk)) : picture;
-        const attribution = result.image
-          ? el('p', { class: 'small muted' }, 'Image: ', result.image.artist ? `${result.image.artist}, ` : '', result.image.license ? (result.image.licenseUrl ? el('a', { href: result.image.licenseUrl, target: '_blank', rel: 'noopener' }, result.image.license) : result.image.license) : 'see licence on Commons', ' · ', el('a', { href: result.image.filePageUrl, target: '_blank', rel: 'noopener' }, 'image file page'))
-          : null;
+        const attribution = image ? el('p', { class: 'small muted', 'data-testid': 'photo-credit' }, photoCredit(image)) : null;
         summaryBox.replaceChildren(el('div', null,
           el('h3', { style: 'margin:0' }, result.displayTitle || result.title),
           result.description ? el('p', { class: 'muted', style: 'margin-top:0' }, result.description) : null,

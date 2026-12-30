@@ -100,25 +100,45 @@ struct AskConsentCard: View {
     }
 }
 
-/// Settings › Account, for members: the same permission as a switch, so it can be taken back.
+/// Settings › Account, for members: the same permission as a switch, off until someone says yes. Turning it on shows the
+/// same card first; turning it off takes the yes back at once.
 struct AskConsentToggle: View {
     let userId: String
     @State private var on = false
-    @State private var failed = false
+    @State private var asking = false
+    @State private var checked = false
+    @State private var services: [String]?
     @Environment(\.palette) private var palette
 
     var body: some View {
         Toggle("Answer my questions with AI", isOn: Binding(get: { on }, set: set))
             .onAppear { on = AskRules.consent(userId) != nil }
-        if failed { Text("Couldn’t check which AI company answers questions. Try again when you’re online.").font(.footnote).foregroundStyle(palette.error) }
+            // Closed without a yes: off again.
+            .sheet(isPresented: $asking, onDismiss: { on = AskRules.consent(userId) != nil }) {
+                ScrollView {
+                    if checked {
+                        AskConsentCard(services: services) {
+                            AskRules.give(userId, services: services ?? [])
+                            asking = false
+                        } refuse: { asking = false }
+                    } else {
+                        ProgressView().frame(maxWidth: .infinity, minHeight: 200)
+                    }
+                }
+                .contentMargins(Metrics.s4, for: .scrollContent)
+                .background(palette.card)
+                .presentationDetents([.medium, .large])
+                .task {
+                    services = await AskRules.services()
+                    checked = true
+                }
+            }
     }
 
     private func set(_ next: Bool) {
         on = next
-        failed = false
         guard next else { return AskRules.withdraw(userId) }
-        Task {
-            if let services = await AskRules.services() { AskRules.give(userId, services: services) } else { on = false; failed = true }
-        }
+        checked = false
+        asking = true
     }
 }
