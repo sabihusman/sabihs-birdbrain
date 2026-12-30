@@ -5696,3 +5696,29 @@ Dec 30, 2026. Sabih: "I have to go through a number of windows to get to this ho
 - **A recording's bird opens its own sighting,** found by the window's time (`SightingStore.sighting(of:in:)`).
 - **A bird not in the listen on show** is judged by its whole last listen, as from its page; it was its last sighting alone.
 - **Tests:** `TreeOfVoicesTests.theCardsLines`, `HowSureFromARecordingTests`.
+
+## 227. Continue with Google
+
+Dec 30, 2026. Sabih: "is there a way to add google oauth to this app for sign in and log in?" In the web app and the iPhone app, beside email
+and password, which stay.
+
+- **The server does the whole exchange** (`server/src/google-sign-in.ts`): OpenID Connect's code flow with state, nonce and PKCE, asking for
+  email, name and Google's account number only. Neither app loads anything from Google, so the strict CSP stands and the iPhone needs no SDK.
+  Better Auth's own Google routes are not used: its HTTP handler is not mounted, and it sets cookies where we use tokens.
+- **The app gets a one-time code, never a session, in its address.** It is good for two minutes, once, and only with the secret the app kept, so
+  a code seen by another app, or a sign-in somebody else started, is worth nothing. Google's own tokens are not kept.
+- **New people still wait for Sabih;** he is told as for any sign-up. An invite link works with Google too.
+- **Someone who already has an account keeps it,** matched by the address, and gets a mail that Google was added. After that Google's account
+  number is the key, so a changed address opens the same account.
+- **Only addresses Google itself manages count:** gmail.com or a Google Workspace. For any other address on a Google account Google advises
+  another check, so those people use a password.
+- **An address signed up but never confirmed** loses the password, name and claimed invite that were set on it when its owner arrives through
+  Google. Otherwise whoever typed the address first could open the account.
+- **The admin still gets the emailed code.** Disabled and rejected accounts stay closed.
+- **No password:** My account offers to set one by email ("Forgot password" works for these accounts too), and deleting the account asks for
+  Google once more in the password's place.
+- **Off until it is set up:** without `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` the server says so (`/v1/auth/options`) and no button shows.
+- **The Google project stays in "Testing"** (Dec 30). Google exempts apps that ask only for name and email from its test-user list and the 7-day
+  expiry (support.google.com/cloud/answer/15549945). "Publish app" needs a home page and a privacy policy page on the site first.
+- **Not tried yet:** a real sign-in with Google, on the web or on the iPhone; it needs Sabih's Google client.
+- **Tests:** `server/test/google-sign-in.test.ts`, `tests/google-sign-in.test.ts`, two in `e2e/app.spec.ts`, `GoogleSignInTests` on the iPhone.

@@ -43,6 +43,9 @@ const envSchema = z.object({
   POSTHOG_PERSONAL_API_KEY: z.string().trim().min(1).optional(),
   POSTHOG_PROJECT_ID: z.string().trim().regex(/^\d+$/, 'a number').optional(),
   POSTHOG_APP_HOST: z.string().trim().url().default('https://us.posthog.com'),
+  /** "Continue with Google" (DECISIONS.md #227): an OAuth web client's ID and secret. Without both it is off. The secret is never logged. */
+  GOOGLE_CLIENT_ID: z.string().trim().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().trim().min(1).optional(),
   ASK_DAILY_PER_USER: z.coerce.number().int().min(0).default(20),
   ASK_DAILY_GLOBAL: z.coerce.number().int().min(0).default(200),
   ASK_MAX_QUESTION_CHARS: z.coerce.number().int().min(1).max(500).default(500),
@@ -100,6 +103,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
     if (!/^https?:\/\/[^/]+$/.test(o)) throw new Error(`Invalid configuration: ALLOWED_ORIGINS entry is not an origin: ${o}`);
   }
   if (env.ANTHROPIC_API_KEY && !env.ANTHROPIC_MODEL) throw new Error('Invalid configuration: ANTHROPIC_MODEL is required when ANTHROPIC_API_KEY is set');
+  if (Boolean(env.GOOGLE_CLIENT_ID) !== Boolean(env.GOOGLE_CLIENT_SECRET)) throw new Error('Invalid configuration: GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET go together');
   // The Vite dev server, only outside production (compose.yml pins NODE_ENV=production).
   const DEV_ORIGIN = 'http://localhost:5173';
   if (env.NODE_ENV !== 'production' && !allowedOrigins.includes(DEV_ORIGIN)) allowedOrigins.push(DEV_ORIGIN);

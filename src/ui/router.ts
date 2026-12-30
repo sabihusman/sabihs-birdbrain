@@ -20,6 +20,8 @@ export type Route =
   | { name: 'whats-new' }
   /** Sign in and Create account, each on its own page (DECISIONS.md #77). */
   | { name: 'signin' }
+  /** Back from Google with a one-time code, or a reason it did not work (DECISIONS.md #227). */
+  | { name: 'google'; code?: string; error?: string }
   /** `invite`: the token from an invite link (DECISIONS.md #80). */
   | { name: 'signup'; invite?: string }
   /** "Forgot password?" and the page the emailed link opens (DECISIONS.md #78). */
@@ -62,6 +64,8 @@ export function parseHash(hash: string): Route {
       return { name: 'whats-new' };
     case 'signin':
       return { name: 'signin' };
+    case 'google':
+      return { name: 'google', code: query.get('code') ?? undefined, error: query.get('error') ?? undefined };
     case 'signup': {
       const invite = query.get('invite');
       return invite ? { name: 'signup', invite } : { name: 'signup' };
@@ -100,6 +104,7 @@ export function tabFor(route: Route): 'listen' | 'recordings' | 'sightings' | 'm
       return 'sightings';
     case 'help':
     case 'signin':
+    case 'google':
     case 'signup':
     case 'forgot-password':
     case 'reset-password':
@@ -147,6 +152,8 @@ export function hrefFor(route: Route): string {
       return '#/whats-new';
     case 'signin':
       return '#/signin';
+    case 'google':
+      return '#/google';
     case 'signup':
       return route.invite ? `#/signup?invite=${encodeURIComponent(route.invite)}` : '#/signup';
     case 'forgot-password':

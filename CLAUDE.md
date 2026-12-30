@@ -163,6 +163,10 @@ Key modules:
   address with no account (`server/src/email-invites.ts`, #80) mail a
   `#/signup?invite=` link; approval makes the two friends.
 
+- Continue with Google (DECISIONS.md #227): `src/api/google.ts` (the verifier this device keeps, whether the server offers it),
+  `src/ui/components/google-button.ts`, `googleView` in `src/ui/views/auth.ts` (`#/google`). Nothing loads from Google in the app. An account
+  without a password sees "Set a password" and confirms its deletion with Google (`GET /v1/me/sign-in`).
+
 Back end (`server/`, TypeScript, Hono + Better Auth + `node:sqlite`):
 
 - `src/app.ts` routes; `src/auth.ts` Better Auth options (bearer plugin,
@@ -179,6 +183,9 @@ Back end (`server/`, TypeScript, Hono + Better Auth + `node:sqlite`):
   DECISIONS #48); `src/users.ts` admin SQL; `src/whats-new.ts` the What's new seen ids and pop-up switch per account (#112); `src/usage-stats.ts` Admin › Usage from PostHog's query API (`POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID`, `POSTHOG_APP_HOST`; fixed HogQL, 15 min cache, #121); `src/account-deletion.ts` the
   one-transaction account wipe (DECISIONS.md #50); `src/backup.ts`
   `VACUUM INTO` backups.
+- Google sign-in (DECISIONS.md #227): `src/google-sign-in.ts` (the whole OpenID Connect exchange, flows in memory), routes
+  `/v1/auth/options`, `/v1/auth/google/{start,callback,finish}` and `accountForGoogle` in `src/app.ts`. `GOOGLE_CLIENT_ID` +
+  `GOOGLE_CLIENT_SECRET`; without both it is off and the apps show no button. Tests: `test/google-sign-in.test.ts` (Google is faked).
 - Migrations: `migrateAuth(db, config)` must run **before** `createAuth` or
   Better Auth logs a schema mismatch.
 - Tests: `cd server && npm test` (Vitest, in-memory SQLite, `FakeMailer`).
@@ -277,6 +284,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               app), V2.4 names under V3.0's via v24-names.json, same id never twice (DECISIONS.md #158).
                               Accounts: Account/ (APIClient to bird-brain.duckdns.org with a bearer token in the Keychain,
                               sign-in with the emailed code, Ask about this bird with AskRegion = region.ts; #159).
+                              Continue with Google: Account/GoogleSignIn.swift (iOS's own sign-in window on our server, back on
+                              birdbrain://google; no Google SDK; button only when the server offers it; #227).
                               Friends: Friends/ (bird list sync per device, "Share my species list", invites, per-friend
                               switches, devices, "Spotted by" on species pages; ports sharing.ts / friends.ts; #160).
                               My account: Account/MyAccountView.swift (name, password, sign out, delete with DELETE;

@@ -1,5 +1,7 @@
 import { ApiError, describeApiError, type AuthUser } from '../../api/client';
+import { takeGooglePending, type GooglePurpose } from '../../api/google';
 import type { View, ViewContext } from '../app';
+import { googleChoice } from '../components/google-button';
 import { SIGN_UP_PRIVACY_LINE, whatWeStoreFold } from '../components/what-we-store';
 import { setSharingOn } from '../../species/sharing';
 import { foldHint } from '../components/rows';
@@ -156,7 +158,7 @@ export function signInView(ctx: ViewContext): View {
       field('Password', password),
       submit,
       el('p', null, el('a', { href: '#/forgot-password', 'data-testid': 'to-forgot' }, 'Forgot password?')),
-      
+      googleChoice(() => ({ kind: 'signin' }), (text) => show(message, text)),
       el('p', null, 'New here? ', el('a', { href: '#/signup', 'data-testid': 'to-signup' }, 'Create an account')),
     );
     let busy = false;
@@ -226,17 +228,7 @@ export function signUpView(ctx: ViewContext, inviteFromUrl?: string): View {
     // The ticked box is this person's "Share my species list" consent; it uploads once they are approved.
     if (shareBack) setSharingOn(u.id, true);
     show(message, '');
-    const pending = u.status === 'pending';
-    body.replaceChildren(
-      el(
-        'div',
-        { class: 'stack', 'data-testid': pending ? 'signup-pending' : 'signup-ready', role: 'status' },
-        el('h3', null, pending ? AUTH_TEXT.pendingTitle : AUTH_TEXT.readyTitle),
-        pending ? el('p', null, AUTH_TEXT.pending) : el('p', null, `You are signed in as ${u.email}.`),
-        pending ? el('p', { class: 'small muted' }, AUTH_TEXT.pendingMeanwhile) : null,
-        el('div', { class: 'row' }, el('a', { class: 'btn primary', href: '#/listen' }, 'Start listening'), el('a', { class: 'btn', href: MY_ACCOUNT_HREF }, 'Your account')),
-      ),
-    );
+    body.replaceChildren(accountMade(u));
   };
 
   const form = () => {
@@ -260,6 +252,7 @@ export function signUpView(ctx: ViewContext, inviteFromUrl?: string): View {
       field('Password (8 or more characters)', password),
       field('Password again', again),
       submit,
+      googleChoice(() => (inviter !== null ? { kind: 'signin', invite, shareWithInviter: shareBack.checked } : { kind: 'signin' }), (text) => show(message, text)),
       el('p', { class: 'small muted', 'data-testid': 'signup-privacy' }, SIGN_UP_PRIVACY_LINE),
       whatWeStoreFold('what-we-store-signup'),
       el('p', null, 'Already have an account? ', el('a', { href: '#/signin', 'data-testid': 'to-signin' }, 'Sign in')),
@@ -306,6 +299,83 @@ export function signUpView(ctx: ViewContext, inviteFromUrl?: string): View {
       });
   }
   return { el: root };
+}
+
+/** The trip in hand: a second drawing of the page (its address already cleaned) carries on with it. */
+let googleTrip: { purpose: GooglePurpose; result: Promise<{ challenge: string; expiresInSeconds: number; email: string } | { user: AuthUser } | 'deleted'> } | null = null;
+
+/**
+ * Back from Google (DECISIONS.md #227). The one-time code leaves the address bar at once and is used once, with the
+ * verifier this device kept. Then as after a password: signed in, waiting for approval, or the emailed code.
+ */
+export function googleView(ctx: ViewContext, from: { code?: string; error?: string }): View {
+  const { api } = ctx;
+  const message = statusLine();
+  const body = el('div', { class: 'stack' }, el('p', { role: 'status', 'data-testid': 'google-working' }, 'Finishing with Google…'));
+  const { root } = page('Continue with Google', 'google-page', body, message);
+  let gone = false;
+
+  const failed = (err: unknown, purpose: GooglePurpose['kind']) => {
+    show(message, describeApiError(err));
+    body.replaceChildren(el('a', { class: 'btn primary', href: purpose === 'delete' ? MY_ACCOUNT_HREF : '#/signin', 'data-testid': 'google-back' }, purpose === 'delete' ? 'Back to your account' : 'Back to sign in'));
+  };
+  const signedIn = (u: AuthUser, purpose: GooglePurpose) => {
+    forgetToken('invite');
+    if (purpose.kind === 'signin' && purpose.shareWithInviter) setSharingOn(u.id, true);
+    show(message, '');
+    if (u.status === 'pending') body.replaceChildren(accountMade(u));
+    else location.hash = MY_ACCOUNT_HREF;
+  };
+
+  if (from.code || from.error) {
+    if (typeof history !== 'undefined') history.replaceState(null, '', `${location.pathname}${location.search}#/google`);
+    const pending = takeGooglePending();
+    const purpose: GooglePurpose = pending?.purpose ?? { kind: 'signin' };
+    const run = async () => {
+      // Only the server's own short words; anything else reads as a failure.
+      if (!from.code) throw new ApiError(400, /^google_(expired|failed|email|cancelled)$|^rate_limited$/.test(from.error ?? '') ? from.error! : 'google_failed');
+      if (!pending) throw new ApiError(400, 'google_expired');
+      const proof = { code: from.code, verifier: pending.verifier };
+      if (purpose.kind === 'signin') return api.googleFinish(proof, purpose);
+      const id = api.user?.id;
+      await api.deleteAccount(proof, 'DELETE');
+      if (id) setSharingOn(id, false);
+      return 'deleted' as const;
+    };
+    googleTrip = { purpose, result: run() };
+  }
+  const trip = googleTrip;
+  if (!trip) failed(new ApiError(400, 'google_expired'), 'signin');
+  else
+    trip.result
+      .then((res) => {
+        if (gone) return;
+        if (res === 'deleted') body.replaceChildren(el('div', { class: 'stack', 'data-testid': 'google-deleted', role: 'status' }, el('p', null, el('strong', null, 'Your account was deleted.'), ' A confirmation was emailed.'), el('p', { class: 'small muted' }, 'Your sightings on this phone are still here.'), el('a', { class: 'btn primary', href: '#/listen' }, 'Done')));
+        else if ('user' in res) signedIn(res.user, trip.purpose);
+        else body.replaceChildren(codeStep(ctx, { email: res.email, challenge: res.challenge, expiresInSeconds: res.expiresInSeconds, purpose: 'sign-in', onBack: (text) => (text ? show(message, text) : (location.hash = '#/signin')), onDone: (u) => signedIn(u, trip.purpose) }));
+      })
+      .catch((err: unknown) => {
+        if (!gone) failed(err, trip.purpose.kind);
+      });
+  return {
+    el: root,
+    dispose() {
+      gone = true;
+    },
+  };
+}
+
+/** A new account: waiting for Sabih, or ready. */
+function accountMade(u: AuthUser): HTMLElement {
+  const pending = u.status === 'pending';
+  return el(
+    'div',
+    { class: 'stack', 'data-testid': pending ? 'signup-pending' : 'signup-ready', role: 'status' },
+    el('h3', null, pending ? AUTH_TEXT.pendingTitle : AUTH_TEXT.readyTitle),
+    pending ? el('p', null, AUTH_TEXT.pending) : el('p', null, `You are signed in as ${u.email}.`),
+    pending ? el('p', { class: 'small muted' }, AUTH_TEXT.pendingMeanwhile) : null,
+    el('div', { class: 'row' }, el('a', { class: 'btn primary', href: '#/listen' }, 'Start listening'), el('a', { class: 'btn', href: MY_ACCOUNT_HREF }, 'Your account')),
+  );
 }
 
 export function forgotPasswordView(ctx: ViewContext): View {
