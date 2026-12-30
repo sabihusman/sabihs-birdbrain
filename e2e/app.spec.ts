@@ -3736,6 +3736,79 @@ test('Sign in: a member goes straight to My account; the admin (or an unproven a
   await expect(page.getByTestId('code-sent')).toContainText('admin@example.com');
 });
 
+test('Continue with Google: shown only when the server offers it; back from Google signs in, waits for approval, or says what went wrong (DECISIONS.md #227)', async ({ page }) => {
+  let google = false;
+  let finish: unknown = { token: 'tok', expiresAt: null, user: { id: 'g1', email: 'sam@gmail.com', name: 'Sam', status: 'pending', role: 'member' } };
+  const finished: Array<{ code: string; verifier: string }> = [];
+  // Stands in for our server and Google: the browser is sent straight back, as the real trip ends.
+  let back = `code=${'c'.repeat(43)}`;
+  const fromGoogle: string[] = [];
+  await page.route(/\/v1\//, (route) => route.abort());
+  await page.route(/\/v1\/auth\/options$/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ google }) }));
+  await page.route(/\/v1\/auth\/google\/start/, (route) => {
+    fromGoogle.push(route.request().url());
+    return route.fulfill({ status: 302, headers: { location: `${new URL(page.url()).origin}/#/google?${back}` } });
+  });
+  await page.route(/\/v1\/auth\/google\/finish$/, (route) => {
+    finished.push(route.request().postDataJSON());
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(finish) });
+  });
+  await page.goto('./#/signin');
+  await expect(page.getByTestId('signin-submit')).toBeVisible();
+  await expect(page.getByTestId('google-button')).toBeHidden();
+  google = true;
+  await page.reload();
+  await expect(page.getByTestId('google-button')).toHaveText('Continue with Google');
+  await page.getByTestId('google-button').click();
+  await expect(page.getByTestId('signup-pending')).toContainText('Waiting for approval');
+  await expect(page).toHaveURL(/#\/google$/); // the code left the address bar
+  expect(fromGoogle[0]).toMatch(/start\?app=web&challenge=[\w-]{43}$/);
+  expect(finished).toHaveLength(1);
+  expect(finished[0].verifier).toMatch(/^[\w-]{43}$/);
+
+  // A code this device never asked for is not used.
+  await page.evaluate(() => localStorage.removeItem('birdbrain.auth.v1'));
+  await page.reload();
+  await page.goto(`./#/google?code=${'x'.repeat(43)}`);
+  await expect(page.getByTestId('google-page')).toContainText('That Google sign-in expired. Try again.');
+  expect(finished).toHaveLength(1);
+
+  // The admin gets the emailed code; cancelling at Google says so.
+  finish = { challenge: 'c'.repeat(32), expiresInSeconds: 600, email: 'boss@gmail.com' };
+  await page.getByTestId('google-back').click();
+  await page.getByTestId('google-button').click();
+  await expect(page.getByTestId('code-sent')).toContainText('boss@gmail.com');
+  back = 'error=google_cancelled';
+  await page.goto('./#/signin');
+  await page.getByTestId('google-button').click();
+  await expect(page.getByTestId('google-page')).toContainText('Google sign-in was cancelled.');
+});
+
+test('My account without a password: set one by email, and delete with Google (DECISIONS.md #227)', async ({ page }) => {
+  await page.route(/\/v1\//, (route) => route.abort());
+  await page.route(/\/v1\/me\/sign-in$/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ password: false, google: true }) }));
+  await page.route(/\/v1\/auth\/google\/start/, (route) => route.fulfill({ status: 302, headers: { location: `${new URL(page.url()).origin}/#/google?code=${'c'.repeat(43)}` } }));
+  let deleted: { google?: { code: string }; confirm?: string } | null = null;
+  await page.route(/\/v1\/me\/delete$/, (route) => {
+    deleted = route.request().postDataJSON();
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' });
+  });
+  await page.goto('./#/listen');
+  await page.evaluate(() => localStorage.setItem('birdbrain.auth.v1', JSON.stringify({ token: 't', expiresAt: null, user: { id: 'g1', email: 'sam@gmail.com', name: 'Sam', status: 'pending', role: 'member' } })));
+  await page.goto('./#/account');
+  await page.reload();
+  await expect(page.getByTestId('set-password')).toHaveAttribute('href', '#/forgot-password');
+  await expect(page.getByTestId('change-password')).toHaveCount(0);
+  await page.getByTestId('delete-row').click();
+  await expect(page.getByTestId('delete-password')).toHaveCount(0);
+  await expect(page.getByTestId('google-button')).toBeDisabled();
+  await page.getByTestId('delete-word').fill('DELETE');
+  await page.getByTestId('google-button').click();
+  await expect(page.getByTestId('google-deleted')).toContainText('Your account was deleted.');
+  expect(deleted).toMatchObject({ google: { code: 'c'.repeat(43) }, confirm: 'DELETE' });
+  expect(await page.evaluate(() => localStorage.getItem('birdbrain.auth.v1'))).toBeNull();
+});
+
 test('UX-audit tidy-up: page headings, the status said once, Settings jump buttons, the Species header; 320 px in both themes (DECISIONS.md #131)', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 320, height: 700 }, serviceWorkers: 'block', reducedMotion: 'reduce', baseURL: test.info().project.use.baseURL });
   // Nothing asks for the model here, so Listen stays at "Model not loaded".

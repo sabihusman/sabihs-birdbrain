@@ -26,6 +26,8 @@ nonisolated enum API {
     struct Challenge: Decodable, Equatable, Sendable {
         let challenge: String
         let expiresInSeconds: Int
+        /// Where the code went; after Google nobody typed an address.
+        var email: String? = nil
     }
 
     struct Answer: Decodable, Sendable {
@@ -63,6 +65,10 @@ nonisolated enum API {
             case "wrong_current_password": "Your current password is wrong. Nothing was changed."
             case "wrong_password": "That password is wrong. Your account was not deleted."
             case "confirm_mismatch": "Type DELETE in capitals to confirm. Your account was not deleted."
+            case "google_expired": "That Google sign-in expired. Try again."
+            case "google_failed": "Google sign-in didn’t work. Try again, or use your email and password."
+            case "google_email": "Google can’t vouch for that address. Use a Gmail address, or your email and password."
+            case "wrong_google_account": "That is a different Google account. Your account was not deleted."
             case "admin_account": "The admin account can’t be deleted here."
             default: "Something went wrong."
             }

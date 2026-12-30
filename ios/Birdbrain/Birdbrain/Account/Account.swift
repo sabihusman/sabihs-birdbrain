@@ -30,8 +30,16 @@ final class Account {
     func signIn(email: String, password: String) async throws -> SignIn {
         struct Body: Encodable { let email: String; let password: String }
         // A verified member gets a session at once; otherwise a challenge (and the code by email).
-        let raw: LoginReply = try await API.call("/v1/auth/login", body: Body(email: email, password: password), token: nil)
-        switch raw {
+        return signedIn(with: try await API.call("/v1/auth/login", body: Body(email: email, password: password), token: nil))
+    }
+
+    /// "Continue with Google" (#227): in at once, a new account that waits for approval, or for the admin the emailed code.
+    func finishGoogle(_ proof: GoogleSignIn.Proof) async throws -> SignIn {
+        signedIn(with: try await API.call("/v1/auth/google/finish", body: proof, token: nil))
+    }
+
+    private func signedIn(with reply: LoginReply) -> SignIn {
+        switch reply {
         case .session(let s):
             set(s)
             return .signedIn
@@ -93,6 +101,20 @@ final class Account {
     func changePassword(current: String, new: String) async throws {
         struct Body: Encodable { let currentPassword: String; let newPassword: String }
         set(try await API.call("/v1/me/password", body: Body(currentPassword: current, newPassword: new), token: session?.token))
+    }
+
+    /// How this account can be opened; a server from before Google sign-in only knows passwords.
+    struct Ways: Decodable, Equatable { let password: Bool; let google: Bool }
+    func signInWays() async -> Ways {
+        (try? await API.call("/v1/me/sign-in", token: session?.token) as Ways) ?? Ways(password: true, google: false)
+    }
+
+    /// Deletes an account that has no password: a fresh Google sign-in takes its place.
+    func deleteAccount(google: GoogleSignIn.Proof, confirm: String) async throws {
+        struct Body: Encodable { let google: GoogleSignIn.Proof; let confirm: String }
+        struct Reply: Decodable { let ok: Bool? }
+        let _: Reply = try await API.call("/v1/me/delete", body: Body(google: google, confirm: confirm), token: session?.token)
+        set(nil)
     }
 
     /// Deletes the account and everything the server holds for it, at once and for good. `confirm` must be DELETE.

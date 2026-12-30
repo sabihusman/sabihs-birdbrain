@@ -31,6 +31,8 @@ export function whatWeStoreGroups(services: string[] | null): WhatWeStoreGroup[]
     title: 'On the server',
     items: [
       'With an account: your email, password (hashed, unreadable), display name and sign-in sessions.',
+      // server/src/google-sign-in.ts (DECISIONS.md #227): Google's tokens are not kept.
+      'If you choose Continue with Google: your email, name and Google account number instead of a password. Google learns that you use Birdbrain, nothing else.',
       'Sign-in codes (hashed, for minutes), reset links (hashed, 1 hour), friends, open invites and a daily question count.',
       'Inviting someone without an account: a hashed copy of their address, up to 30 days, so they aren’t emailed twice.',
       // DECISIONS.md #139: server/src/bird-list.ts (bird_device, device_bird).

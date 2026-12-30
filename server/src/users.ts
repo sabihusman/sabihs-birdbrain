@@ -22,6 +22,18 @@ export class Users {
     return row ? toAppUser(row) : null;
   }
 
+  /** The account a Google person signs in to, by Google's own id (DECISIONS.md #227). */
+  getByGoogle(sub: string): AppUser | null {
+    const row = this.db.prepare("SELECT userId FROM account WHERE providerId = 'google' AND accountId = ?").get(sub) as { userId: string } | undefined;
+    return row ? this.get(row.userId) : null;
+  }
+
+  /** The ways into an account: a password, Google, or both. */
+  signInWays(id: string): { password: boolean; google: boolean } {
+    const ways = (this.db.prepare('SELECT providerId FROM account WHERE userId = ?').all(id) as Array<{ providerId: string }>).map((r) => r.providerId);
+    return { password: ways.includes('credential'), google: ways.includes('google') };
+  }
+
   setName(id: string, name: string): boolean {
     return this.db.prepare('UPDATE user SET name = ?, updatedAt = ? WHERE id = ?').run(name, new Date().toISOString(), id).changes > 0;
   }

@@ -71,6 +71,11 @@ export class EmailInvites {
     );
   }
 
+  /** Undo what a never-proven account claimed: whoever proves the address chooses for themselves (#227). */
+  release(userId: string): void {
+    this.db.prepare('UPDATE email_invite SET claimed_by = NULL, share_back = 0 WHERE claimed_by = ?').run(userId);
+  }
+
   /**
    * Once the account is approved: each claimed invite from a still-approved member becomes a
    * friendship. The inviter's list goes to the new member (sending the invite was the inviter's

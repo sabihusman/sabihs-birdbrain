@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 
 /// My account (DECISIONS.md #161), as the web app's (`src/ui/views/account.ts`, #79): who you are, your display name,
@@ -13,6 +14,7 @@ struct MyAccountView: View {
     @State private var busy = false
     @State private var message: String?
     @State private var error: String?
+    @State private var ways = Account.Ways(password: true, google: false)
     @Environment(\.palette) private var palette
     @Environment(\.dismiss) private var dismiss
 
@@ -22,7 +24,7 @@ struct MyAccountView: View {
                 if let u = account.user {
                     identity(u)
                     nameSection(u)
-                    passwordSection
+                    if ways.password { passwordSection } else { setPasswordSection(u) }
                     if account.isApproved {
                         Section { NavigationLink("Friends and sharing") { FriendsView() } }
                     }
@@ -44,6 +46,7 @@ struct MyAccountView: View {
         .disabled(busy)
         .navigationTitle("My account")
         .navigationBarTitleDisplayMode(.inline)
+        .task { ways = await account.signInWays() }
     }
 
     /// Avatar letter, name, email and the Admin / Member label, with the web app's status line.
@@ -97,6 +100,17 @@ struct MyAccountView: View {
         }
     }
 
+    /// Someone who only uses Google (#227): a first password comes by the "Forgot password" link.
+    private func setPasswordSection(_ u: API.User) -> some View {
+        Section {
+            Button("Email me a link to set a password") {
+                Task { await run("A link is on its way to \(u.email).") { try await account.forgotPassword(email: u.email) } }
+            }
+        } footer: {
+            Text("You sign in with Google. A password is optional.")
+        }
+    }
+
     @ViewBuilder private var passwordSection: some View {
         Section {
             if changingPassword {
@@ -130,7 +144,7 @@ struct MyAccountView: View {
             if u.role == "admin" {
                 Text("Delete my account: not available for the admin account").foregroundStyle(palette.muted)
             } else {
-                NavigationLink { DeleteAccountView(account: account) } label: {
+                NavigationLink { DeleteAccountView(account: account, ways: ways) } label: {
                     Text("Delete my account").foregroundStyle(palette.error)
                 }
             }
@@ -154,6 +168,8 @@ struct MyAccountView: View {
 /// Deleting the account, on its own screen: the password and the word DELETE (the web app's delete screen).
 struct DeleteAccountView: View {
     let account: Account
+    var ways = Account.Ways(password: true, google: false)
+    @Environment(\.webAuthenticationSession) private var web
     @State private var password = ""
     @State private var word = ""
     @State private var busy = false
@@ -173,11 +189,13 @@ struct DeleteAccountView: View {
                 } else {
                     Section {
                         Text("Deletes your account, friends, invites and shared list at once. No undo. Listening still works without an account.")
-                        SecureField("Your password", text: $password).textContentType(.password)
+                        if ways.password { SecureField("Your password", text: $password).textContentType(.password) }
                         TextField("Type DELETE to confirm", text: $word)
                             .textInputAutocapitalization(.characters).autocorrectionDisabled()
                         Button("Delete my account permanently", role: .destructive) { Task { await delete() } }
-                            .disabled(busy || password.isEmpty || word.trimmingCharacters(in: .whitespaces).isEmpty)
+                            .disabled(busy || (ways.password && password.isEmpty) || word.trimmingCharacters(in: .whitespaces).isEmpty)
+                    } footer: {
+                        if !ways.password { Text("You sign in with Google, so Google asks once more that it is you. Then the account is deleted.") }
                     }
                     if let error { Section { Text(error).foregroundStyle(palette.error) } }
                 }
@@ -198,7 +216,12 @@ struct DeleteAccountView: View {
         busy = true
         defer { busy = false }
         do {
-            try await account.deleteAccount(password: password, confirm: typed)
+            if ways.password {
+                try await account.deleteAccount(password: password, confirm: typed)
+            } else {
+                guard let proof = try await GoogleSignIn.proof(web) else { return }
+                try await account.deleteAccount(google: proof, confirm: typed)
+            }
             FriendsModel.shared.signedOut()
             deleted = true
         } catch {

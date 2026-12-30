@@ -1170,3 +1170,9 @@ html[data-eclipse] .app-header { z-index: 22; }
   .account-btn:not([data-kind="signed-out"]) { padding-right: 9px; flex: 0 1 auto; min-width: 46px; }
   .account-text { max-width: 6.3em; min-width: 0; }
 }
+/* "Continue with Google" (DECISIONS.md #227): the colours are Google's, light and dark, not the theme's. */
+.google-btn { background: #131314; color: #e3e3e3; border-color: #8e918f; }
+:root[data-theme="light"] .google-btn { background: #fff; color: #1f1f1f; border-color: #747775; }
+.google-choice[hidden] { display: none; }
+.google-or { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.google-or::before, .google-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }

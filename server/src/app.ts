@@ -12,6 +12,7 @@ import { existingAccountMail, pendingApprovalMail, signupCodeMail } from './acco
 import { passwordChangedMail } from './admin-users.js';
 import { createResetToken, dropLoginChallenges, resetLink, resetLinkMail, resetTokenUser } from './password-reset.js';
 import type { Config } from './config.js';
+import { backToApp, createGoogleExchange, googleAddedMail, googleClient, GoogleFlows, GoogleSignInError, identityFromClaims, type GoogleExchange, type GoogleIdentity } from './google-sign-in.js';
 import { aiServiceLabels } from './providers/index.js';
 import { anthropicCostMicros } from './pricing.js';
 import { createProviderUsageStore, PROVIDER_SUMMARY_DAYS, type ProviderUsageStore } from './provider-usage.js';
@@ -60,6 +61,8 @@ export interface AppDeps {
   answers?: AnswerCache<AnswerBody>;
   /** Admin › Usage from PostHog (DECISIONS.md #121); created from the config when absent. */
   usage?: UsageStats;
+  /** Google's token endpoint (DECISIONS.md #227); tests replace it. */
+  googleExchange?: GoogleExchange;
   /** Override limits in tests. */
   limits?: { ipPerWindow?: number; emailPerWindow?: number; windowMs?: number; askPerMinute?: number; reportsPerMinute?: number; signupNotifyWindowMs?: number; invitesPerDay?: number };
   /** Clock for the sign-up notifier (tests). */
@@ -104,8 +107,13 @@ const removeSpeciesSchema = z.object({ species: z.array(z.string().min(1).max(80
 const deviceIdSchema = z.string().regex(/^[A-Za-z0-9-]{8,64}$/).refine((v) => v !== EARLIER_DEVICE_ID, 'reserved');
 /** One device's whole set of birds (DECISIONS.md #139): its id, a name such as "iPhone · Safari", and the birds. */
 const birdSyncSchema = z.object({ deviceId: deviceIdSchema, label: displayNameSchema, species: sharedSpeciesSchema.shape.species }).strict();
-/** Account deletion: the password again and the word DELETE, nothing else. */
-const deleteSchema = z.object({ password: z.string().min(1).max(128), confirm: z.string().max(16) }).strict();
+/** 32 random bytes in base64url: the app's verifier, its SHA-256, and the one-time code (DECISIONS.md #227). */
+const key43 = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+const googleStartSchema = z.object({ app: z.enum(['web', 'iphone']), challenge: key43 });
+const googleProofSchema = z.object({ code: key43, verifier: key43 }).strict();
+const googleFinishSchema = googleProofSchema.extend({ invite: inviteTokenSchema.optional(), shareWithInviter: z.boolean().optional() }).strict();
+/** Account deletion: the word DELETE and the password again; without a password, a fresh Google sign-in. */
+const deleteSchema = z.union([z.object({ password: z.string().min(1).max(128), confirm: z.string().max(16) }).strict(), z.object({ google: googleProofSchema, confirm: z.string().max(16) }).strict()]);
 /** Change my password: the current one (any length, older rules) and a new one within today's bounds. */
 const changePasswordSchema = z.object({ currentPassword: z.string().min(1).max(128), newPassword: passwordSchema }).strict();
 /** Admin deletes a user: the user's address typed again, nothing else. */
@@ -141,6 +149,10 @@ export function createApp(deps: AppDeps) {
   const reportsByUser = new RateLimiter(deps.limits?.reportsPerMinute ?? 20, 60 * 1000);
   // Admin page lives on the first allowed origin (the production front end).
   const signups = new SignupNotifier(mailer, config.adminEmail, `${config.allowedOrigins[0]}/#/admin/users`, deps.limits?.signupNotifyWindowMs, deps.now);
+
+  const google = googleClient(config);
+  const googleExchange = google ? (deps.googleExchange ?? createGoogleExchange(google.id, google.secret)) : null;
+  const googleFlows = new GoogleFlows(deps.now);
 
   const app = new Hono();
 
@@ -218,6 +230,44 @@ export function createApp(deps: AppDeps) {
     return authByIp.allow(`ip:${clientIp(c)}`);
   }
 
+  /** A proven address waits for Sabih: tell him (rate-limited, address only) and the person (DECISIONS.md #77). */
+  async function announcePending(user: AppUser): Promise<void> {
+    await signups.notify(user.email);
+    try {
+      await mailer.send(pendingApprovalMail(user.email, config.allowedOrigins[0]));
+    } catch (err) {
+      console.error(`[error] pending mail failed: ${describeMailError(err)}`);
+    }
+  }
+
+  /**
+   * A finished first step (password or Google): the session, or for the admin and unproven addresses the emailed code
+   * (DECISIONS.md #129). Role and emailVerified as stored, and the admin address counts as admin too.
+   */
+  async function openSession(c: Context, stored: AppUser, token: string) {
+    if (!needsSignInCode(stored) && stored.email.toLowerCase() !== config.adminEmail) {
+      const expiresAt = users.sessionExpiry(token);
+      if (!expiresAt) return json(c, 401, { error: 'invalid_credentials' });
+      if (stored.status === 'approved') await befriendInviters(stored.id, null);
+      return json(c, 200, { token, expiresAt: expiresAt.toISOString(), user: publicUser(stored) });
+    }
+    const challenge = challenges.create(stored.id, stored.email, token);
+    try {
+      await mailer.send({
+        to: stored.email,
+        subject: 'Your Birdbrain sign-in code',
+        text: `Your sign-in code is ${challenge.code}\n\nIt expires in ${Math.round(config.LOGIN_CODE_TTL_SECONDS / 60)} minutes. If you did not try to sign in to Sabih’s Birdbrain, ignore this message.`,
+      });
+    } catch (err) {
+      // A hanging or failing SMTP path must not stall the request into the proxy timeout:
+      // answer quickly and clearly. Never log the address or the code.
+      console.error(`[error] login mail failed: ${describeMailError(err)}`);
+      return json(c, 503, { error: 'email_unavailable' });
+    }
+    // The address too: after Google nobody typed it. Whoever gets here has just proven it, or its password.
+    return json(c, 200, { challenge: challenge.id, expiresInSeconds: config.LOGIN_CODE_TTL_SECONDS, email: stored.email });
+  }
+
   // ---- auth -----------------------------------------------------------------
 
   /**
@@ -292,28 +342,97 @@ export function createApp(deps: AppDeps) {
     }
     // Sabih, Nov 20 (DECISIONS.md #129): password only for a verified member; the emailed code stays for the admin
     // and for an address that was never proven (sign-up, where the code is still asked, is the proof).
-    // Read back from the database (role and emailVerified as stored), and the admin address counts as admin too.
-    const stored = users.get(user.id) ?? user;
-    if (!needsSignInCode(stored) && stored.email.toLowerCase() !== config.adminEmail) {
-      const expiresAt = users.sessionExpiry(token);
-      if (!expiresAt) return json(c, 401, { error: 'invalid_credentials' });
-      if (stored.status === 'approved') await befriendInviters(stored.id, null);
-      return json(c, 200, { token, expiresAt: expiresAt.toISOString(), user: publicUser(stored) });
-    }
-    const challenge = challenges.create(user.id, user.email, token);
+    return openSession(c, users.get(user.id) ?? user, token);
+  });
+
+  // ---- Continue with Google (DECISIONS.md #227) -------------------------------
+
+  /** Whether the apps show "Continue with Google". Public; follows .env. */
+  app.get('/v1/auth/options', (c) => c.json({ google: google !== null }));
+
+  app.get('/v1/auth/google/start', (c) => {
+    if (!google) return json(c, 404, { error: 'not_found' });
+    const q = googleStartSchema.safeParse(c.req.query());
+    if (!q.success) return json(c, 400, { error: 'invalid_request' });
+    // A page is open here, not the app: send every answer back to the app.
+    const url = requireAuthRate(c) ? googleFlows.start(q.data.app, q.data.challenge, google) : null;
+    return c.redirect(url ?? backToApp(q.data.app, config.allowedOrigins[0], { error: 'rate_limited' }), 302);
+  });
+
+  app.get('/v1/auth/google/callback', async (c) => {
+    const started = google ? googleFlows.returned(c.req.query('state') ?? '') : null;
+    // Unknown or old: nobody to send it back to but the web app, which says to try again.
+    if (!google || !googleExchange || !started) return c.redirect(backToApp('web', config.allowedOrigins[0], { error: 'google_expired' }), 302);
+    const back = (params: { code: string } | { error: string }) => c.redirect(backToApp(started.app, config.allowedOrigins[0], params), 302);
+    if (c.req.query('error')) return back({ error: 'google_cancelled' });
+    const code = c.req.query('code') ?? '';
+    if (!code || code.length > 2048) return back({ error: 'google_failed' });
     try {
-      await mailer.send({
-        to: user.email,
-        subject: 'Your Birdbrain sign-in code',
-        text: `Your sign-in code is ${challenge.code}\n\nIt expires in ${Math.round(config.LOGIN_CODE_TTL_SECONDS / 60)} minutes. If you did not try to sign in to Sabih’s Birdbrain, ignore this message.`,
-      });
+      const claims = await googleExchange({ code, codeVerifier: started.codeVerifier, redirectUri: google.redirectUri });
+      const done = googleFlows.finish(started.challenge, identityFromClaims(claims, { clientId: google.id, nonce: started.nonce }, deps.now?.() ?? Date.now()));
+      return back(done ? { code: done } : { error: 'rate_limited' });
     } catch (err) {
-      // A hanging or failing SMTP path must not stall the request into the proxy timeout:
-      // answer quickly and clearly. Never log the address or the code.
-      console.error(`[error] login mail failed: ${describeMailError(err)}`);
-      return json(c, 503, { error: 'email_unavailable' });
+      if (err instanceof GoogleSignInError) return back({ error: err.code });
+      // The kind only: a message could carry part of the request.
+      console.error(`[error] Google sign-in failed: ${err instanceof Error ? err.name : 'unknown'}`);
+      return back({ error: 'google_failed' });
     }
-    return json(c, 200, { challenge: challenge.id, expiresInSeconds: config.LOGIN_CODE_TTL_SECONDS });
+  });
+
+  /** The Birdbrain account for a Google person: theirs already, one with the same proven address, or a new one. */
+  async function accountForGoogle(who: GoogleIdentity): Promise<AppUser> {
+    const linked = users.getByGoogle(who.sub);
+    if (linked) return linked;
+    const ctx = await auth.$context;
+    const given = displayNameSchema.safeParse(who.name.trim().slice(0, 40).trim());
+    const googleName = given.success ? given.data : who.email.split('@')[0].slice(0, 40);
+    const existing = users.getByEmail(who.email);
+    if (existing) {
+      if (existing.status === 'disabled' || existing.status === 'rejected') return existing;
+      const isAdmin = existing.role === 'admin' || existing.email.toLowerCase() === config.adminEmail;
+      if (existing.emailVerified || isAdmin) {
+        await ctx.internalAdapter.linkAccount({ userId: existing.id, providerId: 'google', accountId: who.sub });
+        try {
+          await mailer.send(googleAddedMail(existing.email));
+        } catch (err) {
+          console.error(`[error] Google-added mail failed: ${describeMailError(err)}`);
+        }
+        return existing;
+      }
+      // Someone typed this address and a password but never proved it was theirs. Google just proved whose it is, so
+      // nothing they set may open or colour the owner's account: password, half sign-ins, name and claimed invite go.
+      await ctx.internalAdapter.deleteAccounts(existing.id);
+      users.revokeSessions(existing.id);
+      dropLoginChallenges(db, existing.id);
+      emailInvites.release(existing.id);
+      users.setName(existing.id, googleName);
+      users.markEmailVerified(existing.id);
+      await ctx.internalAdapter.linkAccount({ userId: existing.id, providerId: 'google', accountId: who.sub });
+      const mine = users.get(existing.id)!;
+      if (mine.status === 'pending') await announcePending(mine);
+      return mine;
+    }
+    const made = await ctx.internalAdapter.createOAuthUser(
+      { email: who.email, name: googleName, emailVerified: true },
+      { providerId: 'google', accountId: who.sub },
+    );
+    const user = users.get(made.user.id)!;
+    if (user.status === 'pending') await announcePending(user);
+    return user;
+  }
+
+  app.post('/v1/auth/google/finish', async (c) => {
+    if (!requireAuthRate(c)) return json(c, 429, { error: 'rate_limited' });
+    const body = await readJson(c, googleFinishSchema);
+    if (!body) return json(c, 400, { error: 'invalid_request' });
+    const who = googleFlows.redeem(body.code, body.verifier);
+    if (!who) return json(c, 400, { error: 'google_expired' });
+    challenges.purgeExpired();
+    const user = await accountForGoogle(who);
+    if (user.status === 'disabled' || user.status === 'rejected') return json(c, 403, { error: 'account_disabled' });
+    if (body.invite) emailInvites.claim(body.invite, user.id, body.shareWithInviter === true);
+    const session = await (await auth.$context).internalAdapter.createSession(user.id);
+    return openSession(c, user, session.token);
   });
 
   app.post('/v1/auth/verify', async (c) => {
@@ -329,13 +448,7 @@ export function createApp(deps: AppDeps) {
     if (!user || !expiresAt) return json(c, 401, { error: 'invalid_code' });
     // First successful verification of a pending account: tell the admin (rate-limited, address only).
     if (before && !before.emailVerified && user.status === 'pending') {
-      await signups.notify(user.email);
-      // And tell the person it is waiting (DECISIONS.md #77); a mail failure changes nothing.
-      try {
-        await mailer.send(pendingApprovalMail(user.email, config.allowedOrigins[0]));
-      } catch (err) {
-        console.error(`[error] pending mail failed: ${describeMailError(err)}`);
-      }
+      await announcePending(user);
     }
     // An invite claimed by an account that is already approved becomes a friendship now (DECISIONS.md #80).
     if (user.status === 'approved') await befriendInviters(user.id, null);
@@ -352,8 +465,9 @@ export function createApp(deps: AppDeps) {
     if (!body) return json(c, 400, { error: 'invalid_request' });
     if (!loginByEmail.allow(`email:${body.email}`)) return json(c, 429, { error: 'rate_limited' });
     const user = users.getByEmail(body.email);
-    const ctx = await auth.$context;
-    if (user && user.status !== 'disabled' && user.status !== 'rejected' && (await ctx.internalAdapter.findCredentialAccount(user.id))) {
+    // Someone who only uses Google sets a first password this way (DECISIONS.md #227).
+    const ways = user ? users.signInWays(user.id) : null;
+    if (user && user.status !== 'disabled' && user.status !== 'rejected' && (ways?.password || ways?.google)) {
       const token = await createResetToken(auth, user.id);
       try {
         await mailer.send(resetLinkMail(user.email, resetLink(config.allowedOrigins[0], token), 'self'));
@@ -412,6 +526,13 @@ export function createApp(deps: AppDeps) {
     const s = await sessionUser(c);
     if (!s) return json(c, 401, { error: 'unauthorized' });
     return json(c, 200, { user: publicUser(s.user) });
+  });
+
+  /** The ways into this account, for My account: "Change password" or "Set a password", and how deleting it is confirmed (#227). */
+  app.get('/v1/me/sign-in', async (c) => {
+    const s = await sessionUser(c);
+    if (!s) return json(c, 401, { error: 'unauthorized' });
+    return json(c, 200, users.signInWays(s.user.id));
   });
 
   // What's new memory (DECISIONS.md #112): any signed-in account, approved or not.
@@ -481,12 +602,18 @@ export function createApp(deps: AppDeps) {
     const body = await readJson(c, deleteSchema);
     if (!body) return json(c, 400, { error: 'invalid_request' });
     if (body.confirm !== 'DELETE') return json(c, 400, { error: 'confirm_mismatch' });
-    try {
-      // Better Auth checks the password; the session it creates is deleted with the rest.
-      await auth.api.signInEmail({ body: { email: s.user.email, password: body.password } });
-    } catch (err) {
-      if (err instanceof APIError) return json(c, 400, { error: 'wrong_password' });
-      throw err;
+    if ('google' in body) {
+      const who = googleFlows.redeem(body.google.code, body.google.verifier);
+      if (!who) return json(c, 400, { error: 'google_expired' });
+      if (users.getByGoogle(who.sub)?.id !== s.user.id) return json(c, 400, { error: 'wrong_google_account' });
+    } else {
+      try {
+        // Better Auth checks the password; the session it creates is deleted with the rest.
+        await auth.api.signInEmail({ body: { email: s.user.email, password: body.password } });
+      } catch (err) {
+        if (err instanceof APIError) return json(c, 400, { error: 'wrong_password' });
+        throw err;
+      }
     }
     deleteUserCompletely(db, s.user.id, s.user.email);
     try {
@@ -772,8 +899,8 @@ export function createApp(deps: AppDeps) {
   app.post('/v1/admin/users/:id/reset-password', async (c) => {
     const t = await adminTarget(c);
     if ('error' in t) return t.error;
-    const ctx = await auth.$context;
-    if (!(await ctx.internalAdapter.findCredentialAccount(t.target.id))) return json(c, 400, { error: 'no_password_account' });
+    const ways = users.signInWays(t.target.id);
+    if (!ways.password && !ways.google) return json(c, 400, { error: 'no_password_account' });
     const token = await createResetToken(auth, t.target.id);
     let emailed = false;
     try {

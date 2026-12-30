@@ -1,3 +1,4 @@
+import AuthenticationServices
 import SwiftUI
 
 /// Sign in, create an account, the emailed code and a forgotten password (DECISIONS.md #159), with the web app's
@@ -23,6 +24,9 @@ struct SignInSheet: View {
     @State private var busy = false
     @State private var message: String?
     @State private var error: String?
+    /// The server offers "Continue with Google" (#227).
+    @State private var google = false
+    @Environment(\.webAuthenticationSession) private var web
 
     var body: some View {
         NavigationStack {
@@ -39,6 +43,22 @@ struct SignInSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             .disabled(busy)
+            .task { google = await GoogleSignIn.isOffered() }
+        }
+    }
+
+    private func continueWithGoogle() async {
+        busy = true
+        error = nil
+        defer { busy = false }
+        do {
+            guard let proof = try await GoogleSignIn.proof(web) else { return } // closed the window
+            switch try await account.finishGoogle(proof) {
+            case .signedIn: dismiss()
+            case .needsCode(let c): challenge = c
+            }
+        } catch {
+            self.error = error.localizedDescription
         }
     }
 
@@ -64,6 +84,16 @@ struct SignInSheet: View {
             case .forgot: Text("If the address has an account, a link to set a new password arrives by email. It opens the web app.")
             }
         }
+        if google && mode != .forgot {
+            Section {
+                GoogleButton { Task { await continueWithGoogle() } }
+                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            } header: {
+                Text("Or")
+            } footer: {
+                Text("No password needed. Google learns that you use Birdbrain, nothing about your birds. A new account still waits for Sabih’s approval.")
+            }
+        }
         Section {
             if mode != .signIn { Button("I have an account: sign in") { switchTo(.signIn) } }
             if mode != .create { Button("Create an account") { switchTo(.create) } }
@@ -78,7 +108,7 @@ struct SignInSheet: View {
                 .onChange(of: code) { code = String(code.filter(\.isNumber).prefix(6)) }
             Button("Confirm") { Task { await confirm(c) } }.disabled(code.count != 6)
         } footer: {
-            Text("We sent a code to \(email). It expires in \(max(1, c.expiresInSeconds / 60)) minutes.")
+            Text("We sent a code to \(c.email ?? email). It expires in \(max(1, c.expiresInSeconds / 60)) minutes.")
         }
     }
 

@@ -19,7 +19,7 @@ import { UsageCounts, usageConfig } from '../app/usage-counts';
 import { audienceFor, pageOf, wireUsageCounts } from '../app/usage-wiring';
 import { WhatsNewService } from '../app/whats-new';
 import { adminView, userManagementView } from './views/admin';
-import { forgotPasswordView, resetPasswordView, signInView, signUpView } from './views/auth';
+import { forgotPasswordView, googleView, resetPasswordView, signInView, signUpView } from './views/auth';
 import { accountView } from './views/account';
 import type { ApiClient } from '../api/client';
 import { FriendsCache } from '../species/friends';
@@ -298,6 +298,9 @@ export function mountApp(root: HTMLElement, controller: AppController, api: ApiC
         break;
       case 'signin':
         current = signInView(ctx);
+        break;
+      case 'google':
+        current = googleView(ctx, route);
         break;
       case 'signup':
         current = signUpView(ctx, route.invite);

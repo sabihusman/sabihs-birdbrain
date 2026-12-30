@@ -1,4 +1,5 @@
 import { Emitter } from '../shared/emitter';
+import type { GoogleProof } from './google';
 
 export type UserStatus = 'pending' | 'approved' | 'rejected' | 'disabled';
 export type UserRole = 'member' | 'admin';
@@ -196,6 +197,17 @@ export function describeApiError(e: unknown): string {
       return 'You can’t reset or delete the admin account from this page.';
     case 'no_password_account':
       return 'This account has no password to reset.';
+    // "Continue with Google" (DECISIONS.md #227).
+    case 'google_expired':
+      return 'That Google sign-in expired. Try again.';
+    case 'google_failed':
+      return 'Google sign-in didn’t work. Try again, or use your email and password.';
+    case 'google_email':
+      return 'Google can’t vouch for that address. Use a Gmail address, or your email and password.';
+    case 'google_cancelled':
+      return 'Google sign-in was cancelled.';
+    case 'wrong_google_account':
+      return 'That is a different Google account. Your account was not deleted.';
     case 'forbidden':
       return 'Only the admin can do that.';
     case 'invalid_token':
@@ -324,6 +336,30 @@ export class ApiClient extends Emitter<{ change: AuthUser | null }> {
     return res;
   }
 
+  /** Finish "Continue with Google" (DECISIONS.md #227): signed in, or for the admin a challenge and the emailed code. */
+  async googleFinish(proof: GoogleProof, opts: { invite?: string; shareWithInviter?: boolean } = {}): Promise<{ challenge: string; expiresInSeconds: number; email: string } | { user: AuthUser }> {
+    const body: Record<string, unknown> = { ...proof };
+    if (opts.invite) {
+      body.invite = opts.invite;
+      body.shareWithInviter = opts.shareWithInviter === true;
+    }
+    const res = await this.call<{ challenge: string; expiresInSeconds: number; email: string } | StoredSession>('/v1/auth/google/finish', body);
+    if ('token' in res) {
+      this.setSession(res);
+      return { user: res.user };
+    }
+    return res;
+  }
+
+  /** How this account can be opened; a server from before Google sign-in only knows passwords. */
+  async signInWays(): Promise<{ password: boolean; google: boolean }> {
+    try {
+      return await this.call('/v1/me/sign-in');
+    } catch {
+      return { password: true, google: false };
+    }
+  }
+
   /** "Forgot password?": the same answer for every address (DECISIONS.md #78). */
   forgotPassword(email: string): Promise<{ ok: boolean }> {
     return this.call('/v1/auth/forgot-password', { email });
@@ -387,12 +423,12 @@ export class ApiClient extends Emitter<{ change: AuthUser | null }> {
 
   /**
    * Delete the account and everything the server holds for it, immediately and
-   * permanently. The password is checked again on the server and `confirm`
+   * permanently. The password (or, without one, a fresh Google sign-in) is checked again on the server and `confirm`
    * must be the word DELETE. On success the local session is dropped; on a
    * refusal (wrong password, wrong word, admin account) it stays.
    */
-  async deleteAccount(password: string, confirm: string): Promise<void> {
-    await this.call('/v1/me/delete', { password, confirm });
+  async deleteAccount(proof: string | GoogleProof, confirm: string): Promise<void> {
+    await this.call('/v1/me/delete', typeof proof === 'string' ? { password: proof, confirm } : { google: proof, confirm });
     this.setSession(null);
   }
 

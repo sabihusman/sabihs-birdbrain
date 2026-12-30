@@ -4,6 +4,7 @@ import { canManageUsers, isMember } from '../../app/access';
 import { setSharingOn } from '../../species/sharing';
 import { clearAllData } from '../../storage/db';
 import type { View, ViewContext } from '../app';
+import { googleButton } from '../components/google-button';
 import { devicesList } from '../components/devices-list';
 import { friendsPanel, sharingRow } from '../components/friends-panel';
 import { actionRow, linkRow, rowGroup } from '../components/rows';
@@ -39,6 +40,8 @@ export function accountSection(ctx: ViewContext, mode: AccountMode = 'card'): { 
   let busy = false;
   /** True while the delete request runs, so the session-ended handler leaves the confirmation alone. */
   let deleting = false;
+  /** How this account can be opened (DECISIONS.md #227); a password until the server says otherwise. */
+  let ways = { password: true, google: false };
 
   const disposePanels = () => {
     for (const p of panels.splice(0)) p.dispose();
@@ -179,7 +182,9 @@ export function accountSection(ctx: ViewContext, mode: AccountMode = 'card'): { 
     const nameHost = el('div', { class: 'stack name-host' });
     const accountRows = [
       actionRow('Display name', { hint: u.name || u.email, testId: 'edit-name', onClick: () => nameForm(u, nameHost) }),
-      actionRow('Change password', { hint: '8 to 128 characters', testId: 'change-password', onClick: () => passwordForm(nameHost) }),
+      ways.password
+        ? actionRow('Change password', { hint: '8 to 128 characters', testId: 'change-password', onClick: () => passwordForm(nameHost) })
+        : linkRow('Set a password', '#/forgot-password', { hint: 'You sign in with Google. A password is optional; we email you a link', testId: 'set-password' }),
       // Admin only (DECISIONS.md #61): one entry to the user management page; Ask costs is linked from there.
       canManageUsers(u) ? linkRow('Manage users', '#/admin/users', { hint: 'Approve, send reset links, delete accounts', testId: 'manage-users' }) : null,
     ];
@@ -235,10 +240,21 @@ export function accountSection(ctx: ViewContext, mode: AccountMode = 'card'): { 
     };
     pw.addEventListener('input', update);
     word.addEventListener('input', update);
+    const warning = el('p', { class: 'small', 'data-testid': 'delete-warning' }, 'Deletes your account, friends, invites and shared list at once. No undo. Listening still works without an account.');
+    if (!ways.password) {
+      // No password to type: Google confirms it is you, and coming back deletes the account.
+      const google = googleButton('Continue with Google', () => ({ kind: 'delete' }), (text) => {
+        message = text;
+        render();
+      });
+      google.disabled = true;
+      word.addEventListener('input', () => (google.disabled = word.value.trim() !== 'DELETE'));
+      return el('div', { class: 'stack', 'data-testid': 'delete-screen' }, el('div', { class: 'row' }, back), el('h2', null, 'Delete my account'), warning, el('div', { class: 'field', style: 'margin:0' }, el('label', null, 'Type DELETE to confirm'), word), el('p', { class: 'small', 'data-testid': 'delete-google-note' }, 'Then sign in with Google once more. Your account is deleted as soon as you come back.'), google);
+    }
     const form = el(
       'form',
       { class: 'stack' },
-      el('p', { class: 'small', 'data-testid': 'delete-warning' }, 'Deletes your account, friends, invites and shared list at once. No undo. Listening still works without an account.'),
+      warning,
       el('div', { class: 'field', style: 'margin:0' }, el('label', null, 'Your password'), pw),
       el('div', { class: 'field', style: 'margin:0' }, el('label', null, 'Type DELETE to confirm'), word),
       el('div', { class: 'stack' }, go),
@@ -322,6 +338,13 @@ export function accountSection(ctx: ViewContext, mode: AccountMode = 'card'): { 
     }
   });
   render();
+  if (mode === 'page' && api.user) {
+    void api.signInWays().then((w) => {
+      if (w.password) return;
+      ways = w;
+      if (step === 'signed-in' && api.user) render();
+    });
+  }
   return {
     el: root,
     dispose() {
