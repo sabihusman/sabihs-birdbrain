@@ -47,6 +47,13 @@ export function openDatabase(path: string): DatabaseSync {
       b_shares INTEGER NOT NULL DEFAULT 1,
       PRIMARY KEY (user_a, user_b)
     );
+    -- user_id blocked blocked_id (DECISIONS.md #230): no friendship and no invites between them.
+    CREATE TABLE IF NOT EXISTS user_block (
+      user_id TEXT NOT NULL,
+      blocked_id TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, blocked_id)
+    );
     -- Invites to an address with no account (DECISIONS.md #80): hashed token and address only.
     CREATE TABLE IF NOT EXISTS email_invite (
       id TEXT PRIMARY KEY,

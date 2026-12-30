@@ -262,7 +262,7 @@ struct BirdAmpView<Trailing: View>: View {
 
     private func infoWord(_ text: String) -> some View { Text(text.uppercased()).foregroundStyle(Color(hex: 0x9AA1AF)) }
 
-    private var modelShort: String { model.modelName == "BirdNET V2.4" ? "2.4" : "3.0" }
+    private var modelShort: String { "3.0" }
 
     /// Shaped like Winamp's volume slider, with no knob: the waveform gain is automatic, so this is display only.
     private var levelMeter: some View {
@@ -594,7 +594,7 @@ struct BirdAmpView<Trailing: View>: View {
     }
 
     private var credit: some View {
-        Text("Bird identification by BirdNET \(model.modelName == "BirdNET V2.4" ? "V2.4 (CC BY-NC-SA 4.0)" : "+ V3.0 (Apache 2.0)")")
+        Text("Bird identification by BirdNET+ V3.0 (Apache 2.0)")
             .font(.caption).foregroundStyle(Color(hex: 0x8A90A0))
             .multilineTextAlignment(.center)
     }

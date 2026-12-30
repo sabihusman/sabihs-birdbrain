@@ -431,10 +431,12 @@ textarea { color: inherit; }
 /* Create account opened from an invite link (DECISIONS.md #80). */
 .invite-box { padding: 12px; border-radius: var(--radius-control); background: var(--surface-2); }
 .invite-box .switch span { flex: 1; min-width: 0; }
-/* Name on its own line when narrow; the per-friend switch and Remove share the next (DECISIONS.md #79). */
+/* Name on its own line when narrow; the per-friend switch, then Remove and Block (DECISIONS.md #79, #230). */
 .friend-row:has(.friend-share) { flex-wrap: wrap; }
 .friend-row:has(.friend-share) .friend-name { flex: 1 1 100%; }
-.friend-share { display: flex; align-items: center; gap: 10px; min-height: 44px; flex: 1 1 0; min-width: 0; cursor: pointer; }
+.friend-share { display: flex; align-items: center; gap: 10px; min-height: 44px; flex: 1 1 100%; min-width: 0; cursor: pointer; }
+.friend-share span { flex: 1; min-width: 0; }
+.friend-row[data-testid="friend-invite"] { flex-wrap: wrap; }
 .friend-share input { width: 24px; height: 24px; flex: none; accent-color: var(--accent); }
 .friends-panel input[type=email], .friends-panel input[type=text], .field input[type=text], .field input[type=email] { min-height: 44px; padding: 8px 10px; border-radius: var(--radius-control); border: 1px solid var(--border); background: var(--surface); width: 100%; }
 .spotted-by-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 48px; padding: 8px 12px; border-radius: var(--radius-control); background: var(--surface-2); color: var(--text); font: inherit; text-align: left; }

@@ -69,7 +69,7 @@ export function resultCard(ctx: ViewContext, species: Species, opts: ResultCardO
   const link = el('a', { class: 'result-card', href: speciesHref(species.scientific), 'data-testid': 'result-card' }, thumb, img, body);
   // "Ask" on the big picture of Focus's card (the iPhone's cards, DECISIONS.md #175, #208). Beside the link, not in
   // it: the rest of the card still opens the bird's page.
-  const ask = askPill(species.common, () => openAskSheet(ctx.api, species, () => ctx.controller.location.get().location));
+  const ask = askPill(species.common, () => openAskSheet(ctx.api, ctx.sharing, species, () => ctx.controller.location.get().location));
   const root = el('div', { class: 'result-wrap' }, link, ask);
   // Members: the species' saved clip, looked up again on each update in case a better one was saved.
   const clip = isMember(ctx.api.user) ? clipSlot(root, species.scientific, ['result-clip'], { meta: getClipMeta, clip: getClip }) : null;

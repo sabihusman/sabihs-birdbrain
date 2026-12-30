@@ -2,6 +2,7 @@ import { ApiError, describeApiError, type AuthUser } from '../../api/client';
 import { takeGooglePending, type GooglePurpose } from '../../api/google';
 import type { View, ViewContext } from '../app';
 import { googleChoice } from '../components/google-button';
+import { privacyLink } from '../components/public-pages';
 import { SIGN_UP_PRIVACY_LINE, whatWeStoreFold } from '../components/what-we-store';
 import { setSharingOn } from '../../species/sharing';
 import { foldHint } from '../components/rows';
@@ -255,6 +256,7 @@ export function signUpView(ctx: ViewContext, inviteFromUrl?: string): View {
       googleChoice(() => (inviter !== null ? { kind: 'signin', invite, shareWithInviter: shareBack.checked } : { kind: 'signin' }), (text) => show(message, text)),
       el('p', { class: 'small muted', 'data-testid': 'signup-privacy' }, SIGN_UP_PRIVACY_LINE),
       whatWeStoreFold('what-we-store-signup'),
+      el('p', null, privacyLink('signup-privacy-link')),
       el('p', null, 'Already have an account? ', el('a', { href: '#/signin', 'data-testid': 'to-signin' }, 'Sign in')),
     );
     let busy = false;

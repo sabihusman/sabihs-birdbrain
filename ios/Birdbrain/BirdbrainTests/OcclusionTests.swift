@@ -36,7 +36,7 @@ struct OcclusionTests {
         #expect(Occlusion.Grid.allCases.map(\.passes) == [25, 49, 97])
         #expect(Occlusion.Grid.coarse.timeSteps == web.timeSteps && Occlusion.Grid.coarse.freqBands == web.freqBands)
 
-        let s = Occlusion.Spectrum(try BirdNETClassifierTests().sampleWindow())
+        let s = Occlusion.Spectrum(try Fixture.sampleWindow())
         #expect(s.frames == web.frames && s.bins == web.bins)
         let edges = Occlusion.bandEdges(web.freqBands)
         var i = 0
@@ -51,7 +51,7 @@ struct OcclusionTests {
 
     @Test func silencingAPartRebuildsTheSameSound() throws {
         let web = try Self.web()
-        let window = try BirdNETClassifierTests().sampleWindow()
+        let window = try Fixture.sampleWindow()
         let s = Occlusion.Spectrum(window)
         let edges = Occlusion.bandEdges(web.freqBands)
         let masked = s.occluded(s.region(t: web.maskedCell.t, timeSteps: web.timeSteps, f: web.maskedCell.f, edges: edges))
@@ -72,14 +72,14 @@ struct OcclusionTests {
         #expect(c.species[web.target].common == web.common)
         var steps: [Int] = []
         let start = Date()
-        let r = try #require(try Occlusion.analyse(try BirdNETClassifierTests().sampleWindow(), grid: .coarse,
+        let r = try #require(try Occlusion.analyse(try Fixture.sampleWindow(), grid: .coarse,
                                                    confidence: { try c.confidences(for: $0)[web.target] },
                                                    progress: { done, _ in steps.append(done); return true }))
         print("Why this ID, Coarse on the sample: \(String(format: "%.2f", Date().timeIntervalSince(start))) s, biggest drop \(r.maxDrop)")
         #expect(steps == Array(1...25))
         #expect(abs(r.baseline - web.baseline) < 0.001)
         let t0 = Date()
-        let s = Occlusion.Spectrum(try BirdNETClassifierTests().sampleWindow())
+        let s = Occlusion.Spectrum(try Fixture.sampleWindow())
         for t in 0..<6 { _ = s.occluded(s.region(t: t, timeSteps: 6, f: 0, edges: Occlusion.bandEdges(4))) }
         print("Why this ID: one rebuilt window \(String(format: "%.0f", Date().timeIntervalSince(t0) / 6 * 1000)) ms")
         let worst = zip(r.map, web.map).map { abs($0 - $1) }.max()!

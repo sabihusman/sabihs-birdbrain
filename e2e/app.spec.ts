@@ -941,6 +941,7 @@ test('approved member (cached session, API unreachable) gets the ID card, a clip
     // Re-runs on every navigation; the flag lets the test simulate a sign-out.
     if (sessionStorage.getItem('e2e-signed-out')) return;
     localStorage.setItem('birdbrain.auth.v1', JSON.stringify({ token: 'e2e', expiresAt: null, user: { id: 'u1', email: 'member@example.com', name: 'member', status: 'approved', role: 'member' } }));
+    localStorage.setItem('birdbrain.ask-consent.v1:u1', JSON.stringify(['Anthropic Claude', 'Google Gemini']));
     // This test is about member features with V2.4's names; V3.0 has its own test (DECISIONS.md #136).
     localStorage.setItem('birdbrain.settings.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('birdbrain.settings.v1') ?? '{}'), version: 7, birdnetModel: 'v2.4' }));
   });
@@ -1631,6 +1632,8 @@ test('Listen credits BirdNET, inside the viewport and clear of the tab bar, in C
 test('an answer credits eBird and NatureServe only when its sources include them', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('birdbrain.auth.v1', JSON.stringify({ token: 'e2e', expiresAt: null, user: { id: 'u1', email: 'member@example.com', name: 'member', status: 'approved', role: 'member' } }));
+    localStorage.setItem('birdbrain.ask-consent.v1:u1', JSON.stringify(['Anthropic Claude', 'Google Gemini']));
+    localStorage.setItem('birdbrain.birds.v1:u1', JSON.stringify({ sharing: false, species: [{ sci: 'Acanthis cabaret', lastSeen: '2026-12-01' }], devices: [] }));
   });
   await page.route(/\/v1\//, (route) => route.abort());
   const wiki = { name: 'Wikipedia', url: 'https://en.wikipedia.org/wiki/Lesser_redpoll' };
@@ -1698,6 +1701,54 @@ test('an answer credits eBird and NatureServe only when its sources include them
   await page.keyboard.press('Escape');
   await expect(box).toHaveCount(0);
   await expect(page).toHaveURL(/#\/species\/Acanthis%20cabaret$/);
+});
+
+test('Ask needs a bird you have found and your permission; nothing is sent before it, and Settings takes it back (DECISIONS.md #229)', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('birdbrain.auth.v1', JSON.stringify({ token: 'e2e', expiresAt: null, user: { id: 'u1', email: 'member@example.com', name: 'member', status: 'approved', role: 'member' } }));
+    localStorage.setItem('birdbrain.birds.v1:u1', JSON.stringify({ sharing: false, species: [{ sci: 'Acanthis cabaret', lastSeen: '2026-12-01' }], devices: [] }));
+  });
+  const asked: string[] = [];
+  const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+  await page.route(/\/v1\//, (route) => route.abort());
+  await page.route(/\/v1\/ai-services$/, (route) => route.fulfill(json({ services: ['Anthropic Claude', 'Google Gemini'] })));
+  await page.route(/\/v1\/ask$/, (route) => {
+    asked.push(route.request().postData() ?? '');
+    return route.fulfill(json({ answer: 'It eats seeds.', source: { title: 'Redpoll', url: 'https://en.wikipedia.org/wiki/Redpoll' }, citations: [], left: 2 }));
+  });
+  const open = async (species: string) => {
+    await page.goto(`./#/species/${encodeURIComponent(species)}`);
+    const opener = page.getByTestId('about-bird').locator('[data-testid="ask-pill"], [data-testid="ask-open"]:not([hidden])');
+    await expect(opener).toBeVisible({ timeout: 60_000 });
+    await opener.click();
+  };
+  const sheet = page.getByTestId('ask-sheet');
+  // Not on the list: told so, and there is nothing to type in.
+  await open('Turdus merula');
+  await expect(sheet.getByTestId('ask-not-found')).toContainText('You can ask about birds you’ve found.');
+  await expect(sheet.getByLabel('Your question')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  // On the list: permission first, naming the companies. "Not now" closes the sheet and is not a yes.
+  await open('Acanthis cabaret');
+  await expect(sheet.getByTestId('ask-consent')).toContainText('Anthropic Claude, or Google Gemini as backup');
+  await expect(sheet.getByLabel('Your question')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/ask-consent.png' });
+  await sheet.getByTestId('ask-consent-refuse').click();
+  await expect(sheet).toHaveCount(0);
+  await open('Acanthis cabaret');
+  await sheet.getByTestId('ask-consent-allow').click();
+  await expect(sheet.getByTestId('ask-limit')).toHaveText('You can ask 3 questions a day, about birds you’ve found.');
+  expect(asked).toHaveLength(0);
+  await sheet.getByTestId('ask-suggestion').last().click();
+  await expect(sheet.getByTestId('ask-left')).toHaveText('2 questions left today.');
+  expect(asked).toHaveLength(1);
+  await page.keyboard.press('Escape');
+  // Settings › Privacy shows the yes and takes it back.
+  await page.goto('./#/settings');
+  await expect(page.getByTestId('ask-consent-switch')).toBeChecked();
+  await page.getByTestId('ask-consent-switch').uncheck();
+  await open('Acanthis cabaret');
+  await expect(sheet.getByTestId('ask-consent')).toBeVisible();
 });
 
 test('signed out, Ask on a bird’s page says it is for members and offers the way in', async ({ page }) => {
@@ -1990,6 +2041,20 @@ test('My account: friends open with a "Share with" switch each and Remove; Setti
   await alex.getByTestId('friend-share').click(); // not check(): the switch snaps back as soon as the server refuses
   await expect(page.locator('.notice.error')).toBeVisible();
   await expect(alex.getByTestId('friend-share')).not.toBeChecked();
+  // Block or report (DECISIONS.md #230): says what it does, and Cancel sends nothing.
+  await page.route(/\/v1\/blocks$/, (route) => {
+    posted.push(`/v1/blocks ${route.request().postData()}`);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' });
+  });
+  const before = posted.length;
+  await alex.getByTestId('friend-block').click();
+  await expect(page.getByTestId('block-sheet')).toContainText('They aren’t told.');
+  await page.getByTestId('choice-cancel').click();
+  expect(posted).toHaveLength(before);
+  await alex.getByTestId('friend-block').click();
+  await page.getByTestId('choice-unwanted').click();
+  await expect(page.getByText('Alexandria Montgomery-Featherstonehaugh is blocked, and your report was sent.')).toBeVisible();
+  expect(posted.at(-1)).toBe('/v1/blocks {"kind":"friend","id":"f2","report":"unwanted"}');
   // Remove is separate and still there.
   await robin.getByTestId('friend-remove').click();
   await expect.poll(() => posted.at(-1)).toBe('/v1/friends/f1/remove {}');
@@ -3807,6 +3872,28 @@ test('My account without a password: set one by email, and delete with Google (D
   await expect(page.getByTestId('google-deleted')).toContainText('Your account was deleted.');
   expect(deleted).toMatchObject({ google: { code: 'c'.repeat(43) }, confirm: 'DELETE' });
   expect(await page.evaluate(() => localStorage.getItem('birdbrain.auth.v1'))).toBeNull();
+});
+
+test('privacy policy and support pages: linked from Settings and sign-up, readable at 320 px in both themes (DECISIONS.md #228)', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 320, height: 700 }, colorScheme: 'light', serviceWorkers: 'block' });
+  const page = await ctx.newPage();
+  await page.addInitScript(returningVisitor);
+  await page.goto('./#/settings');
+  for (const [link, title] of [['privacy-link', 'Privacy policy'], ['support-link', 'Support']] as const) {
+    const [opened] = await Promise.all([ctx.waitForEvent('page'), page.getByTestId(link).click()]);
+    await expect(opened.getByRole('heading', { level: 1 })).toHaveText(title);
+    for (const theme of ['light', 'dark']) {
+      await opened.evaluate((t) => localStorage.setItem('birdbrain.theme.v1', t), theme);
+      await opened.reload();
+      await expect(opened.locator('html')).toHaveAttribute('data-theme', theme);
+      expect(await opened.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    }
+    await opened.evaluate(() => localStorage.removeItem('birdbrain.theme.v1'));
+    await opened.close();
+  }
+  await page.goto('./#/signup');
+  await expect(page.getByTestId('signup-privacy-link')).toHaveAttribute('href', './privacy.html');
+  await ctx.close();
 });
 
 test('UX-audit tidy-up: page headings, the status said once, Settings jump buttons, the Species header; 320 px in both themes (DECISIONS.md #131)', async ({ browser }) => {

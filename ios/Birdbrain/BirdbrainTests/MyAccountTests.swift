@@ -53,8 +53,6 @@ struct MyAccountTests {
 
     private func withFakeServer(_ body: () async throws -> Void) async throws {
         _ = FakeServer.installed
-        let before = SessionKeychain.load()
-        defer { SessionKeychain.save(before) }
         try await body()
     }
 

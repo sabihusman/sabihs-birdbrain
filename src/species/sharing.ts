@@ -5,6 +5,7 @@ import { Emitter } from '../shared/emitter';
 import { listSightings } from '../storage/db';
 import type { SightingRecord } from '../storage/types';
 import { deviceId, deviceLabel } from './device';
+import { canonicalName } from './names';
 
 /**
  * The account's bird list across devices, and "Share my species list" (DECISIONS.md #44, #127, #139).
@@ -162,6 +163,13 @@ export class SpeciesSharer extends Emitter<{ change: undefined }> {
   /** The account's birds (scientific name → last day spotted on any device); empty when signed out. */
   accountBirds(): ReadonlyMap<string, string> {
     return new Map((this.member ? (this.current()?.species ?? []) : []).map((s) => [s.sci, s.lastSeen]));
+  }
+
+  /** Whether this bird is on the account's list, or in this device's sightings and about to be (DECISIONS.md #229). */
+  async hasBird(scientific: string): Promise<boolean> {
+    const name = canonicalName(scientific);
+    if ([...this.accountBirds().keys()].some((s) => canonicalName(s) === name)) return true;
+    return (await listSightings()).some((s) => canonicalName(s.scientific) === name);
   }
 
   /** The account's devices, this one first. */

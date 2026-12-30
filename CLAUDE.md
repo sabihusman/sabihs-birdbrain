@@ -163,6 +163,15 @@ Key modules:
   address with no account (`server/src/email-invites.ts`, #80) mail a
   `#/signup?invite=` link; approval makes the two friends.
 
+- Privacy policy and support (DECISIONS.md #228): `public/privacy.html`, `public/support.html`, `public/pages.css`; links in
+  `src/ui/components/public-pages.ts` and the iPhone's `Settings/PublicPages.swift`. The App Store listing uses both addresses. Update the policy and
+  its date whenever what is kept or sent changes.
+- Ask's rules (DECISIONS.md #229): members ask 3 questions a day, only about birds on their account's list (`ownsBird` in
+  `server/src/ask.ts`, `ASK_DAILY_PER_USER`, `ASK_OWN_BIRDS_ONLY`; the admin 20 a day, any bird), after a yes to the AI companies by name
+  (`src/app/ask-consent.ts`, `src/ui/components/ask-common.ts`; iPhone `Account/AskRules.swift`). `not_your_bird` = send the list, try once more.
+- Block or report (DECISIONS.md #230): `server/src/blocks.ts`, `/v1/blocks`; `friends-panel.ts`; iPhone `Friends/BlockReport.swift`.
+- Sign in with Apple (DECISIONS.md #232), iPhone only: `server/src/apple-sign-in.ts`, `/v1/auth/apple/finish`, `accountFor(provider, …)`,
+  `APPLE_TEAM_ID` / `APPLE_KEY_ID` / `APPLE_PRIVATE_KEY`; without them no button. iPhone `Account/AppleSignIn.swift`, `Birdbrain.entitlements`.
 - Continue with Google (DECISIONS.md #227): `src/api/google.ts` (the verifier this device keeps, whether the server offers it),
   `src/ui/components/google-button.ts`, `googleView` in `src/ui/views/auth.ts` (`#/google`). Nothing loads from Google in the app. An account
   without a password sees "Set a password" and confirms its deletion with Google (`GET /v1/me/sign-in`).
@@ -257,9 +266,8 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               Microphone: Audio/MicrophoneCapture.swift (AVAudioEngine, .measurement mode, background
                               audio) → MonoResampler (48 kHz mono) → Windower (3 s, 1.5 s hop); Listen/ (DECISIONS.md #148).
                               An alarm or a call never ends a listen: it waits, retries, and again when back on screen (#224).
-                              BirdNET V2.4: Model/BirdNETClassifier.swift (official TFLite models through LiteRT 2.5,
-                              CPU); models not in git, `bash ios/scripts/fetch-models.sh` before building; tests compare
-                              with the web app (`npx tsx scripts/export-ios-model-fixtures.mts`, DECISIONS.md #149).
+                              The app carries only BirdNET+ V3.0 (#231): `bash ios/scripts/fetch-models.sh` before building (not in git); iPhone
+                              only, no iPad. labels.json there is V2.4's names, for the migration map's search.
                               Location filter: Location/ (Core Location, ~1 km, a fix per Start and every 5 min, #199; the web app's
                               banner words), held-back birds under "Not usual here" (DECISIONS.md #150).
                               Listen runs BirdNET+ V3.0 (Model/BirdNETV3Classifier.swift: the web app's ONNX files

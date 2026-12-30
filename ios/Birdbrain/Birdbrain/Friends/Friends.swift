@@ -112,7 +112,10 @@ nonisolated enum FriendsAPI {
         let devices: [Device]
     }
 
-    struct FriendList: Codable, Sendable { let friends: [Friend]; let invites: [Invite] }
+    /// Someone this account blocked (#230).
+    struct Blocked: Codable, Identifiable, Equatable, Sendable { let id: String; let name: String }
+
+    struct FriendList: Codable, Sendable { let friends: [Friend]; let invites: [Invite]; var blocked: [Blocked]? = nil }
     struct InviteReply: Codable, Sendable { let ok: Bool; let message: String; let newAccount: Bool? }
     struct OK: Codable, Sendable { let ok: Bool }
     struct ShareReply: Codable, Sendable { let ok: Bool; let sharing: Bool }
@@ -126,6 +129,7 @@ final class FriendsModel {
 
     private(set) var friends: [FriendsAPI.Friend] = []
     private(set) var invites: [FriendsAPI.Invite] = []
+    private(set) var blocked: [FriendsAPI.Blocked] = []
     private(set) var birdList: FriendsAPI.BirdListView?
     /// Scientific name → friends who spotted it (for species pages).
     private(set) var spotted: [String: [BirdList.SpottedBy]] = [:]
@@ -167,6 +171,7 @@ final class FriendsModel {
             let list: FriendsAPI.FriendList = try await call("/v1/friends")
             friends = list.friends
             invites = list.invites
+            blocked = list.blocked ?? []
             birdList = try await call("/v1/me/birds")
         }
     }
@@ -207,6 +212,30 @@ final class FriendsModel {
         }
     }
 
+    /// Blocks a friend or the sender of an invite; with a reason, reports them to the admin too (#230).
+    func block(_ kind: BlockReport.Kind, id: String, name: String, report: BlockReport.Reason?) async {
+        struct Body: Encodable { let kind: String; let id: String; let report: String? }
+        await run {
+            var failure: Error?
+            do {
+                let _: FriendsAPI.OK = try await call("/v1/blocks", Body(kind: kind.rawValue, id: id, report: report?.rawValue))
+                message = report == nil ? "\(name) is blocked." : "\(name) is blocked, and your report was sent."
+            } catch { failure = error }
+            await load() // a report whose mail failed still blocked them
+            await refreshSpotted()
+            if let failure { throw failure }
+        }
+    }
+
+    func unblock(_ person: FriendsAPI.Blocked) async {
+        struct Empty: Encodable {}
+        await run {
+            let _: FriendsAPI.OK = try await call("/v1/blocks/\(person.id)/remove", Empty())
+            message = "\(person.name) is unblocked. To be friends again, one of you sends an invite."
+            await load()
+        }
+    }
+
     /// "Share my species list" for the whole account. Returns why it failed, or nil.
     @discardableResult
     func setAccountSharing(_ on: Bool) async -> String? {
@@ -242,6 +271,6 @@ final class FriendsModel {
     }
 
     func signedOut() {
-        friends = []; invites = []; birdList = nil; spotted = [:]; message = nil; error = nil
+        friends = []; invites = []; blocked = []; birdList = nil; spotted = [:]; message = nil; error = nil
     }
 }

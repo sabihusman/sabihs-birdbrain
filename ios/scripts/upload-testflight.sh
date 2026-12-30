@@ -8,10 +8,9 @@
 # Before each upload raise CURRENT_PROJECT_VERSION in the app and the widget: Apple takes a build number once.
 # Xcode must be signed in with the developer account. OUT is where the build goes (default: a new temporary folder).
 #
-# Two libraries need a correction Apple's upload check asks for, made in the archive (the export signs them again):
+# One library needs a correction Apple's upload check asks for, made in the archive (the export signs it again):
 #  - ONNX Runtime is a static library; the small framework Xcode embeds for it is built for the app's iOS version,
 #    while Microsoft's Info.plist names an older one. The two must agree.
-#  - LiteRT also carries an arm64e copy built with an old SDK, which Apple refuses. The app is arm64 and never uses it.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 destination="upload"
@@ -31,12 +30,10 @@ fi
 
 app="$archive/Products/Applications/Birdbrain.app"
 ort="$app/Frameworks/onnxruntime.framework"
-litert="$app/Frameworks/CLiteRT.framework/CLiteRT"
 minos="$(xcrun vtool -arch arm64 -show-build "$ort/onnxruntime" | awk '$1 == "minos" { print $2 }')"
 [ -n "$minos" ] || { echo "Could not read ONNX Runtime's iOS version" >&2; exit 1; }
 plutil -replace MinimumOSVersion -string "$minos" "$ort/Info.plist"
-if lipo -archs "$litert" | grep -qw arm64e; then lipo "$litert" -remove arm64e -output "$litert"; fi
-echo "Version $(plutil -extract CFBundleShortVersionString raw "$app/Info.plist") build $(plutil -extract CFBundleVersion raw "$app/Info.plist"); ONNX Runtime iOS $minos; LiteRT $(lipo -archs "$litert")"
+echo "Version $(plutil -extract CFBundleShortVersionString raw "$app/Info.plist") build $(plutil -extract CFBundleVersion raw "$app/Info.plist"); ONNX Runtime iOS $minos"
 
 cat > "$OUT/options.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

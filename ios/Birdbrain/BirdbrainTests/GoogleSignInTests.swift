@@ -13,8 +13,6 @@ struct GoogleSignInTests {
 
     private func withFakeServer(_ body: () async throws -> Void) async throws {
         _ = FakeServer.installed
-        let before = SessionKeychain.load()
-        defer { SessionKeychain.save(before) }
         FakeServer.sent = []
         FakeServer.replies = [:]
         try await body()
@@ -51,10 +49,12 @@ struct GoogleSignInTests {
     @Test func theButtonAndTheWaysInFollowTheServer() async throws {
         try await withFakeServer { () async throws -> Void in
             let a = Account(loadFromKeychain: false)
-            #expect(await GoogleSignIn.isOffered() == false) // an older server
+            #expect(await GoogleSignIn.offered() == .init()) // an older server
             #expect(await a.signInWays() == .init(password: true, google: false))
             FakeServer.replies = ["/v1/auth/options": (200, #"{"google":true}"#), "/v1/me/sign-in": (200, #"{"password":false,"google":true}"#)]
-            #expect(await GoogleSignIn.isOffered())
+            #expect(await GoogleSignIn.offered() == .init(google: true)) // from before Apple
+            FakeServer.replies["/v1/auth/options"] = (200, #"{"google":true,"apple":true}"#)
+            #expect(await GoogleSignIn.offered() == .init(google: true, apple: true))
             #expect(await a.signInWays() == .init(password: false, google: true))
         }
     }
@@ -70,6 +70,26 @@ struct GoogleSignInTests {
             FakeServer.replies["/v1/me/delete"] = (200, #"{"ok":true}"#)
             try await a.deleteAccount(google: proof, confirm: "DELETE")
             #expect(a.session == nil && FakeServer.sent.last?.body["google"] as? [String: String] == ["code": "c", "verifier": "v"])
+        }
+    }
+
+    /// "Sign in with Apple" (#232); Apple's sheet itself is not opened.
+    @Test func appleSendsTheCodeTheSecretAndTheNameOnce() async throws {
+        // SHA-256 of "abc", from FIPS 180-2.
+        #expect(AppleSignIn.hash("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+        #expect(throws: API.Failure(status: 0, code: "apple_failed")) { try AppleSignIn.result(code: nil, name: nil, nonce: "n") }
+        var name = PersonNameComponents()
+        #expect(try AppleSignIn.result(code: Data("c".utf8), name: name, nonce: "n").name == nil)
+        name.givenName = "Sam"
+        let r = try AppleSignIn.result(code: Data("c".utf8), name: name, nonce: "n")
+        try await withFakeServer { () async throws -> Void in
+            let a = Account(loadFromKeychain: false)
+            FakeServer.replies["/v1/auth/apple/finish"] = (200, #"{"token":"t1","expiresAt":null,"user":\#(user)}"#)
+            #expect(try await a.finishApple(r) == .signedIn)
+            #expect(FakeServer.sent.last?.body as? [String: String] == ["code": "c", "nonce": "n", "name": "Sam"])
+            FakeServer.replies["/v1/me/delete"] = (200, #"{"ok":true}"#)
+            try await a.deleteAccount(apple: r.proof, confirm: "DELETE")
+            #expect(a.session == nil && FakeServer.sent.last?.body["apple"] as? [String: String] == ["code": "c", "nonce": "n"])
         }
     }
 }

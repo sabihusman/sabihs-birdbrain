@@ -8,6 +8,8 @@ const envSchema = z.object({
   LABELS_PATH: z.string().default('./data/labels.json'),
   /** BirdNET+ V3.0's species list, added to V2.4's for Ask (DECISIONS.md #136); skipped when the file is missing. */
   LABELS_V3_PATH: z.string().default('./data/labels-v3.json'),
+  /** V2.4 name -> V3.0 name for renamed birds, so either name finds a bird on a member's list (DECISIONS.md #229). */
+  V24_NAMES_PATH: z.string().default('./data/v24-names.json'),
   BETTER_AUTH_SECRET: z.string().min(32, 'BETTER_AUTH_SECRET must be at least 32 characters'),
   BETTER_AUTH_URL: z.string().url(),
   ALLOWED_ORIGINS: z.string().min(1),
@@ -46,7 +48,19 @@ const envSchema = z.object({
   /** "Continue with Google" (DECISIONS.md #227): an OAuth web client's ID and secret. Without both it is off. The secret is never logged. */
   GOOGLE_CLIENT_ID: z.string().trim().min(1).optional(),
   GOOGLE_CLIENT_SECRET: z.string().trim().min(1).optional(),
-  ASK_DAILY_PER_USER: z.coerce.number().int().min(0).default(20),
+  /**
+   * "Sign in with Apple" (DECISIONS.md #232): the team, the key's id and the .p8 key's text in base64. Without all three
+   * it is off. The key is never logged.
+   */
+  APPLE_TEAM_ID: z.string().trim().regex(/^[A-Z0-9]{10}$/, 'ten letters and digits').optional(),
+  APPLE_KEY_ID: z.string().trim().regex(/^[A-Z0-9]{10}$/, 'ten letters and digits').optional(),
+  APPLE_PRIVATE_KEY: z.string().trim().min(1).optional(),
+  APPLE_CLIENT_ID: z.string().trim().min(1).default('com.sabihusman.Birdbrain'),
+  /** Questions a day for each member (DECISIONS.md #229); the admin has their own number. */
+  ASK_DAILY_PER_USER: z.coerce.number().int().min(0).default(3),
+  ASK_DAILY_ADMIN: z.coerce.number().int().min(0).default(20),
+  /** Members may ask only about birds on their own list (DECISIONS.md #229); "false" lifts it. */
+  ASK_OWN_BIRDS_ONLY: z.enum(['true', 'false']).default('true'),
   ASK_DAILY_GLOBAL: z.coerce.number().int().min(0).default(200),
   ASK_MAX_QUESTION_CHARS: z.coerce.number().int().min(1).max(500).default(500),
   // 30 days from the last use, renewed on use (Sabih, Dec 8, DECISIONS.md #141; it was 24 h).
@@ -104,6 +118,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
   }
   if (env.ANTHROPIC_API_KEY && !env.ANTHROPIC_MODEL) throw new Error('Invalid configuration: ANTHROPIC_MODEL is required when ANTHROPIC_API_KEY is set');
   if (Boolean(env.GOOGLE_CLIENT_ID) !== Boolean(env.GOOGLE_CLIENT_SECRET)) throw new Error('Invalid configuration: GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET go together');
+  if (new Set([env.APPLE_TEAM_ID, env.APPLE_KEY_ID, env.APPLE_PRIVATE_KEY].map(Boolean)).size > 1) throw new Error('Invalid configuration: APPLE_TEAM_ID, APPLE_KEY_ID and APPLE_PRIVATE_KEY go together');
   // The Vite dev server, only outside production (compose.yml pins NODE_ENV=production).
   const DEV_ORIGIN = 'http://localhost:5173';
   if (env.NODE_ENV !== 'production' && !allowedOrigins.includes(DEV_ORIGIN)) allowedOrigins.push(DEV_ORIGIN);

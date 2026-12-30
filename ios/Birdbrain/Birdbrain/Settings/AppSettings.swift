@@ -26,10 +26,6 @@ final class AppSettings {
 
     // MARK: Detection, microphone, recording (the web app's Settings; DECISIONS.md #177)
 
-    /// Which BirdNET model identifies birds: BirdNET+ V3.0 (the default, as for the web app's accounts) or V2.4.
-    var birdModel: BirdModelChoice {
-        didSet { defaults.set(birdModel.rawValue, forKey: Keys.model) }
-    }
 
     /// Confidence threshold, 5–95 % in steps of 5 (the web app's 60 % default).
     var threshold: Float {
@@ -77,7 +73,6 @@ final class AppSettings {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        birdModel = defaults.string(forKey: Keys.model).flatMap(BirdModelChoice.init(rawValue:)) ?? .v3
         threshold = Self.clampThreshold(Float(defaults.object(forKey: Keys.threshold) as? Double ?? Double(Detections.defaultThreshold)))
         overlapSeconds = min(2.5, max(0, defaults.object(forKey: Keys.overlap) as? Double ?? BirdNETAudio.defaultOverlapSeconds))
         includeNonBird = defaults.object(forKey: Keys.nonBird) as? Bool ?? false
@@ -93,23 +88,11 @@ final class AppSettings {
         static let vibrate = "birdbrain.alert.vibrate"
         static let sound = "birdbrain.alert.sound"
         static let layout = "birdbrain.listen.layout"
-        static let model = "birdbrain.model.choice"
         static let threshold = "birdbrain.threshold"
         static let overlap = "birdbrain.overlap"
         static let nonBird = "birdbrain.nonBird"
         static let lowCut = "birdbrain.lowCut"
         static let autoSave = "birdbrain.autoSaveClips"
         static let whyGrid = "birdbrain.why.grid"
-    }
-}
-
-/// Settings › Detection › Bird model (the web app's `ModelId`, DECISIONS.md #133).
-nonisolated enum BirdModelChoice: String, CaseIterable, Identifiable, Sendable {
-    case v3 = "v3.0"
-    case v24 = "v2.4"
-    var id: String { rawValue }
-    var name: String { self == .v3 ? "BirdNET+ V3.0" : "BirdNET V2.4" }
-    var summary: String {
-        self == .v3 ? "Newer; more birds and other sounds (Apache 2.0)" : "The original; what the web app runs when signed out (CC BY-NC-SA 4.0)"
     }
 }

@@ -27,8 +27,6 @@ extension ServerTests {
 struct SharingTests {
     @Test func theSwitchFollowsTheServer() async throws {
         _ = FakeServer.installed
-        let before = SessionKeychain.load()
-        defer { SessionKeychain.save(before) }
         FakeServer.sent = []
         func login(_ status: String) -> (Int, String) {
             (200, #"{"token":"t1","expiresAt":null,"user":{"id":"u1","email":"a@b.c","name":"A","status":"\#(status)","role":"member"}}"#)

@@ -19,7 +19,7 @@ struct ConditionsTests {
 
     /// The sample clip's first second, as the web app's fixture made it: as recorded, with a 60 Hz rumble, 40 dB quieter.
     static func blocks() throws -> [String: [Float]] {
-        let clip = Array(try BirdNETClassifierTests().sampleWindow().prefix(48_000))
+        let clip = Array(try Fixture.sampleWindow().prefix(48_000))
         let windy = clip.enumerated().map { i, v in Float(Double(v) + 0.5 * sin(2 * Double.pi * 60 * Double(i) / 48_000)) }
         return ["clip": clip, "windy": windy, "quiet": clip.map { $0 * 0.01 }]
     }

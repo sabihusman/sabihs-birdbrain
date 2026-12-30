@@ -333,6 +333,8 @@ export interface AskDeps {
   usage: UsageStore;
   caps: CapConfig;
   maxQuestionChars: number;
+  /** Is the bird on this member's own list (DECISIONS.md #229)? Absent = any bird may be asked about. */
+  ownsBird?: (userId: string, species: string) => boolean;
   /** NatureServe status (cached); optional, failures are non-fatal. */
   natureserve?: NatureServeFetcher;
   /** eBird sightings (cached); null or absent when EBIRD_API_KEY is not set. */
@@ -409,6 +411,7 @@ export async function answerQuestion(deps: AskDeps, user: { id: string; status?:
   const region: Region = parsed.data.region ?? 'none';
   const common = deps.labels.byScientific.get(species);
   if (!common) return { status: 400, body: { error: 'unknown_species' } };
+  if (deps.ownsBird && !deps.ownsBird(user.id, species)) return { status: 403, body: { error: 'not_your_bird' } };
   // A cached answer costs nothing, so it is served before the caps are checked or counted.
   // The key covers region and the rounded position: the eBird sections depend on them.
   const scope = { region, near };

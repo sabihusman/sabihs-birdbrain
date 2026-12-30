@@ -31,6 +31,8 @@ export interface AskAnswer {
   sources?: Array<{ name: string; url: string }>;
   /** The region code the server used. */
   region?: string;
+  /** Questions left today (DECISIONS.md #229). Absent from older servers. */
+  left?: number;
 }
 
 /** One UTC day of /v1/ask spend as the admin endpoint reports it (counts only, no questions). */
@@ -92,6 +94,14 @@ export interface Friend {
   /** Whether my species list goes to this friend (DECISIONS.md #79); older servers leave it out. */
   sharing?: boolean;
 }
+
+/** Someone I blocked (DECISIONS.md #230). */
+export interface BlockedPerson {
+  id: string;
+  name: string;
+}
+
+export type ReportReason = 'name' | 'unwanted' | 'other';
 
 /** An invite addressed to me, pending and unexpired; only the inviter's display name travels. */
 export interface FriendInvite {
@@ -167,7 +177,11 @@ export function describeApiError(e: unknown): string {
     case 'not_approved':
       return 'Your account is awaiting approval.';
     case 'user_cap':
-      return 'You have reached today’s question limit.';
+      return 'You’ve reached today’s limit of questions. Try again tomorrow.';
+    case 'not_your_bird':
+      return 'You can ask only about birds you’ve found.';
+    case 'report_not_sent':
+      return 'They are blocked, but your report didn’t send. Please use Support in Settings instead.';
     case 'global_cap':
       return 'Today’s question limit is used up. Try tomorrow.';
     case 'no_wikipedia_summary':
@@ -352,7 +366,7 @@ export class ApiClient extends Emitter<{ change: AuthUser | null }> {
   }
 
   /** How this account can be opened; a server from before Google sign-in only knows passwords. */
-  async signInWays(): Promise<{ password: boolean; google: boolean }> {
+  async signInWays(): Promise<{ password: boolean; google: boolean; apple?: boolean }> {
     try {
       return await this.call('/v1/me/sign-in');
     } catch {
@@ -448,7 +462,7 @@ export class ApiClient extends Emitter<{ change: AuthUser | null }> {
     return this.call('/v1/friends/invite', { email });
   }
 
-  listFriends(): Promise<{ friends: Friend[]; invites: FriendInvite[] }> {
+  listFriends(): Promise<{ friends: Friend[]; invites: FriendInvite[]; blocked?: BlockedPerson[] }> {
     return this.call('/v1/friends');
   }
 
@@ -463,6 +477,15 @@ export class ApiClient extends Emitter<{ change: AuthUser | null }> {
 
   removeFriend(id: string): Promise<{ ok: boolean }> {
     return this.call(`/v1/friends/${encodeURIComponent(id)}/remove`, {});
+  }
+
+  /** Block a friend or the sender of an invite; with a reason, report them to the admin too (DECISIONS.md #230). */
+  block(kind: 'friend' | 'invite', id: string, report?: ReportReason): Promise<{ ok: boolean }> {
+    return this.call('/v1/blocks', report ? { kind, id, report } : { kind, id });
+  }
+
+  unblock(id: string): Promise<{ ok: boolean }> {
+    return this.call(`/v1/blocks/${encodeURIComponent(id)}/remove`, {});
   }
 
   /** Each accepted friend's display name and (scientific name, last-seen day) pairs. */

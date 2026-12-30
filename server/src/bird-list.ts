@@ -80,6 +80,12 @@ export class BirdListStore {
     return rows.map((r) => ({ sci: r.scientific, lastSeen: r.last_seen }));
   }
 
+  /** Whether any of the account's devices has the bird, under any of `names`. */
+  has(userId: string, names: string[]): boolean {
+    const q = this.db.prepare('SELECT 1 FROM device_bird WHERE user_id = ? AND scientific = ? UNION ALL SELECT 1 FROM shared_species WHERE user_id = ? AND scientific = ? LIMIT 1');
+    return names.some((n) => q.get(userId, n, userId, n) !== undefined);
+  }
+
   devices(userId: string): BirdDevice[] {
     const rows = this.db
       .prepare('SELECT d.device_id, d.label, d.synced_at, (SELECT count(*) FROM device_bird b WHERE b.user_id = d.user_id AND b.device_id = d.device_id) AS n FROM bird_device d WHERE d.user_id = ? ORDER BY d.synced_at DESC')

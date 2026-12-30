@@ -15,6 +15,7 @@ COPY --from=build --chown=node:node /app/dist ./dist
 COPY --from=build --chown=node:node /app/package.json ./package.json
 COPY --chown=node:node public/models/birdnet-v2.4/labels.json ./data/labels.json
 COPY --chown=node:node public/models/birdnet-v3.0/labels.json ./data/labels-v3.json
+COPY --chown=node:node public/models/birdnet-v3.0/v24-names.json ./data/v24-names.json
 # Mount points for the named volumes, owned by uid 1000 (the `node` user). A new named
 # volume copies the ownership of the image directory it is mounted over, so the SQLite
 # file and backups are writable without the chown step in deploy/setup.sh (kept there

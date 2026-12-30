@@ -41,7 +41,7 @@ export function accountSection(ctx: ViewContext, mode: AccountMode = 'card'): { 
   /** True while the delete request runs, so the session-ended handler leaves the confirmation alone. */
   let deleting = false;
   /** How this account can be opened (DECISIONS.md #227); a password until the server says otherwise. */
-  let ways = { password: true, google: false };
+  let ways: { password: boolean; google: boolean; apple?: boolean } = { password: true, google: false };
 
   const disposePanels = () => {
     for (const p of panels.splice(0)) p.dispose();
@@ -241,6 +241,10 @@ export function accountSection(ctx: ViewContext, mode: AccountMode = 'card'): { 
     pw.addEventListener('input', update);
     word.addEventListener('input', update);
     const warning = el('p', { class: 'small', 'data-testid': 'delete-warning' }, 'Deletes your account, friends, invites and shared list at once. No undo. Listening still works without an account.');
+    if (!ways.password && !ways.google) {
+      // Apple's sign-in is only in the iPhone app (DECISIONS.md #232).
+      return el('div', { class: 'stack', 'data-testid': 'delete-screen' }, el('div', { class: 'row' }, back), el('h2', null, 'Delete my account'), warning, el('p', { 'data-testid': 'delete-apple-note' }, 'You sign in with Apple. Delete your account in the iPhone app, or set a password first and delete it here.'));
+    }
     if (!ways.password) {
       // No password to type: Google confirms it is you, and coming back deletes the account.
       const google = googleButton('Continue with Google', () => ({ kind: 'delete' }), (text) => {

@@ -27,7 +27,7 @@ export function usageHint(usage: Pick<UsageCounts, 'configured' | 'blockedByBrow
   return 'Helps Sabih see what gets used and what breaks.';
 }
 
-export function privacyCard(settings: SettingsStore, usage: Pick<UsageCounts, 'configured' | 'blockedByBrowser'>): HTMLElement {
+export function privacyCard(settings: SettingsStore, usage: Pick<UsageCounts, 'configured' | 'blockedByBrowser'>, extra: HTMLElement | null = null): HTMLElement {
   const locked = !usage.configured || usage.blockedByBrowser;
   const input = el('input', { type: 'checkbox', checked: !locked && settings.get().usageCounts, disabled: locked, 'data-testid': 'usage-switch' }) as HTMLInputElement;
   input.addEventListener('change', () => settings.update({ usageCounts: input.checked }));
@@ -36,5 +36,5 @@ export function privacyCard(settings: SettingsStore, usage: Pick<UsageCounts, 'c
     more: [el('p', null, 'What’s sent:'), el('ul', { class: 'wws-list small' }, ...USAGE_SENT_ITEMS.map((t) => el('li', null, t))), el('p', { class: 'small' }, USAGE_WHERE)],
     foldTestId: 'usage-whats-sent',
   });
-  return el('section', { class: 'card', 'data-testid': 'privacy' }, el('h2', null, 'Privacy'), row, el('p', { class: 'small', 'data-testid': 'usage-never-sent' }, USAGE_NEVER_SENT));
+  return el('section', { class: 'card', 'data-testid': 'privacy' }, el('h2', null, 'Privacy'), extra, row, el('p', { class: 'small', 'data-testid': 'usage-never-sent' }, USAGE_NEVER_SENT));
 }

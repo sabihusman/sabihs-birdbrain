@@ -2,6 +2,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { AppUser, UserStatus } from './auth.js';
 import { toAppUser } from './auth.js';
 
+export type Provider = 'google' | 'apple';
+
 /** Direct reads and writes on Better Auth's user/session tables for admin and status work. */
 export class Users {
   constructor(private db: DatabaseSync) {}
@@ -23,15 +25,26 @@ export class Users {
   }
 
   /** The account a Google person signs in to, by Google's own id (DECISIONS.md #227). */
-  getByGoogle(sub: string): AppUser | null {
-    const row = this.db.prepare("SELECT userId FROM account WHERE providerId = 'google' AND accountId = ?").get(sub) as { userId: string } | undefined;
+  /** The account opened by this person at Google or Apple. */
+  getByProvider(provider: Provider, sub: string): AppUser | null {
+    const row = this.db.prepare('SELECT userId FROM account WHERE providerId = ? AND accountId = ?').get(provider, sub) as { userId: string } | undefined;
     return row ? this.get(row.userId) : null;
   }
 
-  /** The ways into an account: a password, Google, or both. */
-  signInWays(id: string): { password: boolean; google: boolean } {
+  /** Apple's refresh token, kept only to revoke the sign-in when the account is deleted (DECISIONS.md #232). */
+  setAppleToken(userId: string, token: string): void {
+    this.db.prepare("UPDATE account SET refreshToken = ? WHERE userId = ? AND providerId = 'apple'").run(token, userId);
+  }
+
+  appleToken(userId: string): string | null {
+    const row = this.db.prepare("SELECT refreshToken FROM account WHERE userId = ? AND providerId = 'apple'").get(userId) as { refreshToken: string | null } | undefined;
+    return row?.refreshToken ?? null;
+  }
+
+  /** The ways into an account: a password, Google, Apple, or several. */
+  signInWays(id: string): { password: boolean; google: boolean; apple: boolean } {
     const ways = (this.db.prepare('SELECT providerId FROM account WHERE userId = ?').all(id) as Array<{ providerId: string }>).map((r) => r.providerId);
-    return { password: ways.includes('credential'), google: ways.includes('google') };
+    return { password: ways.includes('credential'), google: ways.includes('google'), apple: ways.includes('apple') };
   }
 
   setName(id: string, name: string): boolean {

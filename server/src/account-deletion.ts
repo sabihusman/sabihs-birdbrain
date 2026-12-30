@@ -9,7 +9,7 @@ import type { DatabaseSync } from 'node:sqlite';
  * `session` rows and anything in `verification` for the address; the app's
  * `login_challenge` (emailed codes), `ask_usage` counter under `user:<id>`,
  * `shared_species`, `bird_device`, `device_bird` and `species_sharing` (DECISIONS.md #139), `friendship` in both directions, `friend_invite` in both
- * directions, `email_invite` sent or claimed (DECISIONS.md #80), `invite_usage` and `whats_new_state` (#112). Sightings, clips, detections and ticks live
+ * directions, `user_block` in both (#230), `email_invite` sent or claimed (DECISIONS.md #80), `invite_usage` and `whats_new_state` (#112). Sightings, clips, detections and ticks live
  * only on the device (IndexedDB); of them only each bird's name and last day per device reach the server (#139); the
  * `wiki_article_cache`, `natureserve_cache` and `ebird_cache` tables hold
  * public species text keyed by scientific name, not by person; `answer_cache`
@@ -26,6 +26,7 @@ export function deleteUserCompletely(db: DatabaseSync, userId: string, email: st
     db.prepare('DELETE FROM species_sharing WHERE user_id = ?').run(userId);
     db.prepare('DELETE FROM friendship WHERE user_a = ? OR user_b = ?').run(userId, userId);
     db.prepare('DELETE FROM friend_invite WHERE from_user_id = ? OR to_user_id = ?').run(userId, userId);
+    db.prepare('DELETE FROM user_block WHERE user_id = ? OR blocked_id = ?').run(userId, userId);
     db.prepare('DELETE FROM email_invite WHERE from_user_id = ? OR claimed_by = ?').run(userId, userId);
     db.prepare('DELETE FROM invite_usage WHERE user_id = ?').run(userId);
     // Created on first use by WhatsNewStore; present in every running app.

@@ -71,9 +71,9 @@ struct SeasonYearTests {
     }
 
     /// The real models for central Iowa: the same numbers as the tree, and birds everyone there knows.
-    @Test(arguments: [BirdModelChoice.v3, .v24]) func iowaThroughTheModel(_ choice: BirdModelChoice) throws {
-        let model: any BirdClassifier = choice == .v3 ? try BirdNETV3Classifier() : try BirdNETClassifier()
-        let level = choice == .v3 ? TreeOfVoices.likely : TreeOfVoices.likelyV24
+    @Test func iowaThroughTheModel() throws {
+        let model = try BirdNETV3Classifier()
+        let level = TreeOfVoices.likely
         let scores = try (1...48).map { try model.locationConfidences(latitude: 41.6, longitude: -93.6, week: $0) }
         let year = SeasonYear.build(scores, species: model.species, level: level) { BirdNames.v3($0) }
         for w in [0, 16, 47] {
@@ -85,7 +85,7 @@ struct SeasonYearTests {
         #expect((13...17).contains(try #require(arriving["Icterus galbula"])))      // Baltimore Oriole: late April
         #expect((14...20).contains(try #require(leaving["Junco hyemalis"])))        // Dark-eyed Junco: gone by May
         #expect(arriving["Turdus migratorius"] == nil && leaving["Cardinalis cardinalis"] == nil)
-        print("season \(choice): \(year.birds.count) come and go, \(year.allYear) all year, now \(year.counts[47]); first: "
+        print("season: \(year.birds.count) come and go, \(year.allYear) all year, now \(year.counts[47]); first: "
               + year.arriving(from: 47).prefix(8).map { "\($0.bird.common) \(SeasonYear.when($0.week))" }.joined(separator: ", "))
     }
 }

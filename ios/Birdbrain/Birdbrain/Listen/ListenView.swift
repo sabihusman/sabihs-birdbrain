@@ -622,7 +622,7 @@ struct ListenView: View {
         link.link = URL(string: "https://birdnet.cornell.edu/")
         link.underlineStyle = .single
         text += link
-        text += AttributedString(model.modelName == "BirdNET V2.4" ? " V2.4 (CC BY-NC-SA 4.0)" : " + V3.0 (Apache 2.0)")
+        text += AttributedString("+ V3.0 (Apache 2.0)")
         return text
     }
 

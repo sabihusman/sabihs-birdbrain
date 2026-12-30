@@ -63,7 +63,7 @@ type Session = { token: string; expiresAt: string; user: { id: string; email: st
 describe('Continue with Google: switched on by the server', () => {
   it('off without an ID and a secret: the apps hide the button and nothing starts', async () => {
     const t = await buildTestApp();
-    expect(await (await get(t.app, '/v1/auth/options')).json()).toEqual({ google: false });
+    expect(await (await get(t.app, '/v1/auth/options')).json()).toEqual({ google: false, apple: false });
     expect((await t.app.request(`/v1/auth/google/start?app=web&challenge=${hash('x')}`)).status).toBe(404);
     const cb = await t.app.request('/v1/auth/google/callback?code=a&state=b');
     expect(cb.headers.get('location')).toBe(`${ORIGIN}/#/google?error=google_expired`);
@@ -72,7 +72,7 @@ describe('Continue with Google: switched on by the server', () => {
 
   it('on: sends the browser to Google with its own state, nonce and PKCE, asking for name and email only', async () => {
     const t = await googleTestApp();
-    expect(await (await get(t.app, '/v1/auth/options')).json()).toEqual({ google: true });
+    expect(await (await get(t.app, '/v1/auth/options')).json()).toEqual({ google: true, apple: false });
     const res = await t.app.request(`/v1/auth/google/start?app=web&challenge=${hash('x')}`);
     const url = new URL(res.headers.get('location')!);
     expect(url.origin + url.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth');
@@ -99,7 +99,7 @@ describe('Continue with Google: accounts', () => {
     expect((await get(t.app, '/v1/me', bearer(s.token))).status).toBe(200);
     expect((await get(t.app, '/v1/friends', bearer(s.token))).status).toBe(403);
     expect(t.mailer.sent.map((m) => m.to).sort()).toEqual([ADMIN, 'sam@gmail.com']);
-    expect(await (await get(t.app, '/v1/me/sign-in', bearer(s.token))).json()).toEqual({ password: false, google: true });
+    expect(await (await get(t.app, '/v1/me/sign-in', bearer(s.token))).json()).toEqual({ password: false, google: true, apple: false });
     const again = (await (await signInWithGoogle(t, sam)).json()) as Session;
     expect(again.user.id).toBe(s.user.id);
     expect(t.mailer.sent).toHaveLength(2);
@@ -114,7 +114,7 @@ describe('Continue with Google: accounts', () => {
     expect(s.user).toMatchObject({ id: member.id, status: 'approved' });
     expect(t.mailer.sent.map((m) => m.subject)).toEqual(['Google sign-in was added to your Birdbrain account']);
     expect((await post(t.app, '/v1/auth/login', { email: 'sam@gmail.com', password: PASSWORD })).status).toBe(200);
-    expect(await (await get(t.app, '/v1/me/sign-in', bearer(s.token))).json()).toEqual({ password: true, google: true });
+    expect(await (await get(t.app, '/v1/me/sign-in', bearer(s.token))).json()).toEqual({ password: true, google: true, apple: false });
   });
 
   it('follows Google’s id, not the address: a changed address still opens the same account', async () => {
@@ -134,7 +134,7 @@ describe('Continue with Google: accounts', () => {
     expect(s.user).toMatchObject({ name: 'Sam Rivers', status: 'pending' });
     expect((await post(t.app, '/v1/auth/login', { email: 'sam@gmail.com', password: 'the squatter’s password' })).status).toBe(401);
     expect((await post(t.app, '/v1/auth/verify', { challenge: login.challenge, code: oldCode })).status).toBe(401);
-    expect(await (await get(t.app, '/v1/me/sign-in', bearer(s.token))).json()).toEqual({ password: false, google: true });
+    expect(await (await get(t.app, '/v1/me/sign-in', bearer(s.token))).json()).toEqual({ password: false, google: true, apple: false });
   });
 
   it('the admin still needs the emailed code, whether or not the account exists yet', async () => {
@@ -183,7 +183,7 @@ describe('Continue with Google: accounts', () => {
     expect((await post(t.app, '/v1/auth/reset-password', { token, newPassword: PASSWORD })).status).toBe(200);
     expect((await post(t.app, '/v1/auth/login', { email: 'sam@gmail.com', password: PASSWORD })).status).toBe(200);
     const s = (await (await signInWithGoogle(t, sam)).json()) as Session;
-    expect(await (await get(t.app, '/v1/me/sign-in', bearer(s.token))).json()).toEqual({ password: true, google: true });
+    expect(await (await get(t.app, '/v1/me/sign-in', bearer(s.token))).json()).toEqual({ password: true, google: true, apple: false });
   });
 
   it('deleting a Google-only account asks for Google again, from the same person', async () => {

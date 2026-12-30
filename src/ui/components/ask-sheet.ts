@@ -1,9 +1,11 @@
 import { describeApiError, type ApiClient } from '../../api/client';
-import { describeRegion, isNearbyQuestion, regionFor, shapeAskRequest } from '../../geo/region';
+import { canManageUsers } from '../../app/access';
+import { describeRegion, isNearbyQuestion, regionFor } from '../../geo/region';
 import type { GeoLocation } from '../../model/geo';
 import type { Species } from '../../model/labels';
 import { creditsFor } from '../credits';
 import { el } from '../dom';
+import { ASK_LIMIT_TEXT, askLeftText, askNotFoundText, mayAskAbout, sendQuestion, withAskConsent, type AskBirds } from './ask-common';
 import { birdPlaceholder, speciesThumbnail } from './bird-thumb';
 import { answerCredits } from './source-credit';
 
@@ -53,7 +55,7 @@ export function askPill(common: string, onClick: () => void): HTMLButtonElement 
 
 let sheetCount = 0;
 
-export function openAskSheet(api: ApiClient, species: Species, location: () => GeoLocation | null = () => null): void {
+export function openAskSheet(api: ApiClient, birds: AskBirds, species: Species, location: () => GeoLocation | null = () => null): void {
   // One sheet at a time (a second tap while it opens).
   if (document.querySelector('.ask-sheet')) return;
   const titleId = `ask-sheet-title-${++sheetCount}`;
@@ -147,13 +149,13 @@ export function openAskSheet(api: ApiClient, species: Species, location: () => G
     'div',
     { class: 'ask-sheet-intro', 'data-testid': 'ask-intro' },
     el('p', { class: 'muted' }, ASK_INTRO),
+    canManageUsers(user) ? null : el('p', { class: 'muted', 'data-testid': 'ask-limit' }, ASK_LIMIT_TEXT),
     ...ASK_SUGGESTIONS.map((q) => {
       const b = el('button', { class: 'ask-suggestion', type: 'button', 'data-testid': 'ask-suggestion' }, q);
       b.addEventListener('click', () => void ask(q));
       return b;
     }),
   );
-  thread.append(intro);
 
   async function ask(text: string) {
     const q = text.trim();
@@ -167,8 +169,7 @@ export function openAskSheet(api: ApiClient, species: Species, location: () => G
     refresh();
     turn.scrollIntoView({ block: 'start' });
     try {
-      const req = shapeAskRequest(species.scientific, q, location());
-      const res = await api.ask(req.species, req.question, { region: req.region, near: req.near });
+      const res = await sendQuestion(api, birds, species, q, location());
       const p = el('p', null);
       p.textContent = res.answer; // plain text only
       const cites = res.citations ?? [];
@@ -178,6 +179,8 @@ export function openAskSheet(api: ApiClient, species: Species, location: () => G
       // Credit eBird and NatureServe only when this answer used them (DECISIONS.md #66); Wikipedia keeps its link above.
       const credit = answerCredits(creditsFor(res.sources));
       answer.replaceChildren(p, ...(citeLine ? [citeLine] : []), sourceLine, ...(credit ? [credit] : []));
+      const left = askLeftText(res.left);
+      if (left) answer.append(el('p', { class: 'small', 'data-testid': 'ask-left' }, left));
     } catch (err) {
       answer.replaceChildren(el('p', { class: 'notice error' }, describeApiError(err)));
     } finally {
@@ -198,9 +201,25 @@ export function openAskSheet(api: ApiClient, species: Species, location: () => G
     e.preventDefault();
     void ask(input.value);
   });
-  sheet.append(form);
   document.body.appendChild(backdrop);
-  refresh();
-  // Focus on the sheet's first question, not the text box: on a phone the keyboard would cover the questions.
-  (intro.querySelector<HTMLElement>('.ask-suggestion') ?? closeBtn).focus();
+  closeBtn.focus();
+  // The question box comes only for a bird on their list, and after the yes to the AI company (DECISIONS.md #229).
+  void (async () => {
+    if (!(await mayAskAbout(api, birds, species))) {
+      thread.replaceChildren(el('p', { class: 'locked-note ask-sheet-locked', 'data-testid': 'ask-not-found' }, askNotFoundText(species.common)));
+      return;
+    }
+    await withAskConsent(
+      api,
+      thread,
+      () => {
+        thread.replaceChildren(intro);
+        sheet.append(form);
+        refresh();
+        // Focus on the sheet's first question, not the text box: on a phone the keyboard would cover the questions.
+        if (open) (intro.querySelector<HTMLElement>('.ask-suggestion') ?? closeBtn).focus();
+      },
+      close,
+    );
+  })();
 }

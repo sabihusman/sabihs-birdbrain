@@ -145,13 +145,12 @@ struct ListenLayoutTests {
     @Test func settingsDefaultsAndSteps() throws {
         let defaults = try #require(UserDefaults(suiteName: "settings-test-\(UUID())"))
         let s = AppSettings(defaults: defaults)
-        #expect(s.birdModel == .v3 && s.threshold == 0.6 && s.overlapSeconds == 1.5)
+        #expect(s.threshold == 0.6 && s.overlapSeconds == 1.5)
         #expect(s.lowCut && s.autoSaveClips && !s.includeNonBird)
         s.threshold = 0.99
         s.overlapSeconds = 1.3
-        s.birdModel = .v24
         let again = AppSettings(defaults: defaults)
-        #expect(again.threshold == 0.95 && again.overlapSeconds == 1.5 && again.birdModel == .v24)
+        #expect(again.threshold == 0.95 && again.overlapSeconds == 1.5)
         #expect(AppSettings.clampThreshold(0.01) == 0.05 && AppSettings.clampThreshold(0.62) == 0.6)
     }
 

@@ -39,6 +39,8 @@ nonisolated enum API {
         let citations: [Citation]?
         let context: String?
         let sources: [Source]?
+        /// Questions left today (#229); absent from older servers.
+        var left: Int? = nil
     }
 
     struct Failure: LocalizedError, Equatable {
@@ -55,7 +57,9 @@ nonisolated enum API {
             case "email_unavailable": "Couldn’t send your code. Try again in a minute."
             case "account_disabled": "This account is disabled."
             case "not_approved": "Your account is awaiting approval."
-            case "user_cap": "You have reached today’s question limit."
+            case "user_cap": "You’ve reached today’s limit of questions. Try again tomorrow."
+            case "not_your_bird": "You can ask only about birds you’ve found."
+            case "report_not_sent": "They are blocked, but your report didn’t send. Please use Support in Settings instead."
             case "global_cap": "Today’s question limit is used up. Try tomorrow."
             case "no_wikipedia_summary": "There is no Wikipedia summary to answer from for this species."
             case "wikipedia_unavailable", "model_unavailable": "Busy right now. Try again in a few minutes."
@@ -69,6 +73,9 @@ nonisolated enum API {
             case "google_failed": "Google sign-in didn’t work. Try again, or use your email and password."
             case "google_email": "Google can’t vouch for that address. Use a Gmail address, or your email and password."
             case "wrong_google_account": "That is a different Google account. Your account was not deleted."
+            case "apple_failed": "Apple sign-in didn’t work. Try again, or use your email and password."
+            case "apple_email": "Apple didn’t share a confirmed address. Use your email and password."
+            case "wrong_apple_account": "That is a different Apple Account. Your account was not deleted."
             case "admin_account": "The admin account can’t be deleted here."
             default: "Something went wrong."
             }

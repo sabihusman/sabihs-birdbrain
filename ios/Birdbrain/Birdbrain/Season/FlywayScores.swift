@@ -21,7 +21,7 @@ nonisolated final class FlywayScorer: @unchecked Sendable {
 
     init(bundle: Bundle = .main) throws {
         func url(_ name: String, _ type: String) throws -> URL {
-            guard let u = bundle.url(forResource: name, withExtension: type) else { throw BirdNETClassifier.LoadError.missing("\(name).\(type)") }
+            guard let u = bundle.url(forResource: name, withExtension: type) else { throw ModelLoadError.missing("\(name).\(type)") }
             return u
         }
         let list = try Species.v3List(labelsJSON: Data(contentsOf: url(BirdNETV3Classifier.labelsName, "json")))
