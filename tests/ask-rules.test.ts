@@ -1,5 +1,5 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { loadConfig } from '../server/src/config';
 import { ApiError, type ApiClient } from '../src/api/client';
 import { askConsent, giveAskConsent, needsAskConsent, withdrawAskConsent } from '../src/app/ask-consent';
 import { ASK_PER_DAY, askLeftText, askNotFoundText, consentLines, sendQuestion } from '../src/ui/components/ask-common';
@@ -34,8 +34,9 @@ describe('permission before a question goes to an AI company (DECISIONS.md #229)
 
 describe('three questions a day about your own birds (DECISIONS.md #229)', () => {
   it('the number in the app is the server\u2019s', () => {
-    const c = loadConfig({ BETTER_AUTH_SECRET: 'x'.repeat(40), BETTER_AUTH_URL: 'https://a.test', ALLOWED_ORIGINS: 'https://b.test', ADMIN_EMAIL: 'a@b.test', MAIL_TRANSPORT: 'console' });
-    expect(c.ASK_DAILY_PER_USER).toBe(ASK_PER_DAY);
+    // Read as text: the web app's checks run without the server's packages.
+    const config = readFileSync(new URL('../server/src/config.ts', import.meta.url), 'utf8');
+    expect(/ASK_DAILY_PER_USER: .*default\((\d+)\)/.exec(config)?.[1]).toBe(String(ASK_PER_DAY));
   });
   it('counts down in words', () => {
     expect([undefined, 19, 2, 1, 0].map(askLeftText)).toEqual([null, null, '2 questions left today.', '1 question left today.', 'That was your last question for today.']);
