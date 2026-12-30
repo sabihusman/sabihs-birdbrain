@@ -5438,7 +5438,9 @@ flight route"); his Apple Developer Program membership (Individual) became activ
 - **Checked:** 177 iPhone tests pass; the exported app is signed "Apple Distribution" and contains the manifest.
 - **Uploaded:** version 1.0 build 1 on Dec 24, 2026 (approved for outside testers, in use since Dec 25); build 2 on
   Dec 28, 2026, with the portrait lock (#215); build 3 on Dec 29, 2026, with the tree of voices (#216);
-  build 4 the same day, with the year (#217) and the migration map (#218).
+  build 4 the same day, with the year (#217) and the migration map (#218);
+  build 5 on Dec 30, 2026, with last night (#219), "How sure is it?" (#220, #226), bird search (#222), the tree first (#223) and the
+  fixes of #224 and #225.
 
 ## 215. Portrait only while listening (iPhone)
 
