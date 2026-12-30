@@ -112,6 +112,7 @@ final class ListenModel {
     /// "Listen tonight" (#219): no sound or vibration for a bird, a clip of each bird every half hour, and Stop by itself
     /// at this time, an hour after sunrise. Nil: an ordinary listen.
     private(set) var nightEnd: Date?
+    @ObservationIgnored private var awake = UIBackgroundTaskIdentifier.invalid
     /// The place was known when `nightEnd` was worked out; until then it is 7 in the morning.
     @ObservationIgnored private var nightPlaced = false
     @ObservationIgnored private var nightClips = 0
@@ -151,6 +152,18 @@ final class ListenModel {
         capture.onEvent = { [weak self] event in
             Task { @MainActor [weak self] in self?.handle(event) }
         }
+        #if DEBUG
+        // `-birdbrain.debugHeld YES`: a finished listen with birds held back, to look at (nothing is saved).
+        if UserDefaults.standard.bool(forKey: "birdbrain.debugHeld") {
+            func bird(_ scientific: String, _ common: String, _ best: Float) -> HeardBird {
+                HeardBird(species: Species(index: -1, scientific: scientific, common: common, isBird: true), best: best, windows: 1, lastHeard: .now)
+            }
+            heard = [bird("Ardea herodias", "Great Blue Heron", 0.84)]
+            notUsual = [bird("Turdus merula", "Eurasian Blackbird", 0.88), bird("Corvus corone", "Carrion Crow", 0.83), bird("Parus major", "Great Tit", 0.81)]
+            locationConfidences = []
+            firstStartDay = .now
+        }
+        #endif
     }
 
     var isActive: Bool { [.starting, .listening, .interrupted].contains(state) }
@@ -225,11 +238,32 @@ final class ListenModel {
             Task { await updateLocationFilter() }
             startLocationChecks()
         } catch {
-            state = .failed(error.localizedDescription)
+            state = .failed(MicrophoneCapture.busyWords(error) ?? error.localizedDescription)
+        }
+    }
+
+    /// Back on screen: a microphone iOS kept from the app in the background can come back now (#224).
+    func backOnScreen() async {
+        guard isActive else { return }
+        capture.retryNow()
+        await refreshLocationFilter(maxAge: 0)
+    }
+
+    /// While something else has the microphone nothing keeps the app awake: about half a minute to get it back.
+    private func holdAwake(_ on: Bool) {
+        if on {
+            guard awake == .invalid else { return }
+            awake = UIApplication.shared.beginBackgroundTask(withName: "Microphone") { [weak self] in
+                MainActor.assumeIsolated { self?.holdAwake(false) }
+            }
+        } else if awake != .invalid {
+            UIApplication.shared.endBackgroundTask(awake)
+            awake = .invalid
         }
     }
 
     func stop() {
+        holdAwake(false)
         refreshTask?.cancel()
         finishRecording()
         capture.stop()
@@ -247,6 +281,7 @@ final class ListenModel {
     /// BirdAmp's ❚❚: the microphone is released and nothing is analysed, but the birds, the session and its clock stay.
     func pause() {
         guard state == .listening || state == .interrupted else { return }
+        holdAwake(false)
         refreshTask?.cancel()
         finishRecording()
         capture.stop()
@@ -272,7 +307,7 @@ final class ListenModel {
             startLocationChecks()
             Task { await refreshLocationFilter() } // the phone may have moved, or the week changed, while paused
         } catch {
-            state = .failed(error.localizedDescription)
+            state = .failed(MicrophoneCapture.busyWords(error) ?? error.localizedDescription)
             elapsedBefore = 0
         }
     }
@@ -625,11 +660,15 @@ final class ListenModel {
         case .inputRate(let rate):
             inputRate = rate
         case .interrupted:
+            guard state == .listening || state == .interrupted else { return } // stopped meanwhile
+            holdAwake(true)
             state = .interrupted
             meter = 0
         case .resumed:
+            holdAwake(false)
             if state == .interrupted { state = .listening }
         case .failed(let message):
+            holdAwake(false)
             finishRecording()
             nightEnd = nil
             state = .failed(message)

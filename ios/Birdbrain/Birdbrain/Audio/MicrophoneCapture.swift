@@ -6,7 +6,7 @@ import AVFoundation
 /// - The audio session uses `.measurement` mode, which turns off the iPhone's voice processing (echo cancellation,
 ///   noise suppression, automatic gain): the web app asks the browser for the same and often cannot get it.
 /// - With the `audio` background mode in Info.plist, capture carries on with the screen off or in another app.
-/// - Calls, Siri and alarms interrupt it; it starts again when iOS says it may. A new microphone (headset, external
+/// - Calls, Siri and alarms interrupt it; it starts again when iOS lets it, however long that takes (#224). A new microphone (headset, external
 ///   mic) restarts the tap with the new format.
 ///
 /// Events arrive on a private queue; `ListenModel` moves them to the main actor.
@@ -23,7 +23,7 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
         /// A call, Siri or an alarm took the microphone.
         case interrupted
         case resumed
-        /// Capture ended without being asked to (the error says why).
+        /// Capture ended without being asked to and cannot come back (the error says why).
         case failed(String)
     }
 
@@ -40,7 +40,7 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
 
     var onEvent: (@Sendable (Event) -> Void)?
 
-    private let engine = AVAudioEngine()
+    private var engine = AVAudioEngine()
     /// Everything below is touched only on this queue.
     private let queue = DispatchQueue(label: "Birdbrain.MicrophoneCapture")
     private var windower: Windower
@@ -52,6 +52,10 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
     private var useLowCut = true
     private var resampler: MonoResampler?
     private var running = false
+    /// Something else has the microphone: `running`, but no sound comes in.
+    private var waiting = false
+    private var attempts = 0
+    private var retry: DispatchWorkItem?
     private var observers: [NSObjectProtocol] = []
     #if DEBUG
     /// Debug builds only: `-birdbrain.fakeMic <file>` plays a sound file, looped, in place of the microphone (the web
@@ -112,6 +116,7 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
             lowCut.reset()
             try startEngine()
             running = true
+            waiting = false
             observe()
         }
     }
@@ -120,6 +125,8 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
         queue.sync {
             guard running else { return }
             running = false
+            waiting = false
+            retry?.cancel()
             #if DEBUG
             if let fakeTimer {
                 fakeTimer.cancel()
@@ -176,16 +183,56 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
         }
     }
 
+    /// Back on screen: iOS gives the microphone back to an app in front that it refused in the background.
+    func retryNow() {
+        queue.async {
+            guard self.running, self.waiting else { return }
+            self.attempts = 0
+            self.restartAfterChange()
+        }
+    }
+
+    /// Seconds before the next try after `attempt` refusals: an alarm lets go within seconds, a call takes minutes.
+    static func retryDelay(_ attempt: Int) -> TimeInterval { min(30, pow(2, Double(max(0, attempt - 1)))) }
+
+    /// iOS's codes for "something else has the sound", in words; nil for anything else.
+    static func busyWords(_ error: Error) -> String? {
+        let codes: [AVAudioSession.ErrorCode] = [.cannotInterruptOthers, .insufficientPriority, .isBusy, .cannotStartRecording, .siriIsRecording]
+        return codes.contains { $0.rawValue == (error as NSError).code }
+            ? "Something else is using the microphone, such as a call or an alarm. Try again when it has finished." : nil
+    }
+
+    /// A refusal is not the end: before #224 one alarm ended the listen for good.
     private func restartAfterChange() {
         guard running else { return }
+        retry?.cancel()
         do {
-            try AVAudioSession.sharedInstance().setActive(true)
+            try activate()
             try startEngine()
+            (waiting, attempts) = (false, 0)
             onEvent?(.resumed)
-        } catch {
+        } catch CaptureError.unsupportedFormat {
             running = false
             removeObservers()
-            onEvent?(.failed("The microphone could not start again: \(error.localizedDescription)"))
+            onEvent?(.failed("The microphone could not start again: \(CaptureError.unsupportedFormat.localizedDescription)"))
+        } catch {
+            if !waiting { waiting = true; onEvent?(.interrupted) }
+            attempts += 1
+            let next = DispatchWorkItem { [weak self] in self?.restartAfterChange() }
+            retry = next
+            queue.asyncAfter(deadline: .now() + Self.retryDelay(attempts), execute: next)
+        }
+    }
+
+    private func activate() throws {
+        let session = AVAudioSession.sharedInstance()
+        do { try session.setActive(true) } catch {
+            // In the background iOS refuses (`cannotInterruptOthers`) a session that would silence other apps, even when
+            // nothing plays; one that shares the sound may start. Only `.playAndRecord` can share. `start()` goes back.
+            guard (error as NSError).code == AVAudioSession.ErrorCode.cannotInterruptOthers.rawValue else { throw error }
+            try session.setCategory(.playAndRecord, mode: .measurement, options: [.mixWithOthers, .defaultToSpeaker])
+            try? session.setAllowHapticsAndSystemSoundsDuringRecording(true)
+            try session.setActive(true)
         }
     }
 
@@ -200,6 +247,7 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
                 switch type {
                 case .began:
                     guard self.running else { return }
+                    self.waiting = true
                     self.onEvent?(.interrupted)
                 case .ended:
                     // Try even without `.shouldResume`: a bird app should keep listening after a call if iOS allows.
@@ -216,7 +264,15 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
         })
         observers.append(center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: session,
                                             queue: nil) { [weak self] _ in
-            self?.queue.async { self?.restartAfterChange() }
+            self?.queue.async {
+                // iOS's audio service died and took the engine with it.
+                guard let self, self.running else { return }
+                self.removeObservers()
+                self.engine = AVAudioEngine()
+                try? session.setCategory(.record, mode: .measurement, options: [])
+                self.observe()
+                self.restartAfterChange()
+            }
         })
     }
 

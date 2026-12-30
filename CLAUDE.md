@@ -249,6 +249,7 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               src/model/geo.ts, run `npx tsx scripts/export-ios-fixtures.mts` (DECISIONS.md #147).
                               Microphone: Audio/MicrophoneCapture.swift (AVAudioEngine, .measurement mode, background
                               audio) → MonoResampler (48 kHz mono) → Windower (3 s, 1.5 s hop); Listen/ (DECISIONS.md #148).
+                              An alarm or a call never ends a listen: it waits, retries, and again when back on screen (#224).
                               BirdNET V2.4: Model/BirdNETClassifier.swift (official TFLite models through LiteRT 2.5,
                               CPU); models not in git, `bash ios/scripts/fetch-models.sh` before building; tests compare
                               with the web app (`npx tsx scripts/export-ios-model-fixtures.mts`, DECISIONS.md #149).

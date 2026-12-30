@@ -62,7 +62,7 @@ struct ContentView: View {
             if scenePhase == .active && storedTheme.isEmpty { eclipse.follow(dark: Self.systemScheme == .dark) }
             if scenePhase == .active { Task { await syncBirdList() } }
             // Back on screen during a listen: iOS gives a fresh position now (#199).
-            if scenePhase == .active && listen.isActive { Task { await listen.refreshLocationFilter(maxAge: 0) } }
+            if scenePhase == .active && listen.isActive { Task { await listen.backOnScreen() } }
         }
         // After a listening session, this phone's set of birds goes to the account (members only; #160).
         .onChange(of: listen.isActive) { if !listen.isActive { Task { await syncBirdList() } } }

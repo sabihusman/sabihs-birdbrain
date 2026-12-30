@@ -193,15 +193,10 @@ struct ListenView: View {
             if [.denied].contains(model.state) || isFailed {
                 readyCard(showsButton: false).id("ready")
             }
-            // "Bird calendar" beside the location, no taller than it: a row of its own pushed the bird down (#223).
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Metrics.s2) { locationLine; yearButton() }
-                HStack(spacing: Metrics.s2) { locationLine; yearButton("Calendar") }
-                HStack(spacing: Metrics.s2) { locationLine; yearButton(nil) }
-            }
-            .id("location")
+            if model.isActive || !model.notUsual.isEmpty { locationLine.id("location") }
             focusLatest.id("latest")
             if !model.isActive && model.state != .paused { NightRow(log: model.log).id("night") }
+            YearRow().id("year")
             if !model.isActive && model.state == .idle { statusLine.frame(maxWidth: .infinity, alignment: .leading) }
             if model.heard.count > 1 {
                 Button(earlierOpen ? "Hide earlier birds" : "Earlier birds (\(model.heard.count - 1))") { earlierOpen.toggle() }
@@ -212,11 +207,6 @@ struct ListenView: View {
             Spacer(minLength: 0)
         }
         howItWorks(geo)
-    }
-
-    private func yearButton(_ words: String? = "Bird calendar") -> some View {
-        YearButton(ink: palette.text, fill: palette.surface2, line: palette.line, words: words)
-            .padding(.vertical, -4) // a full-size target without a taller row
     }
 
     /// The tree of voices fills the page; the location line shows under it, so the page reads as one that scrolls.
@@ -321,7 +311,7 @@ struct ListenView: View {
                     .lineLimit(readyTitle.contains(" ") ? nil : 1).minimumScaleFactor(0.7)
                 if focusIntro {
                     Spacer(minLength: 0)
-                    yearButton()
+                    YearButton(ink: palette.text, fill: palette.surface2, line: palette.line)
                 }
             }
             Text(readyText).font(.title3).foregroundStyle(palette.muted)
@@ -429,7 +419,7 @@ struct ListenView: View {
                 .accessibilityValue("\(Int(model.meter * 100)) percent")
             if !compact { conditionsLine }
             if !compact || model.state == .interrupted || model.nightEnd != nil {
-                Text(model.state == .interrupted ? "Another app has the microphone; listening carries on when it lets go."
+                Text(model.state == .interrupted ? "Something else has the microphone, such as a call or an alarm. Listening carries on when it ends."
                                                  : model.nightEnd.map { "Listens all night without a chime. Stops by itself at \(NightStory.time($0)). Let the screen go dark." }
                                                  ?? "Keeps listening with the screen off.")
                     .font(.subheadline).foregroundStyle(palette.onPanel.opacity(0.8))
@@ -505,9 +495,6 @@ struct ListenView: View {
                 .buttonStyle(.plain)
             }
             lowSounds
-            if showNotUsual && !model.notUsual.isEmpty {
-                NotUsualList(model: model).card()
-            }
             if let error = model.saveError ?? model.modelError {
                 Text(error).font(.footnote).foregroundStyle(palette.error)
             }
@@ -539,24 +526,36 @@ struct ListenView: View {
         }
     }
 
-    /// What the location filter is doing (the web app's banner), as a chip, with "show / hide" for birds held back.
+    /// What the location filter is doing. Birds held back: one row that says so and opens their list right under it
+    /// (#224: it was a chip whose "show" opened a list out of sight). No location: why, and the way back.
     private var locationLine: some View {
         let banner = model.banner(open: showNotUsual)
-        return HStack(spacing: 6) {
-            Image(systemName: banner.kind == .none ? "location.slash" : "location")
-            Text(banner.text)
-            if let count = banner.count {
-                Button(count) { showNotUsual.toggle() }.foregroundStyle(palette.accent).bold()
-            }
-            if model.location.status == .denied {
-                Button("Allow in Settings") { model.openSettings() }.foregroundStyle(palette.accent)
+        return VStack(alignment: .leading, spacing: Metrics.s2) {
+            if banner.kind == .held {
+                Button { showNotUsual.toggle() } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "mappin.slash").foregroundStyle(palette.muted)
+                        Text(LocationBanner.heldText(model.notUsual.count)).foregroundStyle(palette.text)
+                        Spacer(minLength: 0)
+                        Text(showNotUsual ? "Hide" : "Show").foregroundStyle(palette.accent)
+                        Image(systemName: showNotUsual ? "chevron.up" : "chevron.down").font(.footnote.bold()).foregroundStyle(palette.accent)
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: 28).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityValue(showNotUsual ? "Open" : "Closed")
+                if showNotUsual { NotUsualList(model: model) }
+            } else {
+                Label(banner.text, systemImage: banner.kind == .none ? "location.slash" : "location").foregroundStyle(palette.muted)
+                    .font(.footnote)
+                if banner.kind == .none && model.location.isRefused {
+                    Button("Allow location in Settings") { model.openSettings() }.buttonStyle(.borderless).font(.footnote.weight(.semibold))
+                }
             }
         }
-        .font(.footnote)
-        .foregroundStyle(palette.muted)
-        .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(Capsule().fill(palette.surface2))
         .frame(maxWidth: .infinity, alignment: .leading)
+        .card(padding: 12)
     }
 
     private var nowHint: String {
@@ -703,7 +702,7 @@ struct NotUsualList: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.s2) {
-            Text(LocationBanner.notUsualSubtitle).font(.headline).foregroundStyle(palette.text)
+            Text("These matched the sound, but they are not expected here this week.").font(.footnote).foregroundStyle(palette.muted)
             ForEach(model.notUsual) { bird in
                 HStack(spacing: Metrics.s2) {
                     NavigationLink(value: NotUsualBird(species: bird.species)) {

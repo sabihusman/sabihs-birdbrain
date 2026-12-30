@@ -10,8 +10,6 @@ nonisolated struct LocationBanner: Equatable {
     /// "2 · show" / "2 · hide" when birds are held back.
     let count: String?
 
-    static let notUsualSubtitle = "Not usual here (location filter)"
-
     init(hasLocation: Bool, locating: Bool, heldBack: Int, open: Bool) {
         if hasLocation {
             if heldBack > 0 {
@@ -32,8 +30,6 @@ nonisolated struct LocationBanner: Equatable {
         self.count = count
     }
 
-    /// "2 birds not usual here · show" / "Hide birds not usual here".
-    static func toggleText(count: Int, open: Bool) -> String {
-        open ? "Hide birds not usual here" : "\(count) bird\(count == 1 ? "" : "s") not usual here · show"
-    }
+    /// "2 birds not usual here": the row that opens their list (#224).
+    static func heldText(_ count: Int) -> String { "\(count) bird\(count == 1 ? "" : "s") not usual here" }
 }

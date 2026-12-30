@@ -23,10 +23,8 @@ struct LocationBannerTests {
         #expect(none.kind == .none && none.text == "No location: every species can show")
     }
 
-    @Test func toggleText() {
-        #expect(LocationBanner.toggleText(count: 1, open: false) == "1 bird not usual here · show")
-        #expect(LocationBanner.toggleText(count: 3, open: false) == "3 birds not usual here · show")
-        #expect(LocationBanner.toggleText(count: 3, open: true) == "Hide birds not usual here")
+    @Test func heldText() {
+        #expect(LocationBanner.heldText(1) == "1 bird not usual here" && LocationBanner.heldText(3) == "3 birds not usual here")
     }
 }
 

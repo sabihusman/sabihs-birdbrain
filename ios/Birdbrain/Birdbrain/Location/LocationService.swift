@@ -114,8 +114,9 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         MainActor.assumeIsolated {
-            let denied = (error as? CLError)?.code == .denied
-            finish(nil, denied ? .denied : .unavailable)
+            // In the background iOS answers "denied" to an app allowed "While Using": not a refusal by the listener, and
+            // after a night's listen it put "Allow in Settings" on Listen (#224).
+            finish(nil, isRefused ? .denied : .unavailable)
         }
     }
 }

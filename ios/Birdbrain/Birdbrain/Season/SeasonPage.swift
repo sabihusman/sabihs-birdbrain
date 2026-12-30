@@ -11,14 +11,9 @@ struct YearButton: View {
     let ink: Color, fill: Color
     /// An outline where the button is nearly the colour behind it; the tree's sky is not.
     var line = Color.clear
-    /// Shorter, or only the calendar (nil), where the words have no room.
-    var words: String? = "Bird calendar"
-
     var body: some View {
         NavigationLink(value: SeasonLink()) {
-            Group {
-                if let words { Label(words, systemImage: "calendar") } else { Image(systemName: "calendar") }
-            }
+            Label("Bird calendar", systemImage: "calendar")
                 .font(.subheadline.weight(.bold)).lineLimit(1).fixedSize()
                 .foregroundStyle(ink)
                 .padding(.horizontal, 12).frame(minHeight: 36)
@@ -29,6 +24,28 @@ struct YearButton: View {
         .buttonStyle(.plain)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityLabel("Bird calendar: birds arriving and leaving here")
+    }
+}
+
+/// "Bird calendar" as a row, where Focus shows birds in place of the Listen card (#224).
+struct YearRow: View {
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        NavigationLink(value: SeasonLink()) {
+            HStack(spacing: 12) {
+                Image(systemName: "calendar").font(.title2).foregroundStyle(palette.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Bird calendar").font(.body.weight(.bold)).foregroundStyle(palette.text)
+                    Text("Who is arriving and leaving near you").font(.subheadline).foregroundStyle(palette.muted)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").foregroundStyle(palette.muted)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .card(padding: 12)
     }
 }
 

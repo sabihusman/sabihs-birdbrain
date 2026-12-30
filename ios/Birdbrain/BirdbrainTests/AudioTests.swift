@@ -91,3 +91,18 @@ struct MonoResamplerTests {
         #expect(abs(peak - 0.5) < 0.05, "peak \(peak)")
     }
 }
+
+/// An alarm or a call takes the microphone (#224): the listen waits and tries again, it does not end.
+struct MicrophoneRetryTests {
+    @Test func triesSoonThenLessOften() {
+        #expect((1...7).map(MicrophoneCapture.retryDelay) == [1, 2, 4, 8, 16, 30, 30])
+    }
+
+    @Test func saysWhatHasTheMicrophone() {
+        // The code iOS gave a background app after an alarm: "!int".
+        let refused = NSError(domain: NSOSStatusErrorDomain, code: 560_557_684)
+        #expect(refused.code == AVAudioSession.ErrorCode.cannotInterruptOthers.rawValue)
+        #expect(MicrophoneCapture.busyWords(refused)?.contains("alarm") == true)
+        #expect(MicrophoneCapture.busyWords(MicrophoneCapture.CaptureError.noMicrophone) == nil)
+    }
+}
