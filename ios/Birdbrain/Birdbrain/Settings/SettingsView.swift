@@ -250,6 +250,7 @@ struct SettingsView: View {
     private func deleteAll() {
         do {
             try SightingStore(context: context).deleteAll()
+            ListenLog.shared.deleteAll()
             dataNote = "All recordings and detections deleted."
         } catch {
             dataNote = "Couldn’t delete (\(error.localizedDescription))."

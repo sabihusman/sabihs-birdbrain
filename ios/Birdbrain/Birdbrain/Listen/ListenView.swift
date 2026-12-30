@@ -104,6 +104,7 @@ struct ListenView: View {
             .navigationDestination(for: Species.self) { SpeciesPage(species: $0) }
             .navigationDestination(for: NotUsualBird.self) { SpeciesPage(species: $0.species, notUsual: true) }
             .navigationDestination(for: SeasonLink.self) { _ in SeasonPage() }
+            .navigationDestination(for: NightLink.self) { _ in NightPage(model: model) }
             .sheet(item: $asking) { bird in
                 AskSheet(species: bird)
                     // Flipped, the app stands upright while Ask is open: iOS cannot turn the sheet or the keyboard.
@@ -198,6 +199,7 @@ struct ListenView: View {
         } else {
             // With nothing else on screen the Ready card takes the room, its button in the middle (#162).
             readyCard(showsButton: true).frame(maxHeight: hasResults ? nil : .infinity).id("ready")
+            NightRow(log: model.log).id("night")
         }
         if hasResults {
             locationLine.id("location")
@@ -210,12 +212,14 @@ struct ListenView: View {
     @ViewBuilder private func focusContent(_ geo: GeometryProxy) -> some View {
         if focusIntro {
             readyCard(showsButton: true).frame(maxHeight: .infinity).id("ready")
+            NightRow(log: model.log).id("night")
         } else {
             if [.denied].contains(model.state) || isFailed {
                 readyCard(showsButton: false).id("ready")
             }
             locationLine.id("location")
             focusLatest.id("latest")
+            if !model.isActive && model.state != .paused { NightRow(log: model.log).id("night") }
             if !model.isActive && model.state == .idle { statusLine.frame(maxWidth: .infinity, alignment: .leading) }
             if model.heard.count > 1 {
                 Button(earlierOpen ? "Hide earlier birds" : "Earlier birds (\(model.heard.count - 1))") { earlierOpen.toggle() }
@@ -237,6 +241,7 @@ struct ListenView: View {
         TreeOfVoicesView(model: model, height: max(430, geo.size.height - (placed ? 44 : 110)))
             .padding([.horizontal, .top], -Metrics.s3)
             .id("tree")
+        if !model.isActive && model.state != .paused { NightRow(log: model.log).id("night") }
         if model.isActive || !model.notUsual.isEmpty { locationLine.id("location") }
         if model.state == .idle { statusLine.frame(maxWidth: .infinity, alignment: .leading) }
         results(model.heard).id("results")
@@ -430,9 +435,10 @@ struct ListenView: View {
                 .accessibilityLabel("Sound level")
                 .accessibilityValue("\(Int(model.meter * 100)) percent")
             if !compact { conditionsLine }
-            if !compact || model.state == .interrupted {
+            if !compact || model.state == .interrupted || model.nightEnd != nil {
                 Text(model.state == .interrupted ? "Another app has the microphone; listening carries on when it lets go."
-                                                 : "Keeps listening with the screen off.")
+                                                 : model.nightEnd.map { "Listens all night without a chime. Stops by itself at \(NightStory.time($0)). Let the screen go dark." }
+                                                 ?? "Keeps listening with the screen off.")
                     .font(.subheadline).foregroundStyle(palette.onPanel.opacity(0.8))
             }
             HStack(spacing: Metrics.s2) {

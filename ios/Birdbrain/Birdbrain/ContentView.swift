@@ -14,6 +14,16 @@ struct ContentView: View {
                                                                    system: ContentView.systemScheme) == .dark)
 
     var body: some View {
+        #if DEBUG
+        if NightDemo.wanted {
+            NightDemo().environment(\.palette, eclipse.showsDark ? .dark : .light).preferredColorScheme(eclipse.showsDark ? .dark : .light)
+        } else { shell }
+        #else
+        shell
+        #endif
+    }
+
+    @ViewBuilder private var shell: some View {
         let palette = eclipse.showsDark ? Palette.dark : Palette.light
         let flipped = Flip.shared.turned
         GeometryReader { geo in

@@ -5533,3 +5533,30 @@ where a bird is expected through the year.
 - **Tests:** `FlywayTests` (the projection there and back, the order of the frames, blending, words, and the real model:
   Baltimore Orioles in Central America in January and on the Plains in June, the same in batches as one by one; a load given
   up when a newer position arrives leaves nothing half done). Run on Sabih's iPhone.
+
+## 219. Last night, and listening through it (iPhone)
+
+Dec 29, 2026. The next screen of the redesign (#216), after Sabih's "Start Last night": who called while you slept.
+
+- **Where:** a row on Listen in Consolidated, Focus and the tree while nothing is running: "Last night" for ten hours after
+  a listened night, else "Listen tonight". Earlier nights from the menu at the top. BirdAmp has no row. iPhone only for now.
+- **A night** runs from sunset to an hour after sunrise (`Night/SunTimes.swift`, worked out on the phone), so the morning's
+  first singers belong to it; without a place, 8 pm to 7 am. It counts after five minutes of "Listen tonight", or an hour of
+  any listening.
+- **"Start for the night":** no chime or vibration, and it stops by itself an hour after sunrise.
+- **The listening log (`ListenLog`)** says how long the phone really listened and where it was cut off: times, battery and the
+  place to a tenth of a degree, in one file on the phone, never sent; "Delete all" removes it. A page that only showed birds
+  could not tell a quiet night from an app that iOS had closed at 11 pm.
+- **The page:** each bird with when it was first heard, a lane of its calls across the night, "Through the night" and "At dawn"
+  (from 90 minutes before sunrise), the first day bird of the morning against sunrise, "New for you". One unclear window is
+  drawn pale and called a possible mistake.
+- **"Play the night":** up to 20 clips of 3 s, one per bird first and then spread over the night, low-cut and made louder. The
+  line under the button says the real length, a minute at most.
+- **Clips:** the everyday rule keeps a new clip only when it beats the last, so a bird calling all night left one or two. At
+  night each bird also gets one every half hour, to 60 clips (about 17 MB).
+- **Long listens, day or night:** times stay right after a call or alarm (`StreamClock`; they ran early before), the live
+  pictures are not worked out with the screen off, and "Not usual here" keeps sound for its 20 surest birds only. After Stop the
+  audio session leaves recording; until now Play went on answering "Stop listening to play it."
+- **Not known yet:** what a whole night costs in battery, and whether iOS lets it run to the morning. The first real night says.
+- **Looking at it:** `-birdbrain.debugNight YES` in debug builds shows a made-up night kept in memory.
+- **Tests:** `NightTests` (sunrise in Iowa and none in Tromso, which nights count, gaps, interruptions, words, the reel).

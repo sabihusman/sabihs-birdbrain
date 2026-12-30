@@ -104,6 +104,15 @@ final class ListenModel {
     nonisolated static let maxRecordingSeconds = 600
     var isRecording: Bool { recordingStartedAt != nil }
 
+    /// "Listen tonight" (#219): no sound or vibration for a bird, a clip of each bird every half hour, and Stop by itself
+    /// at this time, an hour after sunrise. Nil: an ordinary listen.
+    private(set) var nightEnd: Date?
+    /// The place was known when `nightEnd` was worked out; until then it is 7 in the morning.
+    @ObservationIgnored private var nightPlaced = false
+    @ObservationIgnored private var nightClips = 0
+    @ObservationIgnored private var clock = StreamClock(start: .now)
+    @ObservationIgnored let log: ListenLog
+
     @ObservationIgnored let store: SightingStore
     /// One id per Start, as the web app's `sessionId`.
     private var sessionId = UUID().uuidString
@@ -131,7 +140,8 @@ final class ListenModel {
     var allSpecies: [Species] { classifier?.species ?? [] }
     private var busy = false
 
-    init(store: SightingStore? = nil) {
+    init(store: SightingStore? = nil, log: ListenLog = .shared) {
+        self.log = log
         self.store = store ?? SightingStore(context: SightingStore.container.mainContext)
         capture.onEvent = { [weak self] event in
             Task { @MainActor [weak self] in self?.handle(event) }
@@ -154,7 +164,8 @@ final class ListenModel {
         firstStartDay.map { calendar.isDate($0, inSameDayAs: now) } ?? false
     }
 
-    func start() async {
+    /// `night`: "Listen tonight" (#219).
+    func start(night: Bool = false) async {
         if state == .paused {
             await resume()
             return
@@ -195,6 +206,12 @@ final class ListenModel {
             capture.configure(overlapSeconds: settings.overlapSeconds, lowCut: settings.lowCut)
             try capture.start()
             startedAt = .now
+            clock = StreamClock(start: .now)
+            nightClips = 0
+            let here = location.filterLocation?.coordinate
+            nightEnd = night ? Night.coming(.now, latitude: here?.latitude, longitude: here?.longitude).end : nil
+            nightPlaced = here != nil
+            UIDevice.current.isBatteryMonitoringEnabled = true
             if !focusIntroDone() { firstStartDay = .now }
             state = .listening
             Flip.shared.showHint() // once per fresh Start, not after a pause (#174)
@@ -211,6 +228,8 @@ final class ListenModel {
         finishRecording()
         capture.stop()
         flushClips(final: true)
+        log.stopped(session: sessionId, at: .now)
+        nightEnd = nil
         state = .idle
         meter = 0
         conditionsMeter.reset()
@@ -226,6 +245,7 @@ final class ListenModel {
         finishRecording()
         capture.stop()
         flushClips(final: true)
+        log.stopped(session: sessionId, at: .now)
         elapsedBefore = elapsed(at: .now)
         startedAt = nil
         meter = 0
@@ -241,6 +261,7 @@ final class ListenModel {
             capture.configure(overlapSeconds: settings.overlapSeconds, lowCut: settings.lowCut)
             try capture.start()
             startedAt = .now
+            clock = StreamClock(start: .now)
             state = .listening
             startLocationChecks()
             Task { await refreshLocationFilter() } // the phone may have moved, or the week changed, while paused
@@ -332,7 +353,8 @@ final class ListenModel {
                        heldBack: notUsual.count, open: open)
     }
 
-    private func analyse(_ window: Windower.Window, raw: [Float]) {
+    /// `time`: when the window began.
+    private func analyse(_ window: Windower.Window, raw: [Float], time: Date) {
         guard let classifier else { return }
         if busy {
             skipped += 1
@@ -344,13 +366,13 @@ final class ListenModel {
             let result = Result { try classifier.confidences(for: window.samples) }
             let seconds = Date().timeIntervalSince(start)
             Task { @MainActor [weak self] in
-                self?.finish(result, seconds: seconds, species: classifier.species, window: window, raw: raw)
+                self?.finish(result, seconds: seconds, species: classifier.species, window: window, raw: raw, time: time)
             }
         }
     }
 
     private func finish(_ result: Result<[Float], Error>, seconds: Double, species: [Species],
-                        window: Windower.Window, raw: [Float]) {
+                        window: Windower.Window, raw: [Float], time: Date) {
         busy = false
         lastInferenceSeconds = seconds
         guard isActive else { return }
@@ -365,8 +387,6 @@ final class ListenModel {
             let held = Detections.selected(ranked, threshold: threshold, applyLocation: false,
                                            includeNonBird: settings.includeNonBird).filter { !$0.inRange }
             let now = Date.now
-            // When the window started: Start plus its place in the stream.
-            let time = (startedAt ?? now).addingTimeInterval(Double(window.offsetSamples) / Double(BirdNETAudio.sampleRate))
             for d in current { Self.add(d, at: now, to: &heard) }
             for d in held {
                 Self.add(d, at: now, to: &notUsual)
@@ -376,13 +396,37 @@ final class ListenModel {
                     notUsual[i].bestAudio = raw
                 }
             }
+            dropOldAudio()
             let kept = Set(notUsual.filter(\.kept).map(\.species))
             let found = newBirds.check((current + held.filter { kept.contains($0.species) }).map(\.species.scientific), at: time)
-            if !found.isEmpty { alerter.birdFound() }
+            if !found.isEmpty, nightEnd == nil { alerter.birdFound() } // nobody is woken by a robin (#219)
             save(current, keptAgain: held.filter { kept.contains($0.species) }, time: time, raw: raw, offsetSamples: window.offsetSamples)
+            keepLog(from: time)
         case .failure(let error):
             modelError = error.localizedDescription
         }
+    }
+
+    /// Notes that this window was listened to, and ends a night's listening when its time has come (#219).
+    private func keepLog(from time: Date) {
+        let device = UIDevice.current, here = location.filterLocation?.coordinate
+        let end = time.addingTimeInterval(Double(BirdNETAudio.windowSeconds))
+        log.heard(from: time, to: end, session: sessionId, night: nightEnd != nil, latitude: here?.latitude, longitude: here?.longitude,
+                  battery: device.batteryLevel >= 0 ? Double(device.batteryLevel) : nil,
+                  charging: device.batteryState == .charging || device.batteryState == .full)
+        if nightEnd != nil, !nightPlaced, let here {
+            nightEnd = Night.coming(time, latitude: here.latitude, longitude: here.longitude).end
+            nightPlaced = true
+        }
+        if let nightEnd, end >= nightEnd { stop() }
+    }
+
+    /// "Not usual here" keeps each bird's best 3 s for "Keep this sighting", half a megabyte each: over a night, only for
+    /// the 20 surest.
+    private func dropOldAudio() {
+        let withSound = notUsual.indices.filter { notUsual[$0].bestAudio != nil }
+        guard withSound.count > 20, let least = withSound.min(by: { notUsual[$0].best < notUsual[$1].best }) else { return }
+        notUsual[least].bestAudio = nil
     }
 
     /// Saves a window's birds as detections and sightings, with its raw sound when the web app's clip rule says so
@@ -393,9 +437,11 @@ final class ListenModel {
         guard let best = birds.max(by: { $0.confidence < $1.confidence }) else { return }
         let key = best.species.scientific
         var clip: (samples: [Float], name: String)?
-        if settings.autoSaveClips, SightingRules.shouldAutoSaveClip(last: lastAutoClip[key], confidence: best.confidence,
-                                            minConfidence: Double(threshold), now: time) {
-            lastAutoClip[key] = (time, best.confidence)
+        let last = lastAutoClip[key]
+        let better = SightingRules.shouldAutoSaveClip(last: last, confidence: best.confidence, minConfidence: Double(threshold), now: time)
+        if settings.autoSaveClips, better || (nightEnd != nil && NightClips.extra(last: last?.time, now: time, saved: nightClips)) {
+            lastAutoClip[key] = (time, max(best.confidence, last?.confidence ?? 0))
+            nightClips += 1
             clip = (raw, SightingRules.autoClipName(best.species.common))
         }
         do {
@@ -539,7 +585,8 @@ final class ListenModel {
             // Rise fast, fall slowly, like a level meter.
             meter = target > meter ? target : meter * 0.85 + target * 0.15
         case .samples(let samples):
-            visuals.push(samples)
+            // With the screen off nobody sees them, and working them out all night would cost battery (#219).
+            if UIApplication.shared.applicationState == .background { visuals.skip(samples.count) } else { visuals.push(samples) }
             if Clips.collecting {
                 clipRing.push(samples)
                 if !pendingClips.isEmpty { flushClips(final: false) }
@@ -553,7 +600,9 @@ final class ListenModel {
             }
         case .window(let window, let raw):
             windowCount += 1
-            analyse(window, raw: raw)
+            let time = clock.began(end: Double(window.offsetSamples + BirdNETAudio.windowSamples) / Double(BirdNETAudio.sampleRate),
+                                   seconds: Double(BirdNETAudio.windowSeconds), now: .now)
+            analyse(window, raw: raw, time: time)
         case .inputRate(let rate):
             inputRate = rate
         case .interrupted:
@@ -563,6 +612,7 @@ final class ListenModel {
             if state == .interrupted { state = .listening }
         case .failed(let message):
             finishRecording()
+            nightEnd = nil
             state = .failed(message)
             meter = 0
             startedAt = nil

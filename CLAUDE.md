@@ -293,6 +293,9 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               who arrives and leaves when) and SeasonPage.swift (#217).
                               Migration map: Season/FlywayMap.swift (the Americas' dots, `npx tsx scripts/export-ios-flyway.mts`),
                               FlywayScores.swift (V3.0's location model in batches, its own session) and FlywayPage.swift (#218).
+                              Last night: Night/ (SunTimes.swift: sunset to an hour after sunrise; ListenLog.swift: when the
+                              phone listened, StreamClock, NightClips; NightStory.swift: words and the reel; NightPage.swift);
+                              ListenModel.start(night:) is silent and stops itself; `-birdbrain.debugNight YES` = made-up night (#219).
                               ● Record / ● REC: ListenModel.toggleRecording (raw, 10 min cap, source "mic"); such a
                               recording is analysed when opened (Importer.analyseRecording, RecordingRecord.analyzedAt; #173).
                               ⇅ Flip: Listen/Flip.swift turns the window's root view 180° while listening; ContentView swaps
