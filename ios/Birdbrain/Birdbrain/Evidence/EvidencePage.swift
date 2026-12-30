@@ -2,6 +2,45 @@ import CoreLocation
 import SwiftData
 import SwiftUI
 
+/// "How sure?" on a bird's row, straight to its page (#226). In words: a picture alone says nothing.
+struct HowSureButton: View {
+    let bird: String
+    /// The confidence, on a row that shows it: it stands above the button, as Sabih asked.
+    var best: Double?
+    let action: () -> Void
+    @Environment(\.palette) private var palette
+
+    var body: some View {
+        if let best {
+            VStack(alignment: .trailing, spacing: 2) {
+                Text("\(Int((best * 100).rounded()))%").foregroundStyle(palette.text).monospacedDigit()
+                // Taller to the finger than to the eye: the row keeps its height.
+                Button(action: action) {
+                    Text("How sure?").font(.footnote.weight(.semibold)).foregroundStyle(palette.accent).lineLimit(1).fixedSize()
+                        .padding(.vertical, 12).padding(.leading, 20).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.vertical, -12)
+                .accessibilityLabel("How sure is it? \(bird)")
+            }
+        } else {
+            pill
+        }
+    }
+
+    private var pill: some View {
+        Button(action: action) {
+            Text("How sure?").font(.footnote.weight(.semibold)).foregroundStyle(palette.accent)
+                .lineLimit(1).fixedSize()
+                .padding(.horizontal, 12).frame(minHeight: 32)
+                .background(Capsule().fill(palette.accent.opacity(0.14)))
+                .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("How sure is it? \(bird)")
+    }
+}
+
 /// "How sure is it?" (DECISIONS.md #220): the witnesses for a bird, one by one, its doubts, and the sound to judge by ear.
 struct EvidencePage: View {
     /// Under V3.0's names, as sightings are saved.
@@ -35,10 +74,11 @@ struct EvidencePage: View {
         _sightings = Query(filter: #Predicate<SightingRecord> { $0.scientific == scientific }, sort: \SightingRecord.lastTime)
     }
 
-    /// This bird's sightings in that listen; for a bird only just heard, its latest.
+    /// This bird's sightings in that listen; for a bird not in it, those of the listen it was last heard in.
     private var mine: [SightingRecord] {
         let own = sightings.filter { $0.sessionId == session }
-        return own.isEmpty ? sightings.suffix(1) : own
+        guard own.isEmpty, let last = sightings.last else { return own }
+        return sightings.filter { $0.sessionId == last.sessionId }
     }
 
     var body: some View {

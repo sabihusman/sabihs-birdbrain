@@ -12,6 +12,7 @@ struct SightingsView: View {
     @State private var dayToDelete: Date?
     @AppStorage("birdbrain.sightings.view") private var view = "sightings"
     @State private var path = NavigationPath()
+    @State private var proving: SightingRecord?
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -34,7 +35,7 @@ struct SightingsView: View {
                         ForEach(days, id: \.day) { group in
                             Section {
                                 ForEach(group.items) { s in
-                                    NavigationLink(value: s.id) { SightingRow(sighting: s) }
+                                    NavigationLink(value: s.id) { SightingRow(sighting: s) { proving = s } }
                                 }
                             } header: {
                                 DayHeading(day: group.day) { dayToDelete = group.day }
@@ -54,6 +55,7 @@ struct SightingsView: View {
                 if let s = sightings.first(where: { $0.id == id }) { SightingDetailView(sighting: s) } else { GonePage() }
             }
             .navigationDestination(for: Species.self) { SpeciesPage(species: $0) }
+            .navigationDestination(item: $proving) { EvidencePage(sighting: $0) }
             .navigationDestination(for: SpeciesCardLink.self) { SpeciesPage(species: $0.species, toCard: true) }
         }
     }
@@ -67,6 +69,7 @@ struct SightingsView: View {
 
 private struct SightingRow: View {
     let sighting: SightingRecord
+    let onProof: () -> Void
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -74,12 +77,12 @@ private struct SightingRow: View {
             Circle().fill(SpeciesColor(scientificName: sighting.scientific).color).frame(width: 14, height: 14)
             VStack(alignment: .leading, spacing: 2) {
                 Text(sighting.common).foregroundStyle(palette.text)
-                Text(subtitle).font(.caption).foregroundStyle(palette.muted)
+                Text(subtitle).font(.caption).foregroundStyle(palette.muted).monospacedDigit()
             }
-            Spacer()
-            Text("\(Int((sighting.peakConfidence * 100).rounded()))%").monospacedDigit()
+            .accessibilityElement(children: .combine)
+            Spacer(minLength: 0)
+            HowSureButton(bird: sighting.common, best: sighting.peakConfidence, action: onProof)
         }
-        .accessibilityElement(children: .combine)
     }
 
     private var subtitle: String {

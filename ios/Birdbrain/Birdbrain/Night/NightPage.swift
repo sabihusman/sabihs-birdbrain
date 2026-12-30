@@ -70,6 +70,7 @@ private struct NightReport: View {
     @State private var new: Set<String> = []
     /// Frogs, dogs and the like, when Settings lets them in: no bird is drawn for them.
     @State private var nonBirds: Set<String> = []
+    @State private var proving: SightingRecord?
 
     init(listened: ListenedNight, model: ListenModel) {
         self.listened = listened
@@ -85,6 +86,7 @@ private struct NightReport: View {
         }, night: listened.night)
         NightScene(title: NightStory.headline(story.voices.count), line: "\(NightStory.length(listened.seconds)) of listening",
                    birds: stars(story))
+            .navigationDestination(item: $proving) { EvidencePage(sighting: $0) }
         if let trouble = NightStory.trouble(listened, now: .now) {
             Label(trouble, systemImage: "exclamationmark.triangle").font(.subheadline).foregroundStyle(palette.text).card(padding: 12)
         }
@@ -117,7 +119,9 @@ private struct NightReport: View {
                 VStack(spacing: 12) {
                     ForEach(voices) { v in
                         NavigationLink(value: Species(index: -1, scientific: v.scientific, common: v.common, isBird: !nonBirds.contains(v.id))) {
-                            VoiceRow(voice: v, isNew: new.contains(v.id), isBird: !nonBirds.contains(v.id), listened: listened)
+                            VoiceRow(voice: v, isNew: new.contains(v.id), isBird: !nonBirds.contains(v.id), listened: listened) {
+                                proving = sightings.last { $0.scientific == v.scientific && !$0.fromWebApp }
+                            }
                         }
                         .buttonStyle(.plain)
                     }
@@ -148,6 +152,7 @@ private struct VoiceRow: View {
     let voice: NightStory.Voice
     let isNew: Bool, isBird: Bool
     let listened: ListenedNight
+    let onProof: () -> Void
     @Environment(\.palette) private var palette
     @Environment(\.colorScheme) private var scheme
 
@@ -172,6 +177,7 @@ private struct VoiceRow: View {
                     if isNew && !voice.unsure { Text("New for you").font(.caption.weight(.semibold)).foregroundStyle(palette.accent) }
                 }
                 Spacer(minLength: 0)
+                if isBird { HowSureButton(bird: voice.common, action: onProof) }
                 Image(systemName: "chevron.right").foregroundStyle(palette.muted)
             }
             NightLane(voice: voice, listened: listened).frame(height: 14).accessibilityHidden(true)

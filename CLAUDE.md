@@ -305,6 +305,7 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               How sure is it?: Evidence/ (Evidence.swift: three witnesses, verdict in words, doubts;
                               SoundAlikes.swift: copycats and look-alikes, sourced; EvidencePage.swift); eBird on a tap through
                               the server's /v1/nearby-reports; `-birdbrain.debugEvidence YES` (#220).
+                              Reached in one tap from a bird's card, row or picture (HowSureButton, AskPill; #226).
                               ● Record / ● REC: ListenModel.toggleRecording (raw, 10 min cap, source "mic"); such a
                               recording is analysed when opened (Importer.analyseRecording, RecordingRecord.analyzedAt; #173).
                               ⇅ Flip: Listen/Flip.swift turns the window's root view 180° while listening; ContentView swaps

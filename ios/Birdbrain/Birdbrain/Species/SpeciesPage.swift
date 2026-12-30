@@ -18,6 +18,8 @@ struct SpeciesPage: View {
     @State private var sections: WikiClient.SectionsResult?
     /// "Ask" on the bird's picture opens the chat sheet, as on Listen's cards (#203).
     @State private var asking: Species?
+    /// "How sure is it?" on the picture (#226).
+    @State private var proving: SightingRecord?
 
     init(species: Species, notUsual: Bool = false, toCard: Bool = false) {
         self.species = species
@@ -51,7 +53,8 @@ struct SpeciesPage: View {
             Group {
             // About this bird first, with "Ask" on its picture (Sabih, #203); the sightings and the members' card
             // follow the summary, and the Wikipedia sections come last.
-            AboutBird(species: species, reload: reload, sections: $sections, onAsk: { asking = species }) {
+            AboutBird(species: species, reload: reload, sections: $sections, onAsk: { asking = species },
+                      onProof: species.isBird ? sightings.first.map { last in { proving = last } } : nil) {
             Section {
                 HStack(spacing: 12) {
                     Circle().fill(species.color.color).frame(width: 18, height: 18)
@@ -85,6 +88,7 @@ struct SpeciesPage: View {
             .cardRows()
         }
         .themedList()
+        .navigationDestination(item: $proving) { EvidencePage(sighting: $0) }
         .sheet(item: $asking) { bird in
             AskSheet(species: bird)
                 .onAppear { Flip.shared.holdUpright(true) }

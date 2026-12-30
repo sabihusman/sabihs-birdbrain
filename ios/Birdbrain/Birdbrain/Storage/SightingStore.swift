@@ -381,3 +381,16 @@ final class SightingStore {
         return DayContents(sightings: sightings.count, recordings: recordings.count)
     }
 }
+
+extension SightingStore {
+    /// The sighting that a recording's bird belongs to (#226). By time: a clip is one window of a sighting, whose own
+    /// `recordingId` is its best window's.
+    func sighting(of scientific: String, in recordingId: String) -> SightingRecord? {
+        var found = FetchDescriptor<DetectionRecord>(predicate: #Predicate { $0.recordingId == recordingId && $0.scientific == scientific })
+        found.fetchLimit = 1
+        guard let time = (try? context.fetch(found))?.first?.time else { return nil }
+        var d = FetchDescriptor<SightingRecord>(predicate: #Predicate { $0.scientific == scientific && $0.firstTime <= time && $0.lastTime >= time })
+        d.fetchLimit = 1
+        return (try? context.fetch(d))?.first
+    }
+}

@@ -66,7 +66,7 @@ struct HelpView: View {
                     para("Sent: the species, your question and your state/province (US-IA, US-IL, US-WA, CA-AB, CA-ON, else “none”). “Near me” questions add your position rounded to ~10 km. Nothing else; the note under the box shows exactly what’s sent.")
                 }
                 Section("How sure is it?") {
-                    para("On a bird’s card or page: how clear the sound was, whether the bird is expected here this week, and any doubt, such as a Blue Jay that copies hawks. The verdict follows simple rules; it is not a measured chance.")
+                    para("On a bird’s card, its row in Sightings, a recording or Last night, and the picture on its page: how clear the sound was, whether the bird is expected here this week, and any doubt, such as a Blue Jay that copies hawks. The verdict follows simple rules; it is not a measured chance.")
                     para("Members can also check eBird. Only on that tap, the bird’s name and your position rounded to ~10 km are sent; back come the number of places that reported it within 50 km in the last 30 days, and the latest day.")
                 }
                 Section("Why this ID") {

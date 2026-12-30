@@ -12,17 +12,20 @@ struct AboutBird<Middle: View>: View {
     @Binding var sections: WikiClient.SectionsResult?
     /// The translucent "Ask" on the picture, as on Listen's cards (#175, #203); nil leaves the picture plain.
     var onAsk: (() -> Void)?
+    /// "How sure is it?" beside it, for a bird heard before (#226).
+    var onProof: (() -> Void)?
     @ViewBuilder var middle: Middle
     @State private var summary: WikiClient.SummaryResult?
     @State private var loaded: WikiClient.SectionsResult?
     private let wiki = WikiClient()
 
     init(species: Species, reload: Int = 0, sections: Binding<WikiClient.SectionsResult?> = .constant(nil),
-         onAsk: (() -> Void)? = nil, @ViewBuilder middle: () -> Middle) {
+         onAsk: (() -> Void)? = nil, onProof: (() -> Void)? = nil, @ViewBuilder middle: () -> Middle) {
         self.species = species
         self.reload = reload
         _sections = sections
         self.onAsk = onAsk
+        self.onProof = onProof
         self.middle = middle()
     }
 
@@ -54,7 +57,12 @@ struct AboutBird<Middle: View>: View {
                         Color.secondary.opacity(0.1).frame(height: 180)
                     }
                     .overlay(alignment: .bottomTrailing) {
-                        if let onAsk { AskPill(action: onAsk).padding(10) }
+                        HStack(spacing: 8) {
+                            if let onProof { AskPill(title: "How sure is it?", icon: "checkmark.seal", spoken: "How sure is it?", action: onProof) }
+                            if let onAsk { AskPill(action: onAsk) }
+                        }
+                        .lineLimit(1).dynamicTypeSize(...DynamicTypeSize.xLarge)
+                        .padding(10)
                     }
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                     .accessibilityLabel("\(s.title) (Wikipedia image)")

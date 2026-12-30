@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import Testing
 @testable import Birdbrain
 
@@ -78,5 +79,28 @@ struct EvidenceTests {
         let json = #"{"listed":true,"places":3,"more":false,"latest":"2026-12-20","days":30,"km":50,"url":"https://ebird.org/species/reshaw"}"#
         let r = try JSONDecoder().decode(Evidence.Reports.self, from: Data(json.utf8))
         #expect(r.places == 3 && r.stand == .yes && Evidence.day("nonsense") == "nonsense")
+    }
+}
+
+/// "How sure?" on a recording's bird (#226) opens the sighting its window belongs to, not the bird's other ones.
+@MainActor struct HowSureFromARecordingTests {
+    @Test func findsTheSightingOfThatWindow() throws {
+        let store = try SightingStore.inMemory(), t0 = Date(timeIntervalSince1970: 1_798_000_000)
+        func record(_ after: TimeInterval, recording: String?, session: String) -> DetectionRecord {
+            let d = DetectionRecord(time: t0 + after, scientific: "A a", common: "Alpha", confidence: 0.8, position: nil,
+                                    recordingId: recording, offsetSec: nil, sessionId: session, model: "v3.0")
+            store.context.insert(d)
+            return d
+        }
+        let first = SightingRecord(from: record(0, recording: "best", session: "a"))
+        _ = record(3, recording: "clip", session: "a")
+        first.lastTime = t0 + 3
+        let later = SightingRecord(from: record(7200, recording: "other", session: "b"))
+        store.context.insert(first)
+        store.context.insert(later)
+        try store.context.save()
+        #expect(store.sighting(of: "A a", in: "clip")?.id == first.id) // not the sighting's own best clip
+        #expect(store.sighting(of: "A a", in: "other")?.id == later.id)
+        #expect(store.sighting(of: "B b", in: "clip") == nil && store.sighting(of: "A a", in: "none") == nil)
     }
 }

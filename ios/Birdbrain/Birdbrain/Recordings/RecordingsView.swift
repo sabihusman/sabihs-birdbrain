@@ -192,6 +192,7 @@ struct RecordingDetailView: View {
     /// The same birds elsewhere in the listen it came from, counted when Delete is tapped (#195).
     @State private var listen: (plan: SightingStore.RemovalPlan, birds: [String]) = (.init(), [])
     @State private var signingIn = false
+    @State private var proving: SightingRecord?
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -262,8 +263,12 @@ struct RecordingDetailView: View {
                                 HStack {
                                     Circle().fill(b.species.color.color).frame(width: 12, height: 12)
                                     Text(b.species.common)
-                                    Spacer()
-                                    Text("\(Int((b.best * 100).rounded()))%").monospacedDigit()
+                                    Spacer(minLength: 0)
+                                    if b.species.isBird, let s = SightingStore(context: context).sighting(of: b.species.scientific, in: recording.id) {
+                                        HowSureButton(bird: b.species.common, best: b.best) { proving = s }
+                                    } else {
+                                        Text("\(Int((b.best * 100).rounded()))%").monospacedDigit()
+                                    }
                                 }
                                 if !b.offsets.isEmpty {
                                     Text("At " + b.offsets.prefix(8).map { String(format: "%d:%02d", Int($0) / 60, Int($0) % 60) }.joined(separator: ", ")
@@ -319,6 +324,7 @@ struct RecordingDetailView: View {
                                    : "Keep the birds: they stay in Sightings without this sound. Or remove them with it.")
             }
         }
+        .navigationDestination(item: $proving) { EvidencePage(sighting: $0) }
         .sheet(isPresented: $signingIn) { SignInSheet(account: .shared) }
         .onDisappear { player.stop() }
         // As the web app: opened, a recording that was never analysed is analysed when the model is already loaded.
