@@ -113,7 +113,7 @@ test('first visit: the welcome layer shows before any download, the tabs work be
   // The welcome from the mockup (DECISIONS.md #94): photo with its credit, title, pitch, three lines, two account buttons.
   await expect(welcome.getByRole('heading', { name: 'Who’s singing out there?' })).toBeVisible();
   await expect(welcome.getByRole('img', { name: 'A song thrush standing on a mossy stump' })).toBeVisible();
-  expect(await welcome.getByRole('img').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0), 'the bundled photo loads').toBe(true);
+  await expect.poll(() => welcome.getByRole('img').evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0), { message: 'the bundled photo loads' }).toBe(true);
   await expect(welcome.getByRole('link', { name: 'Song thrush: Dion Art, CC BY-SA 4.0' })).toHaveAttribute('href', /commons\.wikimedia\.org\/wiki\/File:/);
   await expect(welcome).toContainText('Birdbrain listens and tells you which birds are singing.');
   await expect(welcome).toContainText('once the 78 MB bird model is downloaded.');
