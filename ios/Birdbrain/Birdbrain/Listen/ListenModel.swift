@@ -386,7 +386,7 @@ final class ListenModel {
         if case .success(let confidences) = result {
             locationConfidences = confidences
             expected = TreeOfVoices.expected(confidences, species: classifier.species,
-                                             level: host.tag == "v2.4" ? TreeOfVoices.likelyV24 : TreeOfVoices.likely, rename: { BirdNames.v3($0) })
+                                             level: TreeOfVoices.likely, rename: { BirdNames.v3($0) })
             filterWeek = week
             filterPlace = here
         }

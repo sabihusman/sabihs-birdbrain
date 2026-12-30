@@ -5722,3 +5722,65 @@ and password, which stay.
   expiry (support.google.com/cloud/answer/15549945). "Publish app" needs a home page and a privacy policy page on the site first.
 - **Not tried yet:** a real sign-in with Google, on the web or on the iPhone; it needs Sabih's Google client.
 - **Tests:** `server/test/google-sign-in.test.ts`, `tests/google-sign-in.test.ts`, two in `e2e/app.spec.ts`, `GoogleSignInTests` on the iPhone.
+
+## 228. Privacy policy and support pages
+
+Dec 30, 2026. Sabih wants the app on the App Store ("Start the pages"). Apple needs an address for each, and the policy inside the app.
+
+- **`public/privacy.html` and `public/support.html`,** plain pages with `public/pages.css`, at
+  `https://sabihs-birdbrain.vercel.app/privacy.html` and `/support.html`. They work without JavaScript and without the app, for Apple's
+  reviewers and anyone deciding whether to install it. Their only script is the theme one from `index.html`, which the CSP already allows.
+- **The policy is written from the code** (`what-we-store.ts`, the server's tables and logs), and `tests/public-pages.test.ts` checks its
+  periods and names. Change it, and its date, whenever what is kept or sent changes.
+- **It covers both apps** and says where they differ: the iPhone app sends no usage counts and uses Apple's maps.
+- **Linked from** Settings › About and the sign-up page on the web, and from Settings › About and privacy and the sign-in sheet on the iPhone.
+
+## 229. Ask: three questions a day, about your own birds, after a yes
+
+Dec 30, 2026. Sabih: opening the app to everyone could use up the AI credits, "perhaps adding a limit to asks to 3 per day specific only to
+the birds that they detect". Apple (5.1.2(i)) also wants a clear yes before anything goes to an AI company.
+
+- **The server decides both rules.** `ASK_DAILY_PER_USER` is 3; `ASK_OWN_BIRDS_ONLY` checks the bird against the account's list (#139) under
+  either model's name. A refused question uses nothing up and never reaches the AI. The admin has 20 a day and any bird.
+- **A bird heard a moment ago** may not be on the server's list yet: on `not_your_bird` the app sends its list and asks once more.
+- **The list comes from the phone,** so someone determined could send a made-up one. The three a day, the 200 a day for everyone and the monthly
+  caps (#221) still bound the cost.
+- **Permission first:** a card names the companies (from `/v1/ai-services`), what they get and what they don't. The yes is kept on the phone per
+  account, with the companies it named; a new company asks again. Settings takes it back.
+- **Older apps** have no permission card, but the server's limits hold for them too.
+- **Tests:** `server/test/ask-own-birds.test.ts`, `tests/ask-rules.test.ts`, one in `e2e/app.spec.ts`, `AskRulesTests` on the iPhone.
+
+## 230. Block or report
+
+Dec 30, 2026. Apple (1.2) asks for both wherever people meet; here that is friends, who see each other's name and birds.
+
+- **"Block or report"** sits under each friend and each invite. A block ends the friendship and invites and stops new ones both ways. The
+  other person is not told: their invites still answer "Invite sent".
+- **A report also blocks,** and mails Sabih both names, both addresses and one of three fixed reasons. If the mail fails the block stands and the
+  person is told the report did not go. Closing an account is done on User management.
+- **Only a friend or someone who sent you an invite** can be named, so ids cannot be probed. "Blocked" lists them with Unblock.
+- **Tests:** `server/test/blocks.test.ts`, the My account test in `e2e/app.spec.ts`, `AskRulesTests` on the iPhone.
+
+## 231. The iPhone app carries only BirdNET+ V3.0, and is for iPhone only
+
+Dec 30, 2026. V2.4 is licensed for non-commercial use (CC BY-NC-SA 4.0), which is an avoidable question in a store; V3.0 is Apache 2.0.
+
+- **Gone:** the two V2.4 models (66 MB), Google's LiteRT and the "Bird model" picker. Whoever had picked V2.4 gets V3.0.
+- **Birds saved with V2.4 stay,** under V3.0's names as before (#193). The list of V2.4's names stays for the migration map's search.
+- **iPhone only:** no layout was ever made or checked for the iPad, and Apple would want iPad screenshots. An iPad can still run the iPhone app.
+- **The web app keeps both models** for now.
+
+## 232. Sign in with Apple, on the iPhone
+
+Dec 30, 2026. Apple (4.8) wants a sign-in that can hide the address wherever Google's is offered. Sabih wants Google in the iPhone app.
+
+- **Apple's own sheet gives a one-time code;** the server swaps it at Apple, as with Google (#227), and the accounts follow the same rules: one with
+  the same proven address is opened, anyone else gets a new one, and the admin still gets the emailed code.
+- **Deleting the account ends the sign-in at Apple,** which Apple asks for. Its refresh token is kept for that alone. If Apple does not answer,
+  the account is deleted all the same.
+- **Off until it is set up:** without the three `APPLE_` values the server says so and no button shows. The button must be on before the app goes to
+  review, because Google's is.
+- **Hidden addresses** forward only mail from senders registered with Apple, so Birdbrain's mail address has to be added there.
+- **On the web** there is no Apple button; those people can set a password by email.
+- **Not tried yet:** a real Apple sign-in; it needs Sabih's key.
+- **Tests:** `server/test/apple-sign-in.test.ts`, `GoogleSignInTests` on the iPhone.

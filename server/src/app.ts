@@ -25,12 +25,14 @@ import { EmailInvites, friendJoinedMail, joinInviteMail, type JoinedFriend } fro
 import { BirdListStore, EARLIER_DEVICE_ID, TooManyDevicesError } from './bird-list.js';
 import { FriendsStore, INVITES_PER_DAY, INVITE_TTL_DAYS, MAX_SHARED_SPECIES, isCalendarDay } from './friends.js';
 import { clientIp, emailSchema, passwordSchema, readJson } from './http.js';
-import type { SpeciesLabels } from './labels.js';
+import type { BirdNames, SpeciesLabels } from './labels.js';
+import { appleAddedMail, appleKeys, AppleSignInError, createAppleService, identityFromAppleClaims, type AppleIdentity, type AppleService } from './apple-sign-in.js';
+import { BlockStore, REPORT_REASONS, reportMail } from './blocks.js';
 import { LoginChallenges } from './login-codes.js';
 import { MailError, type Mail, type Mailer } from './mailer.js';
 import { RateLimiter } from './rate-limit.js';
 import { SignupNotifier } from './signup-notify.js';
-import { Users } from './users.js';
+import { Users, type Provider } from './users.js';
 import { WhatsNewStore, whatsNewSchema } from './whats-new.js';
 import type { WikiFetcher } from './wiki.js';
 import type { ArticleFetcher } from './wiki-article.js';
@@ -43,6 +45,8 @@ export interface AppDeps {
   auth: Auth;
   mailer: Mailer;
   labels: SpeciesLabels;
+  /** Every name a bird goes by in either model's list (DECISIONS.md #229). */
+  birdNames?: BirdNames;
   wiki: WikiFetcher;
   /** Full-article context (cached); the summary is the fallback. */
   article?: ArticleFetcher;
@@ -63,6 +67,8 @@ export interface AppDeps {
   usage?: UsageStats;
   /** Google's token endpoint (DECISIONS.md #227); tests replace it. */
   googleExchange?: GoogleExchange;
+  /** Apple's token endpoints (DECISIONS.md #232); tests replace them. */
+  apple?: AppleService;
   /** Override limits in tests. */
   limits?: { ipPerWindow?: number; emailPerWindow?: number; windowMs?: number; askPerMinute?: number; reportsPerMinute?: number; signupNotifyWindowMs?: number; invitesPerDay?: number };
   /** Clock for the sign-up notifier (tests). */
@@ -96,6 +102,8 @@ const inviteTokenSchema = z.string().min(16).max(128);
 const signupSchema = z.object({ email: emailSchema, password: passwordSchema, name: displayNameSchema.optional(), invite: inviteTokenSchema.optional(), shareWithInviter: z.boolean().optional() }).strict();
 const inviteInfoSchema = z.object({ token: inviteTokenSchema }).strict();
 const inviteSchema = z.object({ email: emailSchema }).strict();
+/** Block a friend or the sender of an invite, with a reason when it is also a report (DECISIONS.md #230). */
+const blockSchema = z.object({ kind: z.enum(['friend', 'invite']), id: z.string().min(1).max(64), report: z.enum(REPORT_REASONS).optional() }).strict();
 const shareSchema = z.object({ on: z.boolean() }).strict();
 const sharedSpeciesSchema = z
   .object({
@@ -112,8 +120,11 @@ const key43 = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 const googleStartSchema = z.object({ app: z.enum(['web', 'iphone']), challenge: key43 });
 const googleProofSchema = z.object({ code: key43, verifier: key43 }).strict();
 const googleFinishSchema = googleProofSchema.extend({ invite: inviteTokenSchema.optional(), shareWithInviter: z.boolean().optional() }).strict();
-/** Account deletion: the word DELETE and the password again; without a password, a fresh Google sign-in. */
-const deleteSchema = z.union([z.object({ password: z.string().min(1).max(128), confirm: z.string().max(16) }).strict(), z.object({ google: googleProofSchema, confirm: z.string().max(16) }).strict()]);
+/** Apple's one-time code, and the secret whose hash Apple signed (DECISIONS.md #232). */
+const appleProofSchema = z.object({ code: z.string().min(1).max(2048), nonce: key43 }).strict();
+const appleFinishSchema = appleProofSchema.extend({ name: z.string().max(200).optional() }).strict();
+/** Account deletion: the word DELETE and the password again; without a password, a fresh Google or Apple sign-in. */
+const deleteSchema = z.union([z.object({ password: z.string().min(1).max(128), confirm: z.string().max(16) }).strict(), z.object({ google: googleProofSchema, confirm: z.string().max(16) }).strict(), z.object({ apple: appleProofSchema, confirm: z.string().max(16) }).strict()]);
 /** Change my password: the current one (any length, older rules) and a new one within today's bounds. */
 const changePasswordSchema = z.object({ currentPassword: z.string().min(1).max(128), newPassword: passwordSchema }).strict();
 /** Admin deletes a user: the user's address typed again, nothing else. */
@@ -137,15 +148,19 @@ export function createApp(deps: AppDeps) {
   const usageStats = deps.usage ?? createUsageStats(usageConfigFrom(config));
   const friends = new FriendsStore(db);
   const birdList = new BirdListStore(db);
+  const blocks = new BlockStore(db);
   const whatsNew = new WhatsNewStore(db);
   const emailInvites = new EmailInvites(db, config.BETTER_AUTH_SECRET);
   const invitesPerDay = deps.limits?.invitesPerDay ?? INVITES_PER_DAY;
   const caps: CapConfig = { perUserDaily: config.ASK_DAILY_PER_USER, globalDaily: config.ASK_DAILY_GLOBAL };
+  const adminCaps: CapConfig = { ...caps, perUserDaily: config.ASK_DAILY_ADMIN };
+  const namesOf = deps.birdNames ?? ((s: string) => [s]);
   const windowMs = deps.limits?.windowMs ?? 10 * 60 * 1000;
   const authByIp = new RateLimiter(deps.limits?.ipPerWindow ?? 20, windowMs);
   const loginByEmail = new RateLimiter(deps.limits?.emailPerWindow ?? 6, windowMs);
   const askByIp = new RateLimiter(deps.limits?.askPerMinute ?? 10, 60 * 1000);
   const askByUser = new RateLimiter(deps.limits?.askPerMinute ?? 10, 60 * 1000);
+  const blocksByUser = new RateLimiter(20, 60 * 60 * 1000);
   const reportsByUser = new RateLimiter(deps.limits?.reportsPerMinute ?? 20, 60 * 1000);
   // Admin page lives on the first allowed origin (the production front end).
   const signups = new SignupNotifier(mailer, config.adminEmail, `${config.allowedOrigins[0]}/#/admin/users`, deps.limits?.signupNotifyWindowMs, deps.now);
@@ -153,6 +168,8 @@ export function createApp(deps: AppDeps) {
   const google = googleClient(config);
   const googleExchange = google ? (deps.googleExchange ?? createGoogleExchange(google.id, google.secret)) : null;
   const googleFlows = new GoogleFlows(deps.now);
+  const appleKey = appleKeys(config);
+  const apple = appleKey ? (deps.apple ?? createAppleService(appleKey)) : null;
 
   const app = new Hono();
 
@@ -347,8 +364,8 @@ export function createApp(deps: AppDeps) {
 
   // ---- Continue with Google (DECISIONS.md #227) -------------------------------
 
-  /** Whether the apps show "Continue with Google". Public; follows .env. */
-  app.get('/v1/auth/options', (c) => c.json({ google: google !== null }));
+  /** Whether the apps show "Continue with Google" and "Sign in with Apple". Public; follows .env. */
+  app.get('/v1/auth/options', (c) => c.json({ google: google !== null, apple: apple !== null }));
 
   app.get('/v1/auth/google/start', (c) => {
     if (!google) return json(c, 404, { error: 'not_found' });
@@ -379,42 +396,42 @@ export function createApp(deps: AppDeps) {
     }
   });
 
-  /** The Birdbrain account for a Google person: theirs already, one with the same proven address, or a new one. */
-  async function accountForGoogle(who: GoogleIdentity): Promise<AppUser> {
-    const linked = users.getByGoogle(who.sub);
+  /** The Birdbrain account for a person from Google or Apple: theirs already, one with the same proven address, or a new one. */
+  async function accountFor(provider: Provider, who: GoogleIdentity | AppleIdentity): Promise<AppUser> {
+    const linked = users.getByProvider(provider, who.sub);
     if (linked) return linked;
     const ctx = await auth.$context;
     const given = displayNameSchema.safeParse(who.name.trim().slice(0, 40).trim());
-    const googleName = given.success ? given.data : who.email.split('@')[0].slice(0, 40);
+    const givenName = given.success ? given.data : who.email.split('@')[0].slice(0, 40);
     const existing = users.getByEmail(who.email);
     if (existing) {
       if (existing.status === 'disabled' || existing.status === 'rejected') return existing;
       const isAdmin = existing.role === 'admin' || existing.email.toLowerCase() === config.adminEmail;
       if (existing.emailVerified || isAdmin) {
-        await ctx.internalAdapter.linkAccount({ userId: existing.id, providerId: 'google', accountId: who.sub });
+        await ctx.internalAdapter.linkAccount({ userId: existing.id, providerId: provider, accountId: who.sub });
         try {
-          await mailer.send(googleAddedMail(existing.email));
+          await mailer.send(provider === 'google' ? googleAddedMail(existing.email) : appleAddedMail(existing.email));
         } catch (err) {
-          console.error(`[error] Google-added mail failed: ${describeMailError(err)}`);
+          console.error(`[error] ${provider}-added mail failed: ${describeMailError(err)}`);
         }
         return existing;
       }
-      // Someone typed this address and a password but never proved it was theirs. Google just proved whose it is, so
+      // Someone typed this address and a password but never proved it was theirs. Google or Apple just proved whose it is, so
       // nothing they set may open or colour the owner's account: password, half sign-ins, name and claimed invite go.
       await ctx.internalAdapter.deleteAccounts(existing.id);
       users.revokeSessions(existing.id);
       dropLoginChallenges(db, existing.id);
       emailInvites.release(existing.id);
-      users.setName(existing.id, googleName);
+      users.setName(existing.id, givenName);
       users.markEmailVerified(existing.id);
-      await ctx.internalAdapter.linkAccount({ userId: existing.id, providerId: 'google', accountId: who.sub });
+      await ctx.internalAdapter.linkAccount({ userId: existing.id, providerId: provider, accountId: who.sub });
       const mine = users.get(existing.id)!;
       if (mine.status === 'pending') await announcePending(mine);
       return mine;
     }
     const made = await ctx.internalAdapter.createOAuthUser(
-      { email: who.email, name: googleName, emailVerified: true },
-      { providerId: 'google', accountId: who.sub },
+      { email: who.email, name: givenName, emailVerified: true },
+      { providerId: provider, accountId: who.sub },
     );
     const user = users.get(made.user.id)!;
     if (user.status === 'pending') await announcePending(user);
@@ -428,9 +445,49 @@ export function createApp(deps: AppDeps) {
     const who = googleFlows.redeem(body.code, body.verifier);
     if (!who) return json(c, 400, { error: 'google_expired' });
     challenges.purgeExpired();
-    const user = await accountForGoogle(who);
+    const user = await accountFor('google', who);
     if (user.status === 'disabled' || user.status === 'rejected') return json(c, 403, { error: 'account_disabled' });
     if (body.invite) emailInvites.claim(body.invite, user.id, body.shareWithInviter === true);
+    const session = await (await auth.$context).internalAdapter.createSession(user.id);
+    return openSession(c, user, session.token);
+  });
+
+  // ---- Sign in with Apple (DECISIONS.md #232) ---------------------------------
+
+  /** Apple asks for this when an account is deleted. The account is gone either way, so a failure is only logged. */
+  async function revokeApple(token: string | null): Promise<void> {
+    if (!apple || !token) return;
+    try {
+      await apple.revoke(token);
+    } catch (err) {
+      console.error(`[error] Apple revoke failed: ${err instanceof Error ? err.name : 'unknown'}`);
+    }
+  }
+
+  /** Swaps the app's one-time code for who it is; the error code to answer otherwise. */
+  async function fromApple(proof: { code: string; nonce: string }, name = ''): Promise<{ who: AppleIdentity; refreshToken: string | null } | { error: string }> {
+    if (!apple || !appleKey) return { error: 'apple_failed' };
+    try {
+      const { claims, refreshToken } = await apple.exchange(proof.code);
+      return { who: identityFromAppleClaims(claims, { clientId: appleKey.clientId, nonce: proof.nonce }, name, deps.now?.() ?? Date.now()), refreshToken };
+    } catch (err) {
+      if (err instanceof AppleSignInError) return { error: err.code };
+      console.error(`[error] Apple sign-in failed: ${err instanceof Error ? err.name : 'unknown'}`);
+      return { error: 'apple_failed' };
+    }
+  }
+
+  app.post('/v1/auth/apple/finish', async (c) => {
+    if (!apple) return json(c, 404, { error: 'not_found' });
+    if (!requireAuthRate(c)) return json(c, 429, { error: 'rate_limited' });
+    const body = await readJson(c, appleFinishSchema);
+    if (!body) return json(c, 400, { error: 'invalid_request' });
+    const got = await fromApple(body, body.name);
+    if ('error' in got) return json(c, 400, { error: got.error });
+    challenges.purgeExpired();
+    const user = await accountFor('apple', got.who);
+    if (user.status === 'disabled' || user.status === 'rejected') return json(c, 403, { error: 'account_disabled' });
+    if (got.refreshToken) users.setAppleToken(user.id, got.refreshToken);
     const session = await (await auth.$context).internalAdapter.createSession(user.id);
     return openSession(c, user, session.token);
   });
@@ -465,9 +522,9 @@ export function createApp(deps: AppDeps) {
     if (!body) return json(c, 400, { error: 'invalid_request' });
     if (!loginByEmail.allow(`email:${body.email}`)) return json(c, 429, { error: 'rate_limited' });
     const user = users.getByEmail(body.email);
-    // Someone who only uses Google sets a first password this way (DECISIONS.md #227).
+    // Someone who only uses Google or Apple sets a first password this way (DECISIONS.md #227, #232).
     const ways = user ? users.signInWays(user.id) : null;
-    if (user && user.status !== 'disabled' && user.status !== 'rejected' && (ways?.password || ways?.google)) {
+    if (user && user.status !== 'disabled' && user.status !== 'rejected' && (ways?.password || ways?.google || ways?.apple)) {
       const token = await createResetToken(auth, user.id);
       try {
         await mailer.send(resetLinkMail(user.email, resetLink(config.allowedOrigins[0], token), 'self'));
@@ -605,7 +662,12 @@ export function createApp(deps: AppDeps) {
     if ('google' in body) {
       const who = googleFlows.redeem(body.google.code, body.google.verifier);
       if (!who) return json(c, 400, { error: 'google_expired' });
-      if (users.getByGoogle(who.sub)?.id !== s.user.id) return json(c, 400, { error: 'wrong_google_account' });
+      if (users.getByProvider('google', who.sub)?.id !== s.user.id) return json(c, 400, { error: 'wrong_google_account' });
+    } else if ('apple' in body) {
+      const got = await fromApple(body.apple);
+      if ('error' in got) return json(c, 400, { error: got.error });
+      if (users.getByProvider('apple', got.who.sub)?.id !== s.user.id) return json(c, 400, { error: 'wrong_apple_account' });
+      if (got.refreshToken) users.setAppleToken(s.user.id, got.refreshToken);
     } else {
       try {
         // Better Auth checks the password; the session it creates is deleted with the rest.
@@ -615,7 +677,9 @@ export function createApp(deps: AppDeps) {
         throw err;
       }
     }
+    const appleToken = users.appleToken(s.user.id);
     deleteUserCompletely(db, s.user.id, s.user.email);
+    await revokeApple(appleToken);
     try {
       await mailer.send(deletionMail(s.user.email));
     } catch (err) {
@@ -666,7 +730,7 @@ export function createApp(deps: AppDeps) {
       }
       return json(c, 200, INVITE_NEW);
     }
-    const sendable = target.id !== m.user.id && target.status === 'approved' && !friends.areFriends(m.user.id, target.id) && !friends.openInviteBetween(m.user.id, target.id, now);
+    const sendable = target.id !== m.user.id && target.status === 'approved' && !blocks.between(m.user.id, target.id) && !friends.areFriends(m.user.id, target.id) && !friends.openInviteBetween(m.user.id, target.id, now);
     if (sendable) {
       friends.createInvite(m.user.id, target.id, now);
       try {
@@ -697,7 +761,7 @@ export function createApp(deps: AppDeps) {
     if ('error' in m) return m.error;
     const now = Date.now();
     friends.purgeExpired(now);
-    return json(c, 200, { friends: friends.friendsOf(m.user.id), invites: friends.incomingInvites(m.user.id, now) });
+    return json(c, 200, { friends: friends.friendsOf(m.user.id), invites: friends.incomingInvites(m.user.id, now), blocked: blocks.blockedBy(m.user.id) });
   });
 
   app.post('/v1/friends/invites/:id/:action', async (c) => {
@@ -718,6 +782,41 @@ export function createApp(deps: AppDeps) {
     const id = idParam.safeParse(c.req.param('id'));
     if (!id.success) return json(c, 400, { error: 'invalid_request' });
     friends.removeFriend(m.user.id, id.data);
+    return json(c, 200, { ok: true });
+  });
+
+  /**
+   * Block a friend or whoever sent me an invite, and with a reason report them to the admin too (DECISIONS.md #230).
+   * The block holds even when the report's mail fails; then the answer says so.
+   */
+  app.post('/v1/blocks', async (c) => {
+    const m = await requireMember(c);
+    if ('error' in m) return m.error;
+    if (!blocksByUser.allow(m.user.id)) return json(c, 429, { error: 'rate_limited' });
+    const body = await readJson(c, blockSchema);
+    if (!body) return json(c, 400, { error: 'invalid_request' });
+    const otherId = blocks.target(m.user.id, body.kind, body.id);
+    const other = otherId ? users.get(otherId) : null;
+    if (!other) return json(c, 404, { error: 'not_found' });
+    blocks.block(m.user.id, other.id);
+    if (body.report) {
+      try {
+        await mailer.send(reportMail(config.adminEmail, m.user, other, body.report, `${config.allowedOrigins[0]}/#/admin/users`));
+      } catch (err) {
+        console.error(`[error] report mail failed: ${describeMailError(err)}`);
+        return json(c, 502, { error: 'report_not_sent' });
+      }
+    }
+    return json(c, 200, { ok: true });
+  });
+
+  /** Lift a block. Idempotent, so ids cannot be probed. */
+  app.post('/v1/blocks/:id/remove', async (c) => {
+    const m = await requireMember(c);
+    if ('error' in m) return m.error;
+    const id = idParam.safeParse(c.req.param('id'));
+    if (!id.success) return json(c, 400, { error: 'invalid_request' });
+    blocks.unblock(m.user.id, id.data);
     return json(c, 200, { ok: true });
   });
 
@@ -900,7 +999,7 @@ export function createApp(deps: AppDeps) {
     const t = await adminTarget(c);
     if ('error' in t) return t.error;
     const ways = users.signInWays(t.target.id);
-    if (!ways.password && !ways.google) return json(c, 400, { error: 'no_password_account' });
+    if (!ways.password && !ways.google && !ways.apple) return json(c, 400, { error: 'no_password_account' });
     const token = await createResetToken(auth, t.target.id);
     let emailed = false;
     try {
@@ -919,7 +1018,9 @@ export function createApp(deps: AppDeps) {
     const body = await readJson(c, adminDeleteSchema);
     if (!body) return json(c, 400, { error: 'invalid_request' });
     if (body.confirm.trim().toLowerCase() !== t.target.email.toLowerCase()) return json(c, 400, { error: 'confirm_mismatch' });
+    const appleToken = users.appleToken(t.target.id);
     deleteUserCompletely(db, t.target.id, t.target.email);
+    await revokeApple(appleToken);
     let emailed = false;
     try {
       await mailer.send(deletionMail(t.target.email));
@@ -994,7 +1095,13 @@ export function createApp(deps: AppDeps) {
       raw = null;
     }
     if (raw === null) return json(c, 400, { error: 'invalid_request' });
-    const out = await answerQuestion({ labels, wiki: deps.wiki, article: deps.article, natureserve: deps.natureserve, ebird: deps.ebird ?? null, model: deps.model, usage, caps, maxQuestionChars: config.ASK_MAX_QUESTION_CHARS, answers, costs, log: (line) => console.info(line) }, s.user, raw);
+    // Three a day about birds they have found, so opening the app to everyone cannot run up the AI bill (#229).
+    const admin = s.user.role === 'admin';
+    const mine = admin ? adminCaps : caps;
+    const ownsBird = admin || config.ASK_OWN_BIRDS_ONLY === 'false' ? undefined : (id: string, species: string) => birdList.has(id, namesOf(species));
+    const out = await answerQuestion({ labels, wiki: deps.wiki, article: deps.article, natureserve: deps.natureserve, ebird: deps.ebird ?? null, model: deps.model, usage, caps: mine, maxQuestionChars: config.ASK_MAX_QUESTION_CHARS, ownsBird, answers, costs, log: (line) => console.info(line) }, s.user, raw);
+    // How many are left today, so the apps can say so before the last one is gone.
+    if (out.status === 200) return json(c, 200, { ...out.body, left: Math.max(0, mine.perUserDaily - usage.get(`user:${s.user.id}`)) });
     return json(c, out.status, out.body);
   });
 

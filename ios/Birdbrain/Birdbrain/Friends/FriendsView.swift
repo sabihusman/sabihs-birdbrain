@@ -17,6 +17,7 @@ struct FriendsView: View {
                 sharingSection
                 if !model.invites.isEmpty { invitesSection }
                 friendsSection
+                if !model.blocked.isEmpty { blockedSection }
                 inviteSection
                 devicesSection
                 if let m = model.message { Section { Text(m) } }
@@ -57,6 +58,19 @@ struct FriendsView: View {
                         Button("Accept") { Task { await model.respond(inv, accept: true) } }.buttonStyle(.borderedProminent)
                         Button("Decline") { Task { await model.respond(inv, accept: false) } }.buttonStyle(.bordered)
                     }
+                    BlockButton(kind: .invite, id: inv.id, name: inv.fromName, model: model)
+                }
+            }
+        }
+    }
+
+    private var blockedSection: some View {
+        Section("Blocked") {
+            ForEach(model.blocked) { p in
+                HStack {
+                    Text(p.name)
+                    Spacer()
+                    Button("Unblock") { Task { await model.unblock(p) } }.buttonStyle(.bordered).accessibilityLabel("Unblock \(p.name)")
                 }
             }
         }
@@ -79,16 +93,17 @@ struct FriendsView: View {
                                                                  set: { on in Task { await model.setSharing(with: f, on: on) } }))
                         .font(.subheadline)
                         .disabled(!model.sharingOn)
-                }
-                .swipeActions {
-                    Button("Remove", role: .destructive) { Task { await model.remove(f) } }
+                    HStack {
+                        Button("Remove") { Task { await model.remove(f) } }.buttonStyle(.bordered).accessibilityLabel("Remove \(f.name) from your friends")
+                        BlockButton(kind: .friend, id: f.id, name: f.name, model: model)
+                    }
                 }
             }
         } header: {
             Text("Your friends")
         } footer: {
-            if !model.friends.isEmpty {
-                Text(model.sharingOn ? "Swipe left on a friend to remove them." : "Turn on “Share my species list” for these switches to matter.")
+            if !model.friends.isEmpty && !model.sharingOn {
+                Text("Turn on “Share my species list” for these switches to matter.")
             }
         }
     }

@@ -46,3 +46,23 @@ export function loadLabels(path: string, v3Path?: string): SpeciesLabels {
   const labels = parseLabels(json);
   return v3Path && existsSync(v3Path) ? addV3Labels(labels, JSON.parse(readFileSync(v3Path, 'utf8'))) : labels;
 }
+
+/**
+ * Every name a bird goes by in the two models' lists (DECISIONS.md #229). A member's devices may run different models,
+ * so their list can hold "Accipiter cooperii" while the question says "Astur cooperii".
+ */
+export type BirdNames = (scientific: string) => string[];
+
+export function birdNames(v24ToV3: Record<string, string>): BirdNames {
+  const older = new Map<string, string[]>();
+  for (const [from, to] of Object.entries(v24ToV3)) older.set(to, [...(older.get(to) ?? []), from]);
+  return (scientific) => {
+    const now = Object.hasOwn(v24ToV3, scientific) ? v24ToV3[scientific]! : scientific;
+    return [...new Set([scientific, now, ...(older.get(now) ?? [])])];
+  };
+}
+
+/** From v24-names.json; without the file each bird has the one name. */
+export function loadBirdNames(path: string): BirdNames {
+  return birdNames(existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, string>) : {});
+}

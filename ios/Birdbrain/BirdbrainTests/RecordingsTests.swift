@@ -49,7 +49,6 @@ struct RecordingsTests {
     }
 
     @Test func importingTheSampleClipFindsTheRedpoll() async throws {
-        BirdModelHost.shared.use(.v3) // the names below are V3.0's, whatever Settings holds on this simulator
         let store = try SightingStore.inMemory()
         let sample = try #require(Bundle(for: Fixture.Token.self).url(forResource: "birdnet-sample", withExtension: "wav"))
         let importer = Importer()
@@ -69,7 +68,6 @@ struct RecordingsTests {
 
     /// "● Record" (#173): saved unanalysed, then analysed when opened, with its own time and source.
     @Test func aRecordedSoundIsAnalysedWhenOpened() async throws {
-        BirdModelHost.shared.use(.v3) // the names below are V3.0's, whatever Settings holds on this simulator
         let store = try SightingStore.inMemory()
         let sample = try #require(Bundle(for: Fixture.Token.self).url(forResource: "birdnet-sample", withExtension: "wav"))
         let samples = try FileImport.decode(sample).samples
@@ -94,7 +92,6 @@ struct RecordingsTests {
     /// Re-analyse (#197): the birds are replaced, never added twice; a kept-while-listening clip becomes its own
     /// stream ("recording") and leaves the live sighting; a higher minimum can leave no bird.
     @Test func reanalysingReplacesTheBirds() async throws {
-        BirdModelHost.shared.use(.v3) // the names below are V3.0's, whatever Settings holds on this simulator
         let store = try SightingStore.inMemory()
         let sample = try #require(Bundle(for: Fixture.Token.self).url(forResource: "birdnet-sample", withExtension: "wav"))
         let samples = try FileImport.decode(sample).samples

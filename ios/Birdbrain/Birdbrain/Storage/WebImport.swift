@@ -145,7 +145,7 @@ nonisolated enum WebImport {
         static func bundled(_ bundle: Bundle = .main) throws -> Names {
             guard let mapURL = bundle.url(forResource: "birdnet-v3.0-v24-names", withExtension: "json"),
                   let labelsURL = bundle.url(forResource: BirdNETV3Classifier.labelsName, withExtension: "json") else {
-                throw BirdNETClassifier.LoadError.missing("birdnet-v3.0-v24-names.json")
+                throw ModelLoadError.missing("birdnet-v3.0-v24-names.json")
             }
             let map = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: mapURL))
             let species = try Species.v3List(labelsJSON: Data(contentsOf: labelsURL)).species

@@ -155,7 +155,7 @@ struct EvidencePage: View {
             let name = BirdNames.v3(s).scientific
             if wanted.contains(name) { out[name] = max(scores[s.index], out[name] ?? 0) }
         }
-        likely = BirdModelHost.shared.tag == "v2.4" ? TreeOfVoices.likelyV24 : TreeOfVoices.likely
+        likely = TreeOfVoices.likely
         chances = out
     }
 

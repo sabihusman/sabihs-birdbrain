@@ -38,10 +38,13 @@ nonisolated enum GoogleSignIn {
         }
     }
 
-    /// Whether the server offers it. An older server, or no connection: no button.
-    static func isOffered() async -> Bool {
-        struct Options: Decodable { let google: Bool }
-        return (try? await API.call("/v1/auth/options", token: nil) as Options)?.google ?? false
+    /// Which buttons the server offers. An older server, or no connection: none.
+    struct Offered: Decodable, Equatable {
+        var google = false
+        var apple: Bool? = nil
+    }
+    static func offered() async -> Offered {
+        (try? await API.call("/v1/auth/options", token: nil) as Offered) ?? Offered()
     }
 
     private static func base64url(_ data: Data) -> String {

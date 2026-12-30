@@ -95,7 +95,7 @@ describe('invites', () => {
     expect(Object.keys(list.invites[0]).sort()).toEqual(['createdAt', 'expiresAt', 'fromName', 'id']);
     expect(list.friends).toEqual([]);
     // the inviter sees nothing (an outgoing list would reveal which addresses exist)
-    expect(await listOf(t, alex.token)).toEqual({ friends: [], invites: [] });
+    expect(await listOf(t, alex.token)).toEqual({ friends: [], invites: [], blocked: [] });
   });
 
   it('caps invites per user per UTC day, counting every attempt, and resets the next day', async () => {

@@ -133,7 +133,7 @@ final class LocalSpecies {
     @ObservationIgnored private var basis: (latitude: Double, longitude: Double, model: String)?
 
     func update(latitude: Double, longitude: Double) async {
-        let model = BirdModelHost.shared.choice.rawValue
+        let model = BirdModelHost.shared.tag
         if let b = basis, b.model == model, Self.km(b.latitude, b.longitude, latitude, longitude) <= Self.recomputeKm { return }
         guard !working else { return }
         if basis?.model != model { indices = nil } // Another model's classes: not these.

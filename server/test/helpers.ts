@@ -7,7 +7,8 @@ import type { AnswerModel } from '../src/ask.js';
 import { createAuth, migrateAuth } from '../src/auth.js';
 import { loadConfig, type Config } from '../src/config.js';
 import { openDatabase } from '../src/db.js';
-import { parseLabels } from '../src/labels.js';
+import type { AppleService } from '../src/apple-sign-in.js';
+import { parseLabels, type BirdNames } from '../src/labels.js';
 import { FakeMailer, type Mailer } from '../src/mailer.js';
 import type { ProviderUsageStore } from '../src/provider-usage.js';
 import type { GoogleExchange } from '../src/google-sign-in.js';
@@ -27,6 +28,9 @@ export function testConfig(overrides: Partial<NodeJS.ProcessEnv> = {}): Config {
     ADMIN_EMAIL: ADMIN,
     MAIL_TRANSPORT: 'console',
     DATABASE_PATH: ':memory:',
+    // The rules for members (3 a day, own birds only; #229) have their own tests, which set them back.
+    ASK_DAILY_PER_USER: '20',
+    ASK_OWN_BIRDS_ONLY: 'false',
     ...overrides,
   });
 }
@@ -40,7 +44,7 @@ export interface TestApp {
   db?: DatabaseSync;
 }
 
-export async function buildTestApp(opts: { wiki?: WikiFetcher; model?: AnswerModel | null; env?: Partial<NodeJS.ProcessEnv>; limits?: NonNullable<Parameters<typeof createApp>[0]['limits']>; mailer?: Mailer; now?: () => number; providerUsage?: ProviderUsageStore; usage?: UsageStats; ebird?: EbirdSource; anthropicSpend?: SpendStore; googleExchange?: GoogleExchange } = {}): Promise<TestApp> {
+export async function buildTestApp(opts: { wiki?: WikiFetcher; model?: AnswerModel | null; env?: Partial<NodeJS.ProcessEnv>; limits?: NonNullable<Parameters<typeof createApp>[0]['limits']>; mailer?: Mailer; now?: () => number; providerUsage?: ProviderUsageStore; usage?: UsageStats; ebird?: EbirdSource; anthropicSpend?: SpendStore; googleExchange?: GoogleExchange; apple?: AppleService; birdNames?: BirdNames } = {}): Promise<TestApp> {
   const config = testConfig(opts.env);
   const db = openDatabase(':memory:');
   await migrateAuth(db, config);
@@ -56,7 +60,7 @@ export async function buildTestApp(opts: { wiki?: WikiFetcher; model?: AnswerMod
           return 'A plain answer from the source text.';
         }));
   const wiki: WikiFetcher = opts.wiki ?? (async (sci) => ({ title: sci, extract: `${sci} is a bird. It eats seeds.`, url: `https://en.wikipedia.org/wiki/${sci.replace(' ', '_')}` }));
-  const app = createApp({ config, db, auth, mailer: opts.mailer ?? mailer, labels: LABELS, wiki, model, limits: opts.limits, now: opts.now, providerUsage: opts.providerUsage, usage: opts.usage, ebird: opts.ebird, anthropicSpend: opts.anthropicSpend, googleExchange: opts.googleExchange });
+  const app = createApp({ config, db, auth, mailer: opts.mailer ?? mailer, labels: LABELS, birdNames: opts.birdNames, wiki, model, limits: opts.limits, now: opts.now, providerUsage: opts.providerUsage, usage: opts.usage, ebird: opts.ebird, anthropicSpend: opts.anthropicSpend, googleExchange: opts.googleExchange, apple: opts.apple });
   return { app, mailer, config, modelCalls, db };
 }
 

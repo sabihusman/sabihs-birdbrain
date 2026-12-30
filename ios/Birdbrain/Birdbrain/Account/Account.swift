@@ -18,13 +18,17 @@ final class Account {
         case needsCode(API.Challenge)
     }
 
+    /// Without the Keychain (tests) nothing is read from it or written to it, so the phone's own sign-in is never touched.
+    private let keepsInKeychain: Bool
+
     init(loadFromKeychain: Bool = true) {
+        keepsInKeychain = loadFromKeychain
         session = loadFromKeychain ? SessionKeychain.load() : nil
     }
 
     private func set(_ s: API.Session?) {
         session = s
-        SessionKeychain.save(s)
+        if keepsInKeychain { SessionKeychain.save(s) }
     }
 
     func signIn(email: String, password: String) async throws -> SignIn {
@@ -36,6 +40,12 @@ final class Account {
     /// "Continue with Google" (#227): in at once, a new account that waits for approval, or for the admin the emailed code.
     func finishGoogle(_ proof: GoogleSignIn.Proof) async throws -> SignIn {
         signedIn(with: try await API.call("/v1/auth/google/finish", body: proof, token: nil))
+    }
+
+    /// "Sign in with Apple" (#232): as with Google.
+    func finishApple(_ r: AppleSignIn.Result) async throws -> SignIn {
+        struct Body: Encodable { let code: String; let nonce: String; let name: String? }
+        return signedIn(with: try await API.call("/v1/auth/apple/finish", body: Body(code: r.proof.code, nonce: r.proof.nonce, name: r.name), token: nil))
     }
 
     private func signedIn(with reply: LoginReply) -> SignIn {
@@ -104,7 +114,7 @@ final class Account {
     }
 
     /// How this account can be opened; a server from before Google sign-in only knows passwords.
-    struct Ways: Decodable, Equatable { let password: Bool; let google: Bool }
+    struct Ways: Decodable, Equatable { let password: Bool; let google: Bool; var apple: Bool? = nil }
     func signInWays() async -> Ways {
         (try? await API.call("/v1/me/sign-in", token: session?.token) as Ways) ?? Ways(password: true, google: false)
     }
@@ -114,6 +124,14 @@ final class Account {
         struct Body: Encodable { let google: GoogleSignIn.Proof; let confirm: String }
         struct Reply: Decodable { let ok: Bool? }
         let _: Reply = try await API.call("/v1/me/delete", body: Body(google: google, confirm: confirm), token: session?.token)
+        set(nil)
+    }
+
+    /// The same with a fresh Apple sign-in; the server also ends the sign-in at Apple (#232).
+    func deleteAccount(apple: AppleSignIn.Proof, confirm: String) async throws {
+        struct Body: Encodable { let apple: AppleSignIn.Proof; let confirm: String }
+        struct Reply: Decodable { let ok: Bool? }
+        let _: Reply = try await API.call("/v1/me/delete", body: Body(apple: apple, confirm: confirm), token: session?.token)
         set(nil)
     }
 

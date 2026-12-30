@@ -9,7 +9,7 @@ import UIKit
 struct Scene3DTests {
     private func sampleEnergies() throws -> [Float] {
         let visuals = LiveVisuals()
-        let clip = try BirdNETClassifierTests().sampleWindow()
+        let clip = try Fixture.sampleWindow()
         for start in stride(from: 0, to: 60_000, by: 4096) { visuals.push(Array(clip[start..<min(clip.count, start + 4096)])) }
         return Scene3D.bandEnergies(columnDb: visuals.latestColumnDb, topDb: visuals.spectrumTopDb)
     }

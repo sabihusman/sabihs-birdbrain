@@ -1,9 +1,11 @@
 import { describeApiError, type ApiClient } from '../../api/client';
-import { describeRegion, isNearbyQuestion, regionFor, shapeAskRequest } from '../../geo/region';
+import { canManageUsers } from '../../app/access';
+import { describeRegion, isNearbyQuestion, regionFor } from '../../geo/region';
 import type { GeoLocation } from '../../model/geo';
 import type { Species } from '../../model/labels';
 import { creditsFor } from '../credits';
 import { el } from '../dom';
+import { ASK_LIMIT_TEXT, askLeftText, sendQuestion, withAskConsent, type AskBirds } from './ask-common';
 import { answerCredits } from './source-credit';
 
 const MAX_QUESTION = 500;
@@ -14,7 +16,7 @@ const MAX_QUESTION = 500;
  * the region code derived from it, and for nearby questions the position
  * rounded to 0.1°, ever leave the device (src/geo/region.ts).
  */
-export function askBox(api: ApiClient, species: Species, location: () => GeoLocation | null = () => null): { el: HTMLElement; dispose: () => void } {
+export function askBox(api: ApiClient, birds: AskBirds, species: Species, location: () => GeoLocation | null = () => null): { el: HTMLElement; dispose: () => void } {
   const root = el('section', { class: 'card', 'data-testid': 'ask-box' });
 
   const render = () => {
@@ -51,6 +53,7 @@ export function askBox(api: ApiClient, species: Species, location: () => GeoLoca
       el('div', { class: 'row between' }, counter, ask),
       answer,
       el('p', { class: 'small muted' }, 'AI answers can be wrong. Sources: Wikipedia (biology), NatureServe (conservation status), eBird (sightings, last 30 days). Each fact names its source; check the links.'),
+      canManageUsers(user) ? null : el('p', { class: 'small muted', 'data-testid': 'ask-limit' }, ASK_LIMIT_TEXT),
       sent,
     );
     form.addEventListener('submit', async (e) => {
@@ -60,8 +63,7 @@ export function askBox(api: ApiClient, species: Species, location: () => GeoLoca
       ask.disabled = true;
       answer.replaceChildren(el('p', { class: 'muted' }, 'Thinking…'));
       try {
-        const req = shapeAskRequest(species.scientific, q, location());
-        const res = await api.ask(req.species, req.question, { region: req.region, near: req.near });
+        const res = await sendQuestion(api, birds, species, q, location());
         const p = el('p', null);
         p.textContent = res.answer; // plain text only
         const cites = res.citations ?? [];
@@ -73,13 +75,19 @@ export function askBox(api: ApiClient, species: Species, location: () => GeoLoca
         // Credit eBird and NatureServe only when this answer used them (DECISIONS.md #66); Wikipedia keeps its link above.
         const credit = answerCredits(creditsFor(res.sources));
         answer.replaceChildren(p, ...(citeLine ? [citeLine] : []), sourceLine, ...(credit ? [credit] : []));
+        const left = askLeftText(res.left);
+        if (left) answer.append(el('p', { class: 'small', 'data-testid': 'ask-left' }, left));
       } catch (err) {
         answer.replaceChildren(el('p', { class: 'notice error' }, describeApiError(err)));
       } finally {
         ask.disabled = false;
       }
     });
-    root.append(form);
+    // The bird was just heard in this recording, so only the yes to the AI company is asked (DECISIONS.md #229). A sound
+    // still being saved is not on the list yet; `sendQuestion` sends the list and tries again.
+    const slot = el('div', { class: 'stack' });
+    root.append(slot);
+    void withAskConsent(api, slot, () => slot.replaceChildren(form));
   };
 
   render();

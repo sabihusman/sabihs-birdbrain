@@ -1,0 +1,22 @@
+/* privacy.html and support.html: plain pages that work without JavaScript. Colours mirror src/styles.css. */
+:root { color-scheme: dark; --page: #121A17; --card: #1A2420; --line: #2A3833; --text: #E4EDE8; --muted: #93A39C; --accent: #5FCB97; --focus: #E8B36A; }
+:root[data-theme="light"] { color-scheme: light; --page: #F4ECDA; --card: #FBF6EC; --line: #E3D9C2; --text: #24302A; --muted: #5F665C; --accent: #2F5A48; --focus: #8F5614; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text); font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-wrap: anywhere; -webkit-text-size-adjust: 100%; }
+header, main, footer { max-width: 44rem; margin: 0 auto; padding: 16px max(20px, env(safe-area-inset-right, 0px)) 16px max(20px, env(safe-area-inset-left, 0px)); }
+header { padding-top: calc(16px + env(safe-area-inset-top, 0px)); }
+.home { display: inline-flex; align-items: center; gap: 12px; min-height: 44px; color: var(--text); font-weight: 650; text-decoration: none; }
+.home img { border-radius: 10px; }
+h1 { margin: 0 0 4px; font-size: 32px; line-height: 1.2; }
+h2 { margin: 32px 0 8px; font-size: 20px; line-height: 1.3; }
+p { margin: 0 0 12px; }
+ul { margin: 0 0 12px; padding-left: 22px; }
+li { margin-bottom: 8px; }
+a { color: var(--accent); text-underline-offset: 3px; }
+a:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
+.muted { color: var(--muted); }
+.card { margin: 20px 0; padding: 20px; background: var(--card); border: 1px solid var(--line); border-radius: 20px; }
+.card h2 { margin-top: 0; }
+.card > :last-child { margin-bottom: 0; }
+footer { display: flex; flex-wrap: wrap; gap: 4px 24px; padding-bottom: calc(32px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); }
+footer a { display: inline-flex; align-items: center; min-height: 44px; }

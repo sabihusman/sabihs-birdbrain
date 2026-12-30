@@ -7,7 +7,7 @@ import Testing
 @MainActor
 struct LiveVisualsRenderTests {
     @Test func drawsFromTheSampleClip() throws {
-        let clip = try BirdNETClassifierTests().sampleWindow()
+        let clip = try Fixture.sampleWindow()
         let visuals = LiveVisuals()
         // 9 s of sound: the clip three times, in tap-sized chunks.
         for _ in 0..<3 { for start in stride(from: 0, to: clip.count, by: 4096) { visuals.push(Array(clip[start..<min(clip.count, start + 4096)])) } }

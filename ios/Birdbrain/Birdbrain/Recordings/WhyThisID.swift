@@ -32,7 +32,7 @@ final class WhyRunner {
         get { UserDefaults.standard.object(forKey: perPassKey) as? Double }
         set { UserDefaults.standard.set(newValue, forKey: perPassKey) }
     }
-    private static var perPassKey: String { "birdbrain.why.perPassMs.\(BirdModelHost.shared.choice.rawValue)" }
+    private static let perPassKey = "birdbrain.why.perPassMs.v3.0"
 
     final class StopFlag: @unchecked Sendable {
         private let lock = NSLock()

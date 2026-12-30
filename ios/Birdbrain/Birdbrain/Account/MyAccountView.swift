@@ -192,10 +192,15 @@ struct DeleteAccountView: View {
                         if ways.password { SecureField("Your password", text: $password).textContentType(.password) }
                         TextField("Type DELETE to confirm", text: $word)
                             .textInputAutocapitalization(.characters).autocorrectionDisabled()
-                        Button("Delete my account permanently", role: .destructive) { Task { await delete() } }
-                            .disabled(busy || (ways.password && password.isEmpty) || word.trimmingCharacters(in: .whitespaces).isEmpty)
+                        if !ways.password && ways.apple == true {
+                            AppleButton { r in Task { await delete(apple: r) } }
+                                .disabled(busy || word.trimmingCharacters(in: .whitespaces) != "DELETE")
+                        } else {
+                            Button("Delete my account permanently", role: .destructive) { Task { await delete() } }
+                                .disabled(busy || (ways.password && password.isEmpty) || word.trimmingCharacters(in: .whitespaces).isEmpty)
+                        }
                     } footer: {
-                        if !ways.password { Text("You sign in with Google, so Google asks once more that it is you. Then the account is deleted.") }
+                        if !ways.password { Text("You sign in with \(ways.apple == true ? "Apple, so Apple" : "Google, so Google") asks once more that it is you. Then the account is deleted.") }
                     }
                     if let error { Section { Text(error).foregroundStyle(palette.error) } }
                 }
@@ -205,6 +210,20 @@ struct DeleteAccountView: View {
         .themedList()
         .navigationTitle("Delete my account")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func delete(apple result: Result<AppleSignIn.Result?, Error>) async {
+        busy = true
+        error = nil
+        defer { busy = false }
+        do {
+            guard let r = try result.get() else { return }
+            try await account.deleteAccount(apple: r.proof, confirm: "DELETE")
+            FriendsModel.shared.signedOut()
+            deleted = true
+        } catch {
+            self.error = error.localizedDescription
+        }
     }
 
     private func delete() async {

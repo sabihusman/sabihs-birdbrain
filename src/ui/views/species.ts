@@ -239,7 +239,7 @@ export function speciesDetailView(ctx: ViewContext, scientific: string, opts: { 
     }
     const color = speciesColor(sp.scientific);
     // "Ask" sits on the bird's picture and opens the chat sheet, as on Listen's cards (DECISIONS.md #208).
-    const about = aboutBird(sp, { onAsk: () => openAskSheet(ctx.api, sp, () => controller.location.get().location) });
+    const about = aboutBird(sp, { onAsk: () => openAskSheet(ctx.api, ctx.sharing, sp, () => controller.location.get().location) });
     disposers.push(about.dispose);
     const idCard = speciesIdCard(ctx, sp);
     disposers.push(idCard.dispose);

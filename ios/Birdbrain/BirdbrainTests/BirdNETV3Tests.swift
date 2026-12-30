@@ -9,7 +9,7 @@ struct BirdNETV3Tests {
     /// Its own instance: a classifier is used from one thread at a time.
     static let classifier: BirdNETV3Classifier? = try? BirdNETV3Classifier()
 
-    private func sampleWindow() throws -> [Float] { try BirdNETClassifierTests().sampleWindow() }
+    private func sampleWindow() throws -> [Float] { try Fixture.sampleWindow() }
 
     @Test func theModelIsInTheApp() throws {
         let c = try #require(Self.classifier, "run ios/scripts/fetch-models.sh first")

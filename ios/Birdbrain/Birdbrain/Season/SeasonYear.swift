@@ -169,7 +169,7 @@ final class SeasonModel {
             }
             guard host.tag == tag, scores.allSatisfy({ $0.count == scores[0].count }) else { throw CancellationError() }
             let species = model.species, all = scores
-            let level = tag == "v2.4" ? TreeOfVoices.likelyV24 : TreeOfVoices.likely
+            let level = TreeOfVoices.likely
             let built = await Task.detached { SeasonYear.build(all, species: species, level: level, rename: { BirdNames.v3($0) }) }.value
             try Task.checkCancellation()
             (year, place, self.tag) = (built, here, tag)

@@ -31,9 +31,6 @@ struct LocationBannerTests {
 /// Birds the location model does not expect are held back, not lost (the web app's #93).
 @Suite(.serialized)
 struct NotUsualHereTests {
-    /// Its own instance: a classifier is used from one thread at a time, and other suites run alongside.
-    static let classifier: BirdNETClassifier? = try? BirdNETClassifier()
-
     @Test func strongMatchesOutOfRangeAreHeldBackNotDropped() {
         let species = [
             Species(index: 0, scientific: "Turdus merula", common: "Eurasian Blackbird"),
@@ -45,32 +42,5 @@ struct NotUsualHereTests {
         let held = Detections.selected(ranked, applyLocation: false).filter { !$0.inRange }
         #expect(shown.map(\.species.common) == ["American Robin"])
         #expect(held.map(\.species.common) == ["Eurasian Blackbird"])
-    }
-
-    /// The whole path: the sample clip through the audio model, filtered for a place and week, gives the same birds
-    /// shown and held back as the web app's scores do (web-sample-scores.tsv, web-geo-scores.tsv).
-    @Test(arguments: [
-        // Berlin in October: the web app keeps Common Redpoll (location 0.046) and holds back Lesser Redpoll (0.021).
-        (52.5, 13.4, 42, ["Common Redpoll"], ["Lesser Redpoll"]),
-        // Ithaca in May: neither redpoll is expected.
-        (42.44, -76.5, 20, [], ["Lesser Redpoll", "Common Redpoll"]),
-        // Ithaca all year: Common Redpoll winters there (0.17).
-        (42.44, -76.5, -1, ["Common Redpoll"], ["Lesser Redpoll"]),
-    ])
-    func sampleClipFilteredLikeTheWebApp(lat: Double, lon: Double, week: Int, shown: [String], held: [String]) throws {
-        let c = try #require(Self.classifier)
-        let window = try BirdNETClassifierTests().sampleWindow()
-        let ranked = Detections.ranked(try c.confidences(for: window), species: c.species,
-                                       location: try c.locationConfidences(latitude: lat, longitude: lon, week: week))
-        #expect(Detections.selected(ranked).map(\.species.common) == shown)
-        #expect(Detections.selected(ranked, applyLocation: false).filter { !$0.inRange }.map(\.species.common) == held)
-
-        // And the web app's own scores give the same split.
-        let webAudio = try Fixture.rows("web-sample-scores").map { Float($0[1])! }
-        let webRow = try #require(try Fixture.rows("web-geo-scores").first {
-            Double($0[0]) == lat && Double($0[1]) == lon && Int($0[2]) == week })
-        let webRanked = Detections.ranked(webAudio, species: c.species,
-                                          location: webRow[3].split(separator: ",").map { Float($0)! })
-        #expect(Detections.selected(webRanked).map(\.species.common) == shown)
     }
 }

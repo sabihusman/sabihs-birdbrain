@@ -1,7 +1,8 @@
-import { describeApiError, type Friend, type FriendInvite } from '../../api/client';
+import { describeApiError, type BlockedPerson, type Friend, type FriendInvite, type ReportReason } from '../../api/client';
 import { SHARING_CONSENT_TEXT } from '../../species/sharing';
 import type { ViewContext } from '../app';
 import { el, fmtDate } from '../dom';
+import { askChoice } from './choice-sheet';
 import { switchRow } from './rows';
 
 /**
@@ -35,12 +36,61 @@ export function friendShareNotice(name: string, on: boolean): string {
   return on ? `${name} can see your species list again.` : `${name} no longer sees your list (you still see theirs).`;
 }
 
+/** What blocking does, before it is done (DECISIONS.md #230). */
+export function blockLines(name: string): string[] {
+  return [`${name} won’t be your friend, and neither of you can invite the other or see the other’s birds. They aren’t told.`, 'A report also goes to Sabih, who can close the account. It includes both names and email addresses, and the reason.'];
+}
+
+const REPORTS: ReadonlyArray<{ id: ReportReason; label: string }> = [
+  { id: 'name', label: 'Block and report: offensive name' },
+  { id: 'unwanted', label: 'Block and report: unwanted contact' },
+  { id: 'other', label: 'Block and report: something else' },
+];
+
 export function friendsPanel(ctx: ViewContext): { el: HTMLElement; consent: HTMLElement[]; dispose: () => void; sharingChanged: () => void } {
   const { api, friends: cache, notify } = ctx;
   const root = el('div', { class: 'stack friends-panel', 'data-testid': 'friends' });
   const invitesBox = el('div', { class: 'stack', 'data-testid': 'friend-invites' });
   const friendsBox = el('div', { class: 'stack', 'data-testid': 'friend-list' });
+  const blockedBox = el('div', { class: 'stack', 'data-testid': 'blocked-list' });
   const status = el('div', { class: 'small muted', role: 'status' }, '');
+
+  /** "Block or report" beside a friend or an invite: asks which, then does it. */
+  const blockButton = (kind: 'friend' | 'invite', id: string, name: string) => {
+    const b = el('button', { class: 'btn small', type: 'button', 'aria-label': `Block or report ${name}`, 'data-testid': 'friend-block' }, 'Block or report');
+    b.addEventListener('click', () =>
+      void run(async () => {
+        const choice = await askChoice({ title: `Block ${name}?`, lines: blockLines(name), choices: [{ id: 'block', label: 'Block', tone: 'danger' }, ...REPORTS.map((r) => ({ ...r, tone: 'danger' as const })), { id: 'cancel', label: 'Cancel', tone: 'plain' }], testid: 'block-sheet' });
+        if (choice === null || choice === 'cancel') return;
+        const report = REPORTS.find((r) => r.id === choice)?.id;
+        try {
+          await api.block(kind, id, report);
+          notify({ kind: 'info', text: report ? `${name} is blocked, and your report was sent.` : `${name} is blocked.` });
+        } finally {
+          await load();
+          void cache.refresh();
+        }
+      }),
+    );
+    return b;
+  };
+
+  const renderBlocked = (list: BlockedPerson[]) => {
+    blockedBox.replaceChildren();
+    if (list.length === 0) return;
+    blockedBox.append(el('h3', null, 'Blocked'));
+    for (const p of list) {
+      const unblock = el('button', { class: 'btn small', type: 'button', 'aria-label': `Unblock ${p.name}`, 'data-testid': 'friend-unblock' }, 'Unblock');
+      unblock.addEventListener('click', () =>
+        void run(async () => {
+          await api.unblock(p.id);
+          notify({ kind: 'info', text: `${p.name} is unblocked. To be friends again, one of you sends an invite.` });
+          await load();
+        }),
+      );
+      blockedBox.append(el('div', { class: 'friend-row', 'data-testid': 'blocked' }, el('div', { class: 'friend-name' }, el('strong', null, p.name)), unblock));
+    }
+  };
   let busy = false;
 
   const run = async (fn: () => Promise<void>) => {
@@ -62,7 +112,7 @@ export function friendsPanel(ctx: ViewContext): { el: HTMLElement; consent: HTML
     for (const inv of invites) {
       const accept = el('button', { class: 'btn small primary', type: 'button' }, 'Accept');
       const decline = el('button', { class: 'btn small', type: 'button' }, 'Decline');
-      const row = el('div', { class: 'friend-row', 'data-testid': 'friend-invite' }, el('div', { class: 'friend-name' }, el('strong', null, inv.fromName), el('div', { class: 'small muted' }, `invited you · expires ${fmtDate(inv.expiresAt)}`)), el('div', { class: 'row' }, accept, decline));
+      const row = el('div', { class: 'friend-row', 'data-testid': 'friend-invite' }, el('div', { class: 'friend-name' }, el('strong', null, inv.fromName), el('div', { class: 'small muted' }, `invited you · expires ${fmtDate(inv.expiresAt)}`)), el('div', { class: 'row' }, accept, decline, blockButton('invite', inv.id, inv.fromName)));
       const respond = (action: 'accept' | 'decline') =>
         run(async () => {
           accept.disabled = decline.disabled = true;
@@ -117,7 +167,7 @@ export function friendsPanel(ctx: ViewContext): { el: HTMLElement; consent: HTML
           { class: 'friend-row', 'data-testid': 'friend' },
           el('div', { class: 'friend-name' }, el('strong', null, f.name), el('div', { class: 'small muted' }, `friends since ${fmtDate(f.since)}`)),
           el('label', { class: 'friend-share' }, el('span', { class: 'small' }, `Share with ${f.name}`), share),
-          remove,
+          el('div', { class: 'row' }, remove, blockButton('friend', f.id, f.name)),
         ),
       );
     }
@@ -128,6 +178,7 @@ export function friendsPanel(ctx: ViewContext): { el: HTMLElement; consent: HTML
       const res = await api.listFriends();
       renderInvites(res.invites);
       renderFriends(res.friends);
+      renderBlocked(res.blocked ?? []);
       status.textContent = '';
     } catch (e) {
       status.textContent = `Could not load your friends: ${describeApiError(e)}`;
@@ -162,6 +213,7 @@ export function friendsPanel(ctx: ViewContext): { el: HTMLElement; consent: HTML
   root.append(
     invitesBox,
     friendsBox,
+    blockedBox,
     inviteForm,
     status,
   );

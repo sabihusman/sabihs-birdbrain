@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 /// "Ask" on a bird's picture (DECISIONS.md #175): a translucent button on the result card's photo opens this sheet,
@@ -11,6 +12,10 @@ struct AskSheet: View {
     @State private var turns: [Turn] = []
     @State private var busy = false
     @FocusState private var typing: Bool
+    /// What comes before the questions (#229): the bird has to be found, then the yes to the AI company.
+    enum Gate: Equatable { case checking, notFound, consent([String]?), open }
+    @State private var gate = Gate.checking
+    @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
 
@@ -44,8 +49,17 @@ struct AskSheet: View {
                     VStack(alignment: .leading, spacing: Metrics.s3) {
                         if !canAsk {
                             locked
-                        } else if turns.isEmpty {
-                            intro
+                        } else {
+                            switch gate {
+                            case .checking: ProgressView()
+                            case .notFound: Text(AskRules.notFoundText(species.common)).foregroundStyle(palette.text)
+                            case .consent(let services):
+                                AskConsentCard(services: services, allow: {
+                                    if let id = account.user?.id, let services { AskRules.give(id, services: services) }
+                                    gate = .open
+                                }, refuse: { dismiss() })
+                            case .open: if turns.isEmpty { intro }
+                            }
                         }
                         ForEach(turns) { turn in
                             bubble(turn).id(turn.id)
@@ -59,9 +73,18 @@ struct AskSheet: View {
                 }
                 .onChange(of: turns.count) { withAnimation { proxy.scrollTo(turns.last?.id, anchor: .top) } }
             }
-            if canAsk { composer }
+            if canAsk && gate == .open { composer }
         }
         .background(palette.page)
+        .task { await check() }
+    }
+
+    private func check() async {
+        guard !demo else { gate = .open; return }
+        guard canAsk, let user = account.user, gate == .checking else { return }
+        guard user.role == "admin" || AskRules.hasFound(species, friends: .shared, context: context) else { gate = .notFound; return }
+        let services = await AskRules.services()
+        gate = AskRules.needsConsent(user.id, services: services) ? .consent(services) : .open
     }
 
     private var header: some View {
@@ -93,6 +116,7 @@ struct AskSheet: View {
             }
             Text("Ask anything about this bird. Answers come from Wikipedia, NatureServe and eBird, and name their sources.")
                 .font(.subheadline).foregroundStyle(palette.muted)
+            if account.user?.role != "admin" { Text(AskRules.limitText).font(.subheadline).foregroundStyle(palette.muted) }
             ForEach(suggestions, id: \.self) { s in
                 Button { ask(s) } label: {
                     Text(s).font(.subheadline).foregroundStyle(palette.text)
@@ -145,6 +169,7 @@ struct AskSheet: View {
                         ForEach(sources, id: \.url) { s in if let u = URL(string: s.url) { Link(s.name, destination: u) } }
                     }
                     .font(.caption).foregroundStyle(palette.muted)
+                    if let left = AskRules.leftText(a.left) { Text(left).font(.footnote).foregroundStyle(palette.text) }
                 }
                 .padding(.horizontal, 14).padding(.vertical, 10)
                 .background(RoundedRectangle(cornerRadius: 18).fill(palette.card))
@@ -203,8 +228,9 @@ struct AskSheet: View {
                 return
             }
             do {
-                turns[i].answer = try await account.ask(AskRegion.shape(species: species.scientific, question: q,
-                                                                         latitude: position?.0, longitude: position?.1))
+                turns[i].answer = try await AskRules.send(AskRegion.shape(species: species.scientific, question: q,
+                                                                          latitude: position?.0, longitude: position?.1),
+                                                          account: account, friends: .shared, context: context)
             } catch {
                 turns[i].error = error.localizedDescription
             }

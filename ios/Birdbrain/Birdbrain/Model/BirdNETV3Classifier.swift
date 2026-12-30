@@ -10,6 +10,16 @@ nonisolated protocol BirdClassifier: AnyObject, Sendable {
     func locationConfidences(latitude: Double, longitude: Double, week: Int) throws -> [Float]
 }
 
+/// A model file is not in the app: the build was made without them.
+nonisolated enum ModelLoadError: LocalizedError {
+    case missing(String)
+    var errorDescription: String? {
+        switch self {
+        case .missing(let name): "The bird model is not in the app (\(name)). Run ios/scripts/fetch-models.sh, then build again."
+        }
+    }
+}
+
 /// BirdNET+ V3.0 on the iPhone (DECISIONS.md #151): the web app's model files (Zenodo record 24362980, version
 /// 3.0.1) through Microsoft's ONNX Runtime 1.31.1, as the web app's `V3Runner` (`src/model/v3-runner.ts`) runs them.
 ///
@@ -39,7 +49,7 @@ nonisolated final class BirdNETV3Classifier: BirdClassifier, @unchecked Sendable
     init(bundle: Bundle = .main, threads: Int = 2, device: OnnxSession.Device = .cpu) throws {
         func path(_ name: String, _ type: String) throws -> String {
             guard let p = bundle.path(forResource: name, ofType: type) else {
-                throw BirdNETClassifier.LoadError.missing("\(name).\(type)")
+                throw ModelLoadError.missing("\(name).\(type)")
             }
             return p
         }

@@ -7,7 +7,8 @@ import { USAGE_NEVER_SENT } from './privacy-card';
  * What the server keeps and where data goes. Written from the code, not from memory:
  * server/src/db.ts and auth.ts (tables), app.ts (what each route accepts), ask.ts /
  * natureserve.ts / ebird.ts (what leaves the server), src/storage/db.ts (what stays on
- * the device), src/geo/geocode.ts (what the Map tab's Places view sends to Nominatim). Keep it in step with them.
+ * the device), src/geo/geocode.ts (what the Map tab's Places view sends to Nominatim). Keep it in step with them,
+ * and public/privacy.html (the policy, DECISIONS.md #228) in step with this.
  *
  * The facts are grouped so they fit a phone behind one collapsed section; nothing was
  * dropped or softened when they moved out of the single paragraph. WHAT_WE_STORE_TEXT
@@ -33,7 +34,9 @@ export function whatWeStoreGroups(services: string[] | null): WhatWeStoreGroup[]
       'With an account: your email, password (hashed, unreadable), display name and sign-in sessions.',
       // server/src/google-sign-in.ts (DECISIONS.md #227): Google's tokens are not kept.
       'If you choose Continue with Google: your email, name and Google account number instead of a password. Google learns that you use Birdbrain, nothing else.',
-      'Sign-in codes (hashed, for minutes), reset links (hashed, 1 hour), friends, open invites and a daily question count.',
+      // server/src/apple-sign-in.ts (DECISIONS.md #232): the refresh token is kept only to revoke the sign-in on deletion.
+      'If you use Sign in with Apple in the iPhone app: your name, the email you share (Apple can hide yours), Apple’s number for you, and a token that only ends the sign-in when you delete your account.',
+      'Sign-in codes (hashed, for minutes), reset links (hashed, 1 hour), friends, open invites, people you blocked and a daily question count.',
       'Inviting someone without an account: a hashed copy of their address, up to 30 days, so they aren’t emailed twice.',
       // DECISIONS.md #139: server/src/bird-list.ts (bird_device, device_bird).
       'As a member: your bird list, so it is the same on all your devices. Per device, each bird’s name, the last day you spotted it there, and the device’s name (such as “iPhone · Safari”).',

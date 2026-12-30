@@ -1,4 +1,5 @@
 import AuthenticationServices
+import SwiftData
 import SwiftUI
 
 /// Sign in, create an account, the emailed code and a forgotten password (DECISIONS.md #159), with the web app's
@@ -24,8 +25,8 @@ struct SignInSheet: View {
     @State private var busy = false
     @State private var message: String?
     @State private var error: String?
-    /// The server offers "Continue with Google" (#227).
-    @State private var google = false
+    /// The server offers "Continue with Google" (#227) and "Sign in with Apple" (#232).
+    @State private var offered = GoogleSignIn.Offered()
     @Environment(\.webAuthenticationSession) private var web
 
     var body: some View {
@@ -43,7 +44,22 @@ struct SignInSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             .disabled(busy)
-            .task { google = await GoogleSignIn.isOffered() }
+            .task { offered = await GoogleSignIn.offered() }
+        }
+    }
+
+    private func continueWithApple(_ result: Result<AppleSignIn.Result?, Error>) async {
+        busy = true
+        error = nil
+        defer { busy = false }
+        do {
+            guard let r = try result.get() else { return } // closed the sheet
+            switch try await account.finishApple(r) {
+            case .signedIn: dismiss()
+            case .needsCode(let c): challenge = c
+            }
+        } catch {
+            self.error = error.localizedDescription
         }
     }
 
@@ -84,20 +100,24 @@ struct SignInSheet: View {
             case .forgot: Text("If the address has an account, a link to set a new password arrives by email. It opens the web app.")
             }
         }
-        if google && mode != .forgot {
+        if (offered.google || offered.apple == true) && mode != .forgot {
             Section {
-                GoogleButton { Task { await continueWithGoogle() } }
-                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+                VStack(spacing: 10) {
+                    if offered.apple == true { AppleButton { r in Task { await continueWithApple(r) } } }
+                    if offered.google { GoogleButton { Task { await continueWithGoogle() } } }
+                }
+                .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             } header: {
                 Text("Or")
             } footer: {
-                Text("No password needed. Google learns that you use Birdbrain, nothing about your birds. A new account still waits for Sabih’s approval.")
+                Text("No password needed. \(offered.google && offered.apple == true ? "Apple or Google" : offered.google ? "Google" : "Apple") learns that you use Birdbrain, nothing about your birds. A new account still waits for Sabih’s approval.")
             }
         }
         Section {
             if mode != .signIn { Button("I have an account: sign in") { switchTo(.signIn) } }
             if mode != .create { Button("Create an account") { switchTo(.create) } }
             if mode != .forgot { Button("Forgot your password?") { switchTo(.forgot) } }
+            Link("Privacy policy", destination: PublicPages.privacy)
         }
     }
 
@@ -186,6 +206,7 @@ struct AccountSection: View {
                 }
                 if account.isApproved {
                     NavigationLink("Friends and sharing") { FriendsView() }
+                    AskConsentToggle(userId: user.id).id(user.id)
                 }
             } else {
                 Button("Sign in or create an account") { signingIn = true }
@@ -218,6 +239,11 @@ struct AskBox: View {
     @State private var question = ""
     @State private var busy = false
     @State private var answer: API.Answer?
+    /// The yes to the AI company (#229). The bird was just heard in this recording, so nothing else is asked.
+    @State private var allowed: Bool?
+    @State private var services: [String]?
+    @State private var refused = false
+    @Environment(\.modelContext) private var context
     @State private var error: String?
     @Environment(\.palette) private var palette
 
@@ -233,6 +259,14 @@ struct AskBox: View {
                 Text(account.user?.status == "pending" ? "Questions unlock once Sabih approves your account."
                                                        : "Your account cannot use member features.")
                     .font(.subheadline).foregroundStyle(palette.muted)
+            } else if allowed != true {
+                if allowed == nil { ProgressView().task { await check() } } else {
+                    AskConsentCard(services: services, allow: {
+                        if let id = account.user?.id, let services { AskRules.give(id, services: services) }
+                        allowed = true
+                    }, refuse: { refused = true })
+                    if refused { Text("Nothing was sent. Questions stay off until you allow them.").font(.footnote).foregroundStyle(palette.muted) }
+                }
             } else {
                 TextField("Ask about the \(species.common)", text: $question, axis: .vertical)
                     .lineLimit(2...5)
@@ -247,6 +281,7 @@ struct AskBox: View {
                 if let a = answer { answerView(a) }
                 Text("AI answers can be wrong. Sources: Wikipedia (biology), NatureServe (conservation status), eBird (sightings, last 30 days). Each fact names its source; check the links.")
                     .font(.caption).foregroundStyle(palette.muted)
+                if account.user?.role != "admin" { Text(AskRules.limitText).font(.caption).foregroundStyle(palette.muted) }
                 Text(sentNote).font(.caption).foregroundStyle(palette.muted)
             }
         }
@@ -268,6 +303,7 @@ struct AskBox: View {
             if a.context == "summary" { Text("(Wikipedia summary only)") }
         }
         .font(.caption)
+        if let left = AskRules.leftText(a.left) { Text(left).font(.footnote) }
     }
 
     private var position: (Double, Double)? {
@@ -284,14 +320,21 @@ struct AskBox: View {
             + (nearby ? " and your position to ~10 km. Nothing else." : ". “Near me” questions add your position (~10 km) when location is on.")
     }
 
+    private func check() async {
+        guard let user = account.user else { return }
+        services = await AskRules.services()
+        allowed = !AskRules.needsConsent(user.id, services: services)
+    }
+
     private func send() async {
         busy = true
         error = nil
         defer { busy = false }
         let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
-            answer = try await account.ask(AskRegion.shape(species: species.scientific, question: q,
-                                                            latitude: position?.0, longitude: position?.1))
+            answer = try await AskRules.send(AskRegion.shape(species: species.scientific, question: q,
+                                                              latitude: position?.0, longitude: position?.1),
+                                             account: account, friends: .shared, context: context)
         } catch {
             self.error = error.localizedDescription
         }

@@ -134,14 +134,6 @@ struct SettingsView: View {
 
     private var detection: some View {
         Section {
-            Picker("Bird model", selection: Binding(get: { settings.birdModel }, set: { pick in
-                settings.birdModel = pick
-                BirdModelHost.shared.use(pick)
-                Task { _ = try? await BirdModelHost.shared.load() }
-            })) {
-                ForEach(BirdModelChoice.allCases) { Text($0.name).tag($0) }
-            }
-            .disabled(listen?.isActive == true || listen?.state == .paused)
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
                     Text("Confidence threshold")
@@ -178,9 +170,7 @@ struct SettingsView: View {
         } header: {
             Text("Detection")
         } footer: {
-            Text(settings.birdModel.summary + ". "
-                 + (listen?.isActive == true || listen?.state == .paused ? "Stop listening to change the model. " : "")
-                 + "Non-bird classes: dog, engine, siren, human voice and similar.")
+            Text("Non-bird classes: dog, engine, siren, human voice and similar.")
         }
     }
 
@@ -218,12 +208,14 @@ struct SettingsView: View {
     private var about: some View {
         Section {
             NavigationLink { HelpView() } label: { Text("How it works") }
-            LabeledContent("Bird identification", value: BirdModelHost.shared.name ?? settings.birdModel.name)
+            Link("Privacy policy", destination: PublicPages.privacy)
+            Link("Support", destination: PublicPages.support)
+            LabeledContent("Bird identification", value: "BirdNET+ V3.0")
             Link("BirdNET (Cornell Lab of Ornithology)", destination: URL(string: "https://birdnet.cornell.edu/")!)
         } header: {
             Text("About and privacy")
         } footer: {
-            Text("Sabih’s Birdbrain · BirdNET+ V3.0 (Apache 2.0) and V2.4 (CC BY-NC-SA 4.0). Audio never leaves this phone. "
+            Text("Sabih’s Birdbrain · BirdNET+ V3.0 (Apache 2.0). Audio never leaves this phone. "
                  + "The iPhone app sends no usage counts. Only what you choose goes to the server: your account, your bird "
                  + "list if you share it, your questions to Ask, and a bird’s name with your rough position when you check eBird.")
         }

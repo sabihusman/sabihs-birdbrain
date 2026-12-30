@@ -38,7 +38,7 @@ struct VizTests {
 
     @Test func spectrogramColumnsAsTheWebApp() throws {
         let e = try expected()
-        let window = try BirdNETClassifierTests().sampleWindow()
+        let window = try Fixture.sampleWindow()
         let spectrum = VizMath.Spectrum()
         for c in e.columns {
             let ours = VizMath.columnDb(mags: spectrum.magnitudes(window[c.offset..<(c.offset + VizMath.fftSize)]), rows: 256)

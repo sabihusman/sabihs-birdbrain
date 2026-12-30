@@ -10,7 +10,7 @@ nonisolated enum Help {
         ("Resample", "Converted to mono at 48 kHz (BirdNET+ V3.0 then works at 32 kHz)."),
         ("Window", "Cut into overlapping 3 s windows so no call falls between them."),
         ("Spectrogram", "Each window becomes two pictures of pitch over time (0–3 kHz, 0.5–15 kHz)."),
-        ("Neural network", "A neural network scores every class it knows (11,725 in BirdNET+ V3.0, 6,522 in V2.4); several can score high."),
+        ("Neural network", "A neural network scores every class it knows (11,725 in BirdNET+ V3.0); several can score high."),
         ("Location & season", "A second model drops species not expected here this week."),
         ("Result", "Anything above your minimum is shown."),
     ]
@@ -38,7 +38,7 @@ struct HelpView: View {
         List {
             Group {
                 Section("How it works") {
-                    para("Your iPhone cuts sound into overlapping 3 s windows and BirdNET (Cornell Lab of Ornithology, Chemnitz University of Technology) identifies each one on the phone: BirdNET+ V3.0, or the smaller BirdNET V2.4 (Settings › Detection › Bird model). Both are in the app, so identifying works without a connection. A second small model uses your location and the week to hold back unlikely species (“Not usual here”).")
+                    para("Your iPhone cuts sound into overlapping 3 s windows and BirdNET (Cornell Lab of Ornithology, Chemnitz University of Technology) identifies each one on the phone with BirdNET+ V3.0. The model is in the app, so identifying works without a connection. A second small model uses your location and the week to hold back unlikely species (“Not usual here”).")
                     para("Nothing is uploaded: sound and sightings stay on this phone. Recordings are saved as 16-bit WAV at 48 kHz.")
                     para("Map › Places groups sightings into areas about 1 km across (a sighting joins an area within 1 km of its centre, or starts one). Their names, and the town on Listen, come from Apple Maps, which is sent only the rounded point (about 100 m for a place, about 1 km for the town). Names are kept for 180 days.")
                     para("In Sightings › Species, ✓ marks birds you’ve spotted and “Spotted by me” lists them. Members see each bird’s clip on its page. Signed-in members see the same ticks on all their devices: only each bird’s name and last day go to the server for that.")
@@ -60,9 +60,10 @@ struct HelpView: View {
                     para("In Settings › Account › My account you set a display name, change your password, and in Friends and sharing invite friends by email, answer invites and choose who sees your list. Members accept there; others get a sign-up link, become friends once Sabih approves them, and choose then whether to share back. 10 invites a day, valid 30 days.")
                     para("Sharing is off until you turn it on. Then only each species’ name and the day you last spotted it are uploaded: no times, places, recordings or counts. Friends see “Spotted by …” on Species and on each species page.")
                     para("Turning sharing off, or deleting your account, removes it from the server at once. Recordings stay on this phone until you delete them (Settings › Storage and export).")
+                    para("“Block or report”, under a friend or an invite, ends it and stops new invites both ways. They aren’t told. A report also goes to Sabih.")
                 }
                 Section("Ask about this bird (members)") {
-                    para("Members tap Ask on a bird’s picture, or ask on its page. The server fetches Wikipedia (biology), NatureServe (conservation status) and eBird (sightings, last 30 days); the answer comes from \(Help.aiServices(services)), using those only, naming each fact’s source and saying when they differ. Cached: Wikipedia 7 days, NatureServe 30, eBird 1 hour.")
+                    para("Members tap Ask on a bird’s picture, or ask on a recording’s page: 3 questions a day, about birds you’ve found. It starts only after you allow it, and Settings › Account can take that back. The server fetches Wikipedia (biology), NatureServe (conservation status) and eBird (sightings, last 30 days); the answer comes from \(Help.aiServices(services)), using those only, naming each fact’s source and saying when they differ. Cached: Wikipedia 7 days, NatureServe 30, eBird 1 hour.")
                     para("Sent: the species, your question and your state/province (US-IA, US-IL, US-WA, CA-AB, CA-ON, else “none”). “Near me” questions add your position rounded to ~10 km. Nothing else; the note under the box shows exactly what’s sent.")
                 }
                 Section("How sure is it?") {
@@ -74,7 +75,7 @@ struct HelpView: View {
                 }
                 Section("Credits and licences") {
                     Text("BirdNET+ V3.0 model files by Lasseck, Eibl, Klinck and Kahl (Cornell Lab of Ornithology and Chemnitz University of Technology), [Apache 2.0](https://www.apache.org/licenses/LICENSE-2.0); bird names follow the BirdNET+ Taxonomy v0.5, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).")
-                    Text("BirdNET V2.4 models © Stefan Kahl, Cornell Lab of Ornithology and Chemnitz University of Technology, licensed [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (non-commercial). On the iPhone, V3.0 runs on Microsoft’s ONNX Runtime (MIT) and V2.4 on Google’s LiteRT (Apache 2.0).")
+                    Text("BirdNET+ V3.0 runs on Microsoft’s ONNX Runtime (MIT).")
                     Text("App code is MIT licensed. Maps and place names from Apple Maps. Species text and images from Wikipedia and Wikimedia Commons, each under its own licence.")
                     Link("Source code on GitHub", destination: URL(string: "https://github.com/sabihusman/sabihs-birdbrain")!)
                 }
@@ -95,9 +96,6 @@ struct HelpView: View {
 
     /// The AI services by company name, from the server's public list (`GET /v1/ai-services`, #90); kept for offline.
     private func refreshServices() async {
-        struct Answer: Decodable { let services: [String] }
-        if let a: Answer = try? await API.call("/v1/ai-services", token: nil), !a.services.isEmpty {
-            storedServices = a.services.joined(separator: "\n")
-        }
+        _ = await AskRules.services() // stores them for `storedServices`
     }
 }

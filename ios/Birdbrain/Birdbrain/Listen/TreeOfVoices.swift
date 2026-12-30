@@ -5,9 +5,8 @@ import Foundation
 /// location model's scores and today's sightings.
 nonisolated enum TreeOfVoices {
     /// The location model's score from which a bird counts as expected: well above the filter's 3%, which only asks
-    /// "could it be here at all" (central Iowa: 110 birds in late December, 214 in early May). V2.4's location model
-    /// scores the same birds far lower (23 and 76 at 25%), so its line is 5% (68 and 148).
-    static let likely: Float = 0.25, likelyV24: Float = 0.05
+    /// "could it be here at all" (central Iowa: 110 birds in late December, 214 in early May).
+    static let likely: Float = 0.25
     /// Places on the branches, and on the ground under the tree.
     static let branches = 12, ground = 2
 
@@ -120,7 +119,7 @@ nonisolated enum TreeOfVoices {
         return (voices, expected > 0 ? "\(expected) expected." : "Today’s birds.")
     }
 
-    /// Never "100% likely": the model is not a promise. V2.4's low scores are no chance to quote: just "Expected".
+    /// Never "100% likely": the model is not a promise. A low score is no chance to quote: just "Expected".
     static func likelyText(_ chance: Float) -> String {
         if chance < likely { return "Expected here this week." }
         return chance >= 0.995 ? "Over 99% likely here this week." : "\(Int((chance * 100).rounded()))% likely here this week."

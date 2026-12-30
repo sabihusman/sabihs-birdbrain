@@ -13,45 +13,24 @@ final class BirdModelHost {
     /// "BirdNET+ V3.0" once loaded.
     private(set) var name: String?
 
-    /// "v3.0" or "v2.4", as detections record it.
-    var tag: String { name == "BirdNET V2.4" ? "v2.4" : "v3.0" }
-
-    /// The model Settings asks for (#177); a change takes effect at the next load.
-    @ObservationIgnored var choice: BirdModelChoice = AppSettings.shared.birdModel
-
-    /// Switches model: the loaded one is let go, and the next use loads the other (never while Listen is on).
-    func use(_ next: BirdModelChoice) {
-        guard next != choice else { return }
-        choice = next
-        queue.sync { classifier = nil }
-        name = nil
-    }
+    /// The model, as detections record it. The app carries only BirdNET+ V3.0 (DECISIONS.md #231); older sightings can say "v2.4".
+    let tag = "v3.0"
 
     /// The load under way: a second caller waits for it instead of loading the model twice (#216).
-    @ObservationIgnored private var loading: (pick: BirdModelChoice, task: Task<any BirdClassifier, Error>)?
+    @ObservationIgnored private var loading: Task<any BirdClassifier, Error>?
 
-    /// Loads the chosen model once, off the main thread (compiling the models takes a moment).
+    /// Loads the model once, off the main thread (compiling it takes a moment).
     @discardableResult
     func load() async throws -> any BirdClassifier {
         if let classifier { return classifier }
-        let pick = choice
-        let task: Task<any BirdClassifier, Error>
-        if let loading, loading.pick == pick { task = loading.task } else {
-            let queue = queue
-            task = Task {
-                try await withCheckedThrowingContinuation { done in
-                    queue.async {
-                        done.resume(with: Result {
-                            pick == .v3 ? try BirdNETV3Classifier() as any BirdClassifier : try BirdNETClassifier() as any BirdClassifier
-                        })
-                    }
-                }
+        let task = loading ?? Task { [queue] in
+            try await withCheckedThrowingContinuation { done in
+                queue.async { done.resume(with: Result { try BirdNETV3Classifier() as any BirdClassifier }) }
             }
-            loading = (pick, task)
         }
-        defer { if loading?.pick == pick { loading = nil } }
+        loading = task
+        defer { loading = nil }
         let loaded = try await task.value
-        guard pick == choice else { return try await load() } // Settings changed the model meanwhile.
         if let classifier { return classifier }
         classifier = loaded
         name = loaded.name

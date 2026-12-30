@@ -10,7 +10,9 @@ import { foldHint, linkRow } from '../components/rows';
 import { hasDot } from '../../app/whats-new';
 import { accountSection } from './account';
 import { whatWeStoreFold } from '../components/what-we-store';
+import { askConsentRow } from '../components/ask-common';
 import { privacyCard } from '../components/privacy-card';
+import { privacyLink, supportLink } from '../components/public-pages';
 import { pageTitle } from '../components/page-title';
 import { buzz, canVibrate, chime } from '../../app/bird-alert';
 import { flashForBird } from '../components/bird-flash';
@@ -247,8 +249,8 @@ export function settingsView(ctx: ViewContext): View {
     el('section', { class: 'card' }, el('h2', null, 'Storage'), storageText, storageBar, persistText, persistFold, el('div', { class: 'row' }, persistBtn)),
     el('section', { class: 'card' }, el('h2', null, 'Export'), el('div', { class: 'row' }, exportCsv, exportGeo), foldHint('What’s in the file', [el('p', null, 'One row per sighting: times, species, peak confidence, windows, position, recording.')])),
     el('section', { class: 'card' }, el('h2', null, 'Data'), el('div', { class: 'row' }, clearBtn)),
-    privacyCard(settings, ctx.usage),
-    el('section', { class: 'card' }, el('h2', null, 'About'), el('p', null, el('a', { class: 'tap-link', href: '#/help' }, 'How it works')), el('p', { class: 'small muted' }, 'Sabih’s Birdbrain · BirdNET V2.4 (CC BY-NC-SA 4.0) · app code MIT · audio never leaves this device.')),
+    privacyCard(settings, ctx.usage, askConsentRow(ctx.api, (text) => ctx.notify({ kind: 'error', text }))),
+    el('section', { class: 'card' }, el('h2', null, 'About'), el('p', null, el('a', { class: 'tap-link', href: '#/help' }, 'How it works')), el('p', null, privacyLink()), el('p', null, supportLink()), el('p', { class: 'small muted' }, 'Sabih’s Birdbrain · BirdNET V2.4 (CC BY-NC-SA 4.0) · app code MIT · audio never leaves this device.')),
     // Last thing on the page, closed: the full privacy facts are there when wanted and out of the way otherwise.
     whatWeStoreFold(),
   );
