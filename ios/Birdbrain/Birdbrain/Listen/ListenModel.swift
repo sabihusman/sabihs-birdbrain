@@ -163,8 +163,26 @@ final class ListenModel {
             locationConfidences = []
             firstStartDay = .now
         }
+        if ShotDemo.scene == "listen" { showShot() }
         #endif
     }
+
+    #if DEBUG
+    /// The App Store's picture of listening (#234): the state and made-up birds, with the microphone off and nothing saved.
+    private func showShot() {
+        heard = ShotDemo.heard
+        current = heard.prefix(2).map { Detection(species: $0.species, confidence: $0.best, inRange: true) }
+        conditions = Conditions.assess(rmsDb: -32, lowFreqRatio: 0.1)
+        firstStartDay = .now
+        startedAt = .now.addingTimeInterval(-14 * 60 - 8)
+        meter = 0.6
+        state = .listening
+        Task {
+            try? await loadModel()
+            await runFilter(at: CLLocation(latitude: ShotDemo.place.latitude, longitude: ShotDemo.place.longitude))
+        }
+    }
+    #endif
 
     var isActive: Bool { [.starting, .listening, .interrupted].contains(state) }
 

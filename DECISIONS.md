@@ -5800,3 +5800,14 @@ the bird it to make it larger".
   Commons asks for the address or a link; the welcome photo's link moved to How it works.
 - **Pictures on Listen, the map and lists** still open the bird's page, where the large picture is one tap away.
 - **Tests:** `tests/photo-text.test.ts`, one in `e2e/app.spec.ts`, `WikiTests` on the iPhone.
+
+## 234. The App Store's pictures
+
+Dec 30, 2026. Sabih: "Make the screenshots".
+
+- **Taken on Sabih's iPhone, over made-up birds** in Chicago: `-birdbrain.debugShot listen` (or sightings, map, bird, calendar, evidence, night, flyway),
+  debug builds only (`ShotDemo.swift`). The birds live in memory; the phone's own birds, place and sign-in are neither read nor changed, the
+  microphone stays off and the clock is hidden.
+- **Two sets,** 1206 x 2622 and 1320 x 2868, JPEG without transparency, each a short headline over the screen. They are not in git.
+- **Photos keep their credit:** the cardinal's is on both pictures that show it.
+- **The bird calendar is not among them:** it had Barn Swallows in Chicago until mid-December. The location model's year needs a look.

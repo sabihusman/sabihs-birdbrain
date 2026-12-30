@@ -24,11 +24,11 @@ struct NightDemo: View {
         let store = try! SightingStore.inMemory()
         let log = ListenLog(url: URL.temporaryDirectory.appending(path: "night-demo.json"))
         log.deleteAll()
-        let night = Night(eveningOf: .now.addingTimeInterval(-86_400), latitude: 41.7, longitude: -93.7)
+        let night = Night(eveningOf: .now.addingTimeInterval(-86_400), latitude: 41.963, longitude: -87.634)
         let start = night.start.addingTimeInterval(5 * 3600)
         for minute in stride(from: 0.0, to: night.end.timeIntervalSince(start) / 60, by: 0.75) {
             let t = start.addingTimeInterval(minute * 60)
-            log.heard(from: t, to: t.addingTimeInterval(3), session: "demo", night: true, latitude: 41.7, longitude: -93.7,
+            log.heard(from: t, to: t.addingTimeInterval(3), session: "demo", night: true, latitude: 41.963, longitude: -87.634,
                       battery: 0.93 - minute / 2400, charging: false)
         }
         log.stopped(session: "demo", at: night.end)

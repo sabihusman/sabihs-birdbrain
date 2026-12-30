@@ -27,6 +27,9 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
 
     override init() {
         super.init()
+        #if DEBUG
+        if ShotDemo.wanted { picked = ShotDemo.place }
+        #endif
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyKilometer
     }
@@ -63,7 +66,12 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     var isRefused: Bool { [.denied, .restricted].contains(manager.authorizationStatus) }
 
     /// Location is already allowed, so asking for a position shows no question (Listen's status line asks only then, #184).
-    var isAllowed: Bool { [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus) }
+    var isAllowed: Bool {
+        #if DEBUG
+        if ShotDemo.wanted { return false }
+        #endif
+        return [.authorizedWhenInUse, .authorizedAlways].contains(manager.authorizationStatus)
+    }
 
     /// The last place the phone was known to be, the app's or iOS's own, while location is allowed: what the filter works
     /// for until a new fix arrives (#225). Never a sighting's position.
@@ -73,6 +81,9 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     /// `maxAge`: a reading this recent is used as it is (five minutes for Start; a minute for the checks while
     /// listening, #199).
     func currentLocation(maxAge: TimeInterval = 5 * 60) async -> CLLocation? {
+        #if DEBUG
+        if ShotDemo.wanted { return nil }
+        #endif
         if let location, location.timestamp.timeIntervalSinceNow > -maxAge { return location }
         return await withCheckedContinuation { done in
             waiting.append(done)

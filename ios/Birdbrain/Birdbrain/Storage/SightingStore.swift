@@ -12,6 +12,9 @@ final class SightingStore {
 
     /// The app's store on disk.
     static let container: ModelContainer = {
+        #if DEBUG
+        if ShotDemo.wanted { return ShotDemo.container }
+        #endif
         do {
             return try ModelContainer(for: DetectionRecord.self, SightingRecord.self, RecordingRecord.self, SpeciesClipRecord.self)
         } catch {

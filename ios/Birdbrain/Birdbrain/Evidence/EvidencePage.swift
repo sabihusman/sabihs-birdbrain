@@ -244,6 +244,12 @@ private struct ReportsRow: View {
     @State private var signingIn = false
     @Environment(\.palette) private var palette
     private var account: Account { .shared }
+    private var isMember: Bool {
+        #if DEBUG
+        if ShotDemo.wanted { return true } // the App Store's picture (#234)
+        #endif
+        return account.isApproved
+    }
 
     var body: some View {
         if let reports {
@@ -262,7 +268,7 @@ private struct ReportsRow: View {
                         note("Too long ago to check: eBird’s answer covers the last 30 days.")
                     } else if latitude == nil {
                         note("Without a location this can’t be checked.")
-                    } else if !account.isApproved {
+                    } else if !isMember {
                         note(History.lockedNote(History.access(status: account.user?.status), feature: "Checking eBird"))
                         if account.session == nil { Button("Sign in or create an account") { signingIn = true }.foregroundStyle(palette.accent) }
                     } else {
