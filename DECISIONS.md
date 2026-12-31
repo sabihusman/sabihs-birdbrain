@@ -5440,7 +5440,9 @@ flight route"); his Apple Developer Program membership (Individual) became activ
   Dec 28, 2026, with the portrait lock (#215); build 3 on Dec 29, 2026, with the tree of voices (#216);
   build 4 the same day, with the year (#217) and the migration map (#218);
   build 5 on Dec 30, 2026, with last night (#219), "How sure is it?" (#220, #226), bird search (#222), the tree first (#223) and the
-  fixes of #224 and #225.
+  fixes of #224 and #225; build 6 the same day, with Google and Apple sign-in (#227, #232), Ask's limits and permission (#229),
+  block or report (#230), larger pictures (#233), the calendar's new dates (#235, #236) and the eBird switch (#237);
+  build 7 the same day, with replayed sounds at normal volume again (#238).
 
 ## 215. Portrait only while listening (iPhone)
 
@@ -5916,3 +5918,15 @@ stays off there. The name stays Sabih's Birdbrain.
 - **Still to decide** before charging: the website, which uses eBird and offers BirdNET V2.4 (non-commercial).
 - **Apple's reviewer** should be told about the switch in the review notes: no hidden features (guideline 2.3.1).
 - **Tests:** `server/test/ebird-switch.test.ts`, `AskRulesTests`, `AccountTests`.
+
+## 238. Replayed sounds at normal volume again (iPhone)
+
+Dec 30, 2026. Sabih: "when i replay the sounds of the birds I can barely hear anything? this is new".
+
+- **Cause:** listening uses the sound session's `.measurement` mode (no speech processing). `setCategory(.playback)` without a mode keeps the
+  mode that was set, so a sound played after a listen came out in measurement mode, far quieter. Until #219 Play refused after a listen
+  ("Stop listening to play it."), so sounds were only ever played in a freshly opened app, in normal mode; #219 let it play, quietly.
+- **Now:** stopping sets the session back with `mode: .default`, and `ClipPlayer.prepare` names the mode too. Saved sounds are unchanged (raw, #25).
+- **Also:** after an alarm, listening may come back as `.playAndRecord` (#224); Play did not see that as listening and would have
+  taken the microphone away. It now says "Stop listening to play it." there too.
+- **Tests:** `JumpInSoundTests.playsAtNormalVolumeAfterListening`. Build 7.

@@ -194,15 +194,20 @@ final class ClipPlayer: NSObject, AVAudioPlayerDelegate {
     private(set) var message: String?
     @ObservationIgnored private var player: AVAudioPlayer?
 
+    /// Normal playback at normal volume: listening leaves the session in `.measurement` mode, and `setCategory` without a
+    /// mode keeps it, so sounds played after a listen were hard to hear (#238).
+    static func prepare(_ session: AVAudioSession) throws { try session.setCategory(.playback, mode: .default) }
+
     func toggle(_ url: URL) {
         if playing == url { stop(); return }
         let session = AVAudioSession.sharedInstance()
-        if session.category == .record {
+        // `.playAndRecord`: listening that came back after an alarm (#224).
+        if session.category == .record || session.category == .playAndRecord {
             message = "Stop listening to play it."
             return
         }
         do {
-            try session.setCategory(.playback)
+            try Self.prepare(session)
             try session.setActive(true)
             let p = try AVAudioPlayer(contentsOf: url)
             p.delegate = self

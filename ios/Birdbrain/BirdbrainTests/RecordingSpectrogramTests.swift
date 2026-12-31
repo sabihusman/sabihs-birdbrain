@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Testing
 @testable import Birdbrain
@@ -110,7 +111,20 @@ struct WhyOnClipTests {
 
 /// Tapping a sound's picture plays from there (#188, and a species clip's, #206).
 @MainActor
-struct JumpInSoundTests {
+@Suite(.serialized) struct JumpInSoundTests {
+    /// Listening leaves the sound session in measurement mode, which plays very quietly; Play leaves it (#238).
+    /// The session is never switched on here, so the microphone stays off.
+    @Test func playsAtNormalVolumeAfterListening() throws {
+        let session = AVAudioSession.sharedInstance()
+        defer { try? session.setCategory(.soloAmbient, mode: .default) }
+        try session.setCategory(.record, mode: .measurement, options: [])
+        try session.setCategory(.playback)
+        #expect(session.mode == .measurement, "iOS now drops the mode by itself")
+        try session.setCategory(.record, mode: .measurement, options: [])
+        try ClipPlayer.prepare(session)
+        #expect(session.category == .playback && session.mode == .default)
+    }
+
     @Test func jumpsWhileStoppedAndWhilePlaying() throws {
         let sound = try #require(Bundle(for: Fixture.Token.self).url(forResource: "birdnet-sample", withExtension: "wav")) // 3 s
         let player = ClipPlayer()

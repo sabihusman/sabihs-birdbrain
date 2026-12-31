@@ -141,7 +141,8 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
             let session = AVAudioSession.sharedInstance()
             try? session.setActive(false, options: .notifyOthersOnDeactivation)
             // Out of recording, or every Play button would go on saying "Stop listening to play it." (#219).
-            try? session.setCategory(.soloAmbient)
+            // The mode by name: `setCategory` alone leaves `.measurement` on, which plays everything very quietly (#238).
+            try? session.setCategory(.soloAmbient, mode: .default)
         }
     }
 
