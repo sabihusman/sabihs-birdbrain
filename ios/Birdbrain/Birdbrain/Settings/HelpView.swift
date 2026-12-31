@@ -28,6 +28,7 @@ nonisolated enum Help {
 
 struct HelpView: View {
     @AppStorage(Help.aiServicesKey) private var storedServices = ""
+    @AppStorage(EbirdSwitch.key) private var ebird = false
     @Environment(\.palette) private var palette
 
     private var services: [String]? {
@@ -63,12 +64,12 @@ struct HelpView: View {
                     para("“Block or report”, under a friend or an invite, ends it and stops new invites both ways. They aren’t told. A report also goes to Sabih.")
                 }
                 Section("Ask about this bird (members)") {
-                    para("Members tap Ask on a bird’s picture, or ask on a recording’s page: 3 questions a day, about birds you’ve found. It starts only after you allow it, and Settings › Account can take that back. The server fetches Wikipedia (biology), NatureServe (conservation status) and eBird (sightings, last 30 days); the answer comes from \(Help.aiServices(services)), using those only, naming each fact’s source and saying when they differ. Cached: Wikipedia 7 days, NatureServe 30, eBird 1 hour.")
-                    para("Sent: the species, your question and your state/province (US-IA, US-IL, US-WA, CA-AB, CA-ON, else “none”). “Near me” questions add your position rounded to ~10 km. Nothing else; the note under the box shows exactly what’s sent.")
+                    para("Members tap Ask on a bird’s picture, or ask on a recording’s page: 3 questions a day, about birds you’ve found. It starts only after you allow it, and Settings › Account can take that back. The server fetches Wikipedia (biology)\(ebird ? ", NatureServe (conservation status) and eBird (sightings, last 30 days)" : " and NatureServe (conservation status)"); the answer comes from \(Help.aiServices(services)), using those only, naming each fact’s source and saying when they differ. Cached: Wikipedia 7 days, NatureServe 30\(ebird ? ", eBird 1 hour" : "").")
+                    para("Sent: the species, your question and your state/province (US-IA, US-IL, US-WA, CA-AB, CA-ON, else “none”). \(ebird ? "“Near me” questions add your position rounded to ~10 km. " : "")Nothing else; the note under the box shows exactly what’s sent.")
                 }
                 Section("How sure is it?") {
                     para("On a bird’s card, its row in Sightings, a recording or Last night, and the picture on its page: how clear the sound was, whether the bird is expected here this week, and any doubt, such as a Blue Jay that copies hawks. The verdict follows simple rules; it is not a measured chance.")
-                    para("Members can also check eBird. Only on that tap, the bird’s name and your position rounded to ~10 km are sent; back come the number of places that reported it within 50 km in the last 30 days, and the latest day.")
+                    if ebird { para("Members can also check eBird. Only on that tap, the bird’s name and your position rounded to ~10 km are sent; back come the number of places that reported it within 50 km in the last 30 days, and the latest day.") }
                 }
                 Section("Why this ID") {
                     para("On a recording’s page, and on a member’s species clip, Why this ID mutes one part at a time and re-runs the model; the parts that mattered most are outlined in the bird’s colour. Medium detail by default (Settings › Detection).")

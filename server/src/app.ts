@@ -230,7 +230,16 @@ export function createApp(deps: AppDeps) {
   // Which AI services a question can go to, in order, for the app's privacy text and How it works. Public and
   // fixed until the next restart (it follows .env); company names only, never model names. The app keeps its own copy.
   const aiServices = aiServiceLabels(config);
-  app.get('/v1/ai-services', (c) => c.json({ services: aiServices }));
+  app.get('/v1/ai-services', (c) => c.json({ services: aiServices, ebird: ebirdFor(c) !== null }));
+
+  /**
+   * eBird for the app that asks, or null (DECISIONS.md #237). A browser always sends the website's Origin with these
+   * calls; the iPhone app sends none, in every version, so older ones follow the switch too.
+   */
+  function ebirdFor(c: Context): EbirdSource | null {
+    const app = config.allowedOrigins.includes(c.req.header('origin') ?? '') ? 'web' : 'ios';
+    return config.ebirdFor.has(app) ? (deps.ebird ?? null) : null;
+  }
 
   // ---- helpers --------------------------------------------------------------
 
@@ -1070,9 +1079,10 @@ export function createApp(deps: AppDeps) {
     const body = await readJson(c, nearbyReportsSchema);
     if (!body) return json(c, 400, { error: 'invalid_request' });
     if (!labels.has(body.species)) return json(c, 400, { error: 'unknown_species' });
-    if (!deps.ebird) return json(c, 503, { error: 'ebird_unavailable' });
+    const ebird = ebirdFor(c);
+    if (!ebird) return json(c, 503, { error: 'ebird_unavailable' });
     try {
-      return json(c, 200, await nearbyReports(deps.ebird, body.species, labels.byScientific.get(body.species), body.lat, body.lon));
+      return json(c, 200, await nearbyReports(ebird, body.species, labels.byScientific.get(body.species), body.lat, body.lon));
     } catch (e) {
       console.warn(`[nearby-reports] ${e instanceof Error ? e.message : 'failed'}`);
       return json(c, 502, { error: 'ebird_unavailable' });
@@ -1099,7 +1109,7 @@ export function createApp(deps: AppDeps) {
     const admin = s.user.role === 'admin';
     const mine = admin ? adminCaps : caps;
     const ownsBird = admin || config.ASK_OWN_BIRDS_ONLY === 'false' ? undefined : (id: string, species: string) => birdList.has(id, namesOf(species));
-    const out = await answerQuestion({ labels, wiki: deps.wiki, article: deps.article, natureserve: deps.natureserve, ebird: deps.ebird ?? null, model: deps.model, usage, caps: mine, maxQuestionChars: config.ASK_MAX_QUESTION_CHARS, ownsBird, answers, costs, log: (line) => console.info(line) }, s.user, raw);
+    const out = await answerQuestion({ labels, wiki: deps.wiki, article: deps.article, natureserve: deps.natureserve, ebird: ebirdFor(c), model: deps.model, usage, caps: mine, maxQuestionChars: config.ASK_MAX_QUESTION_CHARS, ownsBird, answers, costs, log: (line) => console.info(line) }, s.user, raw);
     // How many are left today, so the apps can say so before the last one is gone.
     if (out.status === 200) return json(c, 200, { ...out.body, left: Math.max(0, mine.perUserDaily - usage.get(`user:${s.user.id}`)) });
     return json(c, out.status, out.body);

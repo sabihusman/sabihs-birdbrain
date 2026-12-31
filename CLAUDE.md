@@ -194,6 +194,8 @@ Back end (`server/`, TypeScript, Hono + Better Auth + `node:sqlite`):
   DECISIONS #48); `src/users.ts` admin SQL; `src/whats-new.ts` the What's new seen ids and pop-up switch per account (#112); `src/usage-stats.ts` Admin › Usage from PostHog's query API (`POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID`, `POSTHOG_APP_HOST`; fixed HogQL, 15 min cache, #121); `src/account-deletion.ts` the
   one-transaction account wipe (DECISIONS.md #50); `src/backup.ts`
   `VACUUM INTO` backups.
+- eBird switch (DECISIONS.md #237): `EBIRD_FOR` (`web` by default; `web,ios` only with the Cornell Lab's permission) and `ebirdFor` in `src/app.ts`
+  (no Origin = the iPhone app); iPhone `EbirdSwitch` in `Account/AskRules.swift`, read from `/v1/ai-services`.
 - Google sign-in (DECISIONS.md #227): `src/google-sign-in.ts` (the whole OpenID Connect exchange, flows in memory), routes
   `/v1/auth/options`, `/v1/auth/google/{start,callback,finish}` and `accountForGoogle` in `src/app.ts`. `GOOGLE_CLIENT_ID` +
   `GOOGLE_CLIENT_SECRET`; without both it is off and the apps show no button. Tests: `test/google-sign-in.test.ts` (Google is faked).

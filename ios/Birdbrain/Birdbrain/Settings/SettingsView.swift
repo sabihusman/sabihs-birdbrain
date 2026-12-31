@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 /// Settings (DECISIONS.md #153, #156, #172): the Listen layout, what happens when a bird is found, and the theme.
 struct SettingsView: View {
+    @AppStorage(EbirdSwitch.key) private var ebird = false
     @Bindable var settings: AppSettings = .shared
     var alerter: BirdAlerter = .shared
     @AppStorage(ThemeChoice.key) private var storedTheme = ""
@@ -217,7 +218,7 @@ struct SettingsView: View {
         } footer: {
             Text("Sabih’s Birdbrain · BirdNET+ V3.0 (Apache 2.0). Audio never leaves this phone. "
                  + "The iPhone app sends no usage counts. Only what you choose goes to the server: your account, your bird "
-                 + "list if you share it, your questions to Ask, and a bird’s name with your rough position when you check eBird.")
+                 + "list if you share it\(ebird ? ", your questions to Ask, and a bird’s name with your rough position when you check eBird" : " and your questions to Ask").")
         }
     }
 

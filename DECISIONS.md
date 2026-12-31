@@ -5897,3 +5897,22 @@ Barn Swallow that had left weeks before.
   "Leaving"; and "How sure is it?" (#220), which asks whether a bird could be here, from 25%.
 - **Tests:** `TreeOfVoicesTests`, `SeasonYearTests` (Chicago: no swallow in November, no junco in July). 26 calendar, map and tree tests run on the Mac with
   the real model; two of the tree's drawing tests need the artwork and only build here. The whole app and its tests build for iPhone.
+
+## 237. A switch for eBird, off in the iPhone app
+
+Dec 30, 2026. Sabih wants to sell the iPhone app for about $1.50 and asks the Cornell Lab for permission to use eBird in it; until they agree it
+stays off there. The name stays Sabih's Birdbrain.
+
+- **Why:** eBird's API terms allow commercial use only with prior written permission. NatureServe Explorer is CC BY 4.0, which allows it with credit.
+- **On the server:** `EBIRD_FOR` in `.env`: `web` (the default), `ios`, `web,ios`, or empty for none. A name it does not know stops the start.
+  To turn eBird on in the iPhone app: `EBIRD_FOR=web,ios` and restart; no new version of the app.
+- **Which app asks:** a browser sends the website's Origin with every call; the iPhone app sends none, in every version so far. So builds 5 and 6 on
+  phones follow the switch too: "Check eBird" there answers that eBird can't be checked right now.
+- **While it is off,** the iPhone's Ask uses Wikipedia and NatureServe; answers kept for 7 days are kept apart, so one written with eBird for the
+  website never reaches the app.
+- **In the app** (`EbirdSwitch` in `AskRules.swift`): `GET /v1/ai-services` now also says `ebird`; off until the server says on, asked again with every
+  Ask and at most once a day from "How sure is it?" (approved members). Off means no "Reports nearby" card, no eBird in the texts, "Is it an
+  endangered bird?" in place of the near-me suggestion, and no position sent with a question.
+- **Still to decide** before charging: the website, which uses eBird and offers BirdNET V2.4 (non-commercial).
+- **Apple's reviewer** should be told about the switch in the review notes: no hidden features (guideline 2.3.1).
+- **Tests:** `server/test/ebird-switch.test.ts`, `AskRulesTests`, `AccountTests`.

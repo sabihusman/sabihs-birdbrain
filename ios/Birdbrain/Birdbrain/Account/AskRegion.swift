@@ -144,11 +144,12 @@ nonisolated enum AskRegion {
     }
 
     /// Exactly what is sent (`shapeAskRequest`): species, question, region, and only for a nearby question with a
-    /// known position, the position rounded to one decimal. Never the raw position.
-    static func shape(species: String, question: String, latitude: Double?, longitude: Double?) -> Request {
+    /// known position, the position rounded to one decimal. Never the raw position. Without eBird (`nearby` false, #237) the
+    /// position has no use, so it is not sent.
+    static func shape(species: String, question: String, latitude: Double?, longitude: Double?, nearby: Bool = true) -> Request {
         guard let lat = latitude, let lon = longitude else { return Request(species: species, question: question, region: "none") }
         var r = Request(species: species, question: question, region: region(latitude: lat, longitude: lon))
-        if isNearbyQuestion(question) { r.near = .init(lat: roundCoordinate(lat), lon: roundCoordinate(lon)) }
+        if nearby, isNearbyQuestion(question) { r.near = .init(lat: roundCoordinate(lat), lon: roundCoordinate(lon)) }
         return r
     }
 

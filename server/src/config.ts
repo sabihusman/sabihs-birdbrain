@@ -39,6 +39,11 @@ const envSchema = z.object({
   /** eBird API 2.0 key (optional): without it /v1/ask answers without eBird sightings. Never logged. */
   EBIRD_API_KEY: z.string().trim().min(1).optional(),
   /**
+   * Which apps may use eBird (DECISIONS.md #237): "web", "ios", "web,ios", or empty for none. The paid iPhone app stays
+   * out until the Cornell Lab gives written permission.
+   */
+  EBIRD_FOR: z.string().default('web'),
+  /**
    * Admin › Usage (DECISIONS.md #121): a PostHog personal API key with read-only query access to one project, and that
    * project's id. Without both the page says it is not set up. The key is never logged or sent to the app.
    */
@@ -76,7 +81,12 @@ export type Env = z.infer<typeof envSchema>;
 export const PROVIDER_NAMES = ['ollama', 'gemini', 'anthropic'] as const;
 export type ProviderName = (typeof PROVIDER_NAMES)[number];
 
+export const APP_NAMES = ['web', 'ios'] as const;
+export type AppName = (typeof APP_NAMES)[number];
+
 export interface Config extends Env {
+  /** `EBIRD_FOR` parsed. */
+  ebirdFor: ReadonlySet<AppName>;
   allowedOrigins: string[];
   adminEmail: string;
   /** `AI_PROVIDER_ORDER` parsed: unique, known names, in order. */
@@ -97,6 +107,13 @@ export function parseProviderOrder(raw: string): ProviderName[] {
     out.push(n as ProviderName);
   }
   return out;
+}
+
+/** Parse "web, ios"; an unknown name is a configuration error, so a typo never switches eBird on or off unnoticed. */
+export function parseEbirdFor(raw: string): Set<AppName> {
+  const names = raw.split(',').map((n) => n.trim().toLowerCase()).filter(Boolean);
+  for (const n of names) if (!(APP_NAMES as readonly string[]).includes(n)) throw new Error(`Invalid configuration: EBIRD_FOR has an unknown app: ${n}`);
+  return new Set(names as AppName[]);
 }
 
 /** Parse and validate process.env (or a test override). Never logs values. */
@@ -122,7 +139,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
   // The Vite dev server, only outside production (compose.yml pins NODE_ENV=production).
   const DEV_ORIGIN = 'http://localhost:5173';
   if (env.NODE_ENV !== 'production' && !allowedOrigins.includes(DEV_ORIGIN)) allowedOrigins.push(DEV_ORIGIN);
-  return { ...env, allowedOrigins, adminEmail: env.ADMIN_EMAIL.toLowerCase(), providerOrder: parseProviderOrder(env.AI_PROVIDER_ORDER) };
+  return { ...env, allowedOrigins, adminEmail: env.ADMIN_EMAIL.toLowerCase(), providerOrder: parseProviderOrder(env.AI_PROVIDER_ORDER), ebirdFor: parseEbirdFor(env.EBIRD_FOR) };
 }
 
 /** Every variable the server reads, for documentation and the .env template. */

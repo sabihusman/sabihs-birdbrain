@@ -414,7 +414,8 @@ export async function answerQuestion(deps: AskDeps, user: { id: string; status?:
   if (deps.ownsBird && !deps.ownsBird(user.id, species)) return { status: 403, body: { error: 'not_your_bird' } };
   // A cached answer costs nothing, so it is served before the caps are checked or counted.
   // The key covers region and the rounded position: the eBird sections depend on them.
-  const scope = { region, near };
+  // An answer written with eBird's reports never reaches an app that may not show them (#237).
+  const scope = { region, near, ebird: Boolean(deps.ebird) };
   const cached = deps.answers?.get(species, question, scope, now);
   if (cached) {
     deps.costs?.recordCacheHit(now);

@@ -247,12 +247,14 @@ struct AskBox: View {
     @State private var error: String?
     @Environment(\.palette) private var palette
 
+    @AppStorage(EbirdSwitch.key) private var ebird = false
+
     private static let maxQuestion = 500
 
     var body: some View {
         Section("Ask about this bird") {
             if account.user == nil {
-                Text("Sign in to ask an AI about this bird (answers use only Wikipedia, NatureServe and eBird).")
+                Text("Sign in to ask an AI about this bird (answers use only \(EbirdSwitch.sources(ebird))).")
                     .font(.subheadline).foregroundStyle(palette.muted)
                 Button("Sign in or create an account") { signingIn = true }
             } else if !account.isApproved {
@@ -279,7 +281,7 @@ struct AskBox: View {
                 }
                 if let error { Text(error).foregroundStyle(palette.error) }
                 if let a = answer { answerView(a) }
-                Text("AI answers can be wrong. Sources: Wikipedia (biology), NatureServe (conservation status), eBird (sightings, last 30 days). Each fact names its source; check the links.")
+                Text("AI answers can be wrong. Sources: Wikipedia (biology), NatureServe (conservation status)\(ebird ? ", eBird (sightings, last 30 days)" : ""). Each fact names its source; check the links.")
                     .font(.caption).foregroundStyle(palette.muted)
                 if account.user?.role != "admin" { Text(AskRules.limitText).font(.caption).foregroundStyle(palette.muted) }
                 Text(sentNote).font(.caption).foregroundStyle(palette.muted)
@@ -311,13 +313,13 @@ struct AskBox: View {
     }
 
     /// The web app's line saying exactly what goes to the server.
-    private var sentNote: String { Self.sentNote(question: question, position: position) }
+    private var sentNote: String { Self.sentNote(question: question, position: position, nearby: ebird) }
 
-    static func sentNote(question: String, position: (Double, Double)?) -> String {
+    static func sentNote(question: String, position: (Double, Double)?, nearby ebird: Bool = true) -> String {
         let region = position.map { AskRegion.region(latitude: $0.0, longitude: $0.1) } ?? "none"
         let nearby = position != nil && AskRegion.isNearbyQuestion(question)
         return "Sends: species, question, region \(AskRegion.describe(region))\(position == nil ? " (location off)" : "")"
-            + (nearby ? " and your position to ~10 km. Nothing else." : ". “Near me” questions add your position (~10 km) when location is on.")
+            + (!ebird ? ". Nothing else." : nearby ? " and your position to ~10 km. Nothing else." : ". “Near me” questions add your position (~10 km) when location is on.")
     }
 
     private func check() async {
@@ -333,7 +335,7 @@ struct AskBox: View {
         let q = question.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             answer = try await AskRules.send(AskRegion.shape(species: species.scientific, question: q,
-                                                              latitude: position?.0, longitude: position?.1),
+                                                              latitude: position?.0, longitude: position?.1, nearby: ebird),
                                              account: account, friends: .shared, context: context)
         } catch {
             self.error = error.localizedDescription

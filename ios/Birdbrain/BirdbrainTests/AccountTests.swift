@@ -83,8 +83,11 @@ struct AccountTests {
     /// "Ask" on a bird's picture (#175): questions to tap, each one a real question the server's checks accept, and a
     /// sample answer that says it is a sample.
     @MainActor @Test func askSheetSuggestionsAndSample() {
-        #expect(AskSheet.suggestions.count == 4)
-        #expect(AskSheet.suggestions.allSatisfy { $0.hasSuffix("?") && $0.count >= 3 && $0.count <= 500 })
+        for on in [true, false] {
+            let list = AskSheet.suggestions(ebird: on)
+            #expect(list.count == 4 && list.allSatisfy { $0.hasSuffix("?") && $0.count >= 3 && $0.count <= 500 })
+            #expect(list.contains { AskRegion.isNearbyQuestion($0) } == on)
+        }
         let sample = AskSheet.sample(for: Species(index: 0, scientific: "Acanthis flammea", common: "Redpoll"), question: "Hi?")
         #expect(sample.answer.hasPrefix("Sample answer for the mock-up"))
         #expect(sample.sources?.map(\.name) == ["Wikipedia", "eBird", "NatureServe"])

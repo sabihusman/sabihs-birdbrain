@@ -32,6 +32,21 @@ struct AskRulesTests {
         #expect(AskRules.consentLines(two)[0] == "Your question is answered by an AI company: Anthropic Claude, or Google Gemini as backup.")
     }
 
+    /// eBird is off until the server says it is on, and without it no position is sent (#237).
+    @Test func ebirdFollowsTheServer() async throws {
+        let d = try #require(UserDefaults(suiteName: "ebird-test-\(UUID())"))
+        #expect(!EbirdSwitch.isOn(d) && EbirdSwitch.isDue(d))
+        EbirdSwitch.store(true, defaults: d)
+        #expect(EbirdSwitch.isOn(d) && !EbirdSwitch.isDue(d) && EbirdSwitch.isDue(d, now: .now.addingTimeInterval(90_000)))
+        EbirdSwitch.store(nil, defaults: d) // an older server that does not say
+        #expect(!EbirdSwitch.isOn(d))
+        let q = "Is it common near me?"
+        #expect(AskRegion.shape(species: "Turdus merula", question: q, latitude: 41.67, longitude: -93.7, nearby: false).near == nil)
+        #expect(AskRegion.shape(species: "Turdus merula", question: q, latitude: 41.67, longitude: -93.7).near != nil)
+        #expect(AskBox.sentNote(question: q, position: (41.67, -93.7), nearby: false) == "Sends: species, question, region Iowa (US-IA). Nothing else.")
+        #expect(!EbirdSwitch.sources(false).contains("eBird"))
+    }
+
     @Test func words() {
         #expect([nil, 19, 2, 1, 0].map(AskRules.leftText) == [nil, nil, "2 questions left today.", "1 question left today.", "That was your last question for today."])
         #expect(API.Failure(status: 403, code: "not_your_bird").errorDescription == "You can ask only about birds you’ve found.")

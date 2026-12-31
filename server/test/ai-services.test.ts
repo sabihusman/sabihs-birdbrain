@@ -7,7 +7,7 @@ describe('GET /v1/ai-services: which AI services a question can go to', () => {
     const t = await buildTestApp({ env: { OLLAMA_API_KEY: 'o', GEMINI_API_KEY: 'g', AI_PROVIDER_ORDER: 'ollama,gemini' } });
     const res = await t.app.request('/v1/ai-services', { headers: { Origin: ORIGIN } });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({ services: ['Ollama Cloud', 'Google Gemini'] });
+    expect(await res.json()).toEqual({ services: ['Ollama Cloud', 'Google Gemini'], ebird: false });
     expect(res.headers.get('access-control-allow-origin')).toBe(ORIGIN);
   });
 
