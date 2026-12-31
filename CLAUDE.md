@@ -324,6 +324,7 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               Last night: Night/ (SunTimes.swift: sunset to an hour after sunrise; ListenLog.swift: when the
                               phone listened, StreamClock, NightClips; NightStory.swift: words and the reel; NightPage.swift);
                               ListenModel.start(night:) is silent and stops itself; `-birdbrain.debugNight YES` = made-up night (#219).
+                              Owls count while listening only when heard twice within 10 minutes: Listen/OwlCheck.swift (#240).
                               How sure is it?: Evidence/ (Evidence.swift: three witnesses, verdict in words, doubts;
                               SoundAlikes.swift: copycats and look-alikes, sourced; EvidencePage.swift); eBird on a tap through
                               the server's /v1/nearby-reports; `-birdbrain.debugEvidence YES` (#220).

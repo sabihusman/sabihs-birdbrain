@@ -5930,3 +5930,24 @@ Dec 30, 2026. Sabih: "when i replay the sounds of the birds I can barely hear an
 - **Also:** after an alarm, listening may come back as `.playAndRecord` (#224); Play did not see that as listening and would have
   taken the microphone away. It now says "Stop listening to play it." there too.
 - **Tests:** `JumpInSoundTests.playsAtNormalVolumeAfterListening`. Build 7.
+
+## 239. The tree in plain words (iPhone)
+
+Dec 31, 2026. Sabih, on "No voices yet. 81 expected." and "Downy Woodpecker. It would be new for you. Over 99% likely here this week.": "this is confusing".
+
+- **Heading:** "No birds heard today" ("6 birds heard today"), with "81 kinds likely nearby" small under it.
+- **Card of a bird not heard:** "Not heard today · Listen for it" over the name, then "Very likely nearby this week. New to your list."
+  No percentage: it read as BirdNET's score for a bird it had heard.
+- **Tests:** `TreeOfVoicesTests`. App Store picture 1 shows the old words and must be taken again.
+
+## 240. An owl counts when it is heard twice (iPhone)
+
+Dec 31, 2026. Sabih: "the overnight listening keeps confusing my comforter and bedsheets ruffling as owls".
+
+- **What was saved:** three owls in 24 hours (Great Horned 81% and 80%, Long-eared 95%), each a lone 3 s window, in near silence (-67 and -80 dBFS).
+- **Rule while listening, day and night:** an owl is shown, announced and saved only after a second match of the same owl, 3 s to 10 minutes after the
+  first (`OwlCheck`); then the first is saved too. After ten quiet minutes it starts over. The same for owls under "Not usual here".
+- **Not done:** telling rustle from hoots by the sound. One of the two clips had a steady low tone like a hoot, and there was no real owl to compare with.
+- **The price:** an owl that calls once and never again is not saved. Rustling matched as the same owl twice in ten minutes still gets through.
+- Recordings and imports are unchanged. On "Last night" a lone owl from before this is called a possible mistake, whatever its score.
+- **Tests:** `OwlCheckTests`, `NightTests`.

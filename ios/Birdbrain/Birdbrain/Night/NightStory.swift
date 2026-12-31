@@ -18,8 +18,8 @@ nonisolated struct NightStory: Equatable, Sendable {
         var id: String { scientific }
         var first: Date { calls[0].first }
         var last: Date { calls.map(\.last).max() ?? first }
-        /// Heard in one window only, and not clearly: it may be a mistake.
-        var unsure: Bool { calls.count == 1 && calls[0].hits == 1 && calls[0].confidence < 0.8 }
+        /// Heard in one window only, and not clearly: it may be a mistake. A lone owl always may (#240; nights from before it).
+        var unsure: Bool { calls.count == 1 && calls[0].hits == 1 && (calls[0].confidence < 0.8 || BirdShape.of(common) == .owl) }
     }
 
     /// Those first heard before the dawn chorus, and those that began with it, by when they were first heard.
@@ -80,7 +80,7 @@ nonisolated struct NightStory: Equatable, Sendable {
 
     /// What a voice did, after the time it was first heard.
     static func line(_ v: Voice) -> String {
-        if v.unsure { return "Once, and not clearly. It may be a mistake." }
+        if v.unsure { return "Heard once. It may be a mistake." }
         let minutes = v.last.timeIntervalSince(v.first) / 60
         if v.calls.count == 1 { return minutes < 1 ? "Once" : "For \(length(minutes * 60))" }
         return minutes < 20 ? "\(v.calls.count) times" : "\(v.calls.count) times, until \(time(v.last))"

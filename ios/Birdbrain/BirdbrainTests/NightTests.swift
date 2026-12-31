@@ -101,7 +101,7 @@ struct NightTests {
                                 call("Barred Owl", at(12, 29, 1, 15)), call("Northern Cardinal", at(12, 29, 7, 0)),
                                 call("Snow Goose", at(12, 28, 22), hits: 1, 0.65), call("Blue Jay", at(12, 28, 12))], night: n)
         #expect(story.dark.map(\.common) == ["Snow Goose", "Barred Owl"] && story.dawn.map(\.common) == ["American Robin", "Northern Cardinal"])
-        #expect(NightStory.line(story.dark[0]) == "Once, and not clearly. It may be a mistake.")
+        #expect(NightStory.line(story.dark[0]) == "Heard once. It may be a mistake.")
         #expect(NightStory.line(story.dark[1]).hasPrefix("2 times, until "))
         let first = try #require(story.firstSinger)
         #expect(first.0.common == "American Robin" && abs(first.minutes - 76) < 4)

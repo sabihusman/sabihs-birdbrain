@@ -110,8 +110,9 @@ struct TreeOfVoicesView: View {
     private func header(heard: Int, onTree: Int, night: Bool) -> some View {
         let words = TreeOfVoices.headline(heard: heard, expected: model.expected.count)
         return VStack(alignment: .leading, spacing: 2) {
-            Text("\(words.0)\n\(words.1)").font(.system(.title, weight: .heavy)).lineSpacing(-2)
+            Text(words.0).font(.system(.title2, weight: .heavy)).lineSpacing(-2)
                 .lineLimit(2).minimumScaleFactor(0.7)
+            if let nearby = words.1 { Text(nearby).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7) }
             if heard > onTree { Text("\(heard - onTree) more in Sightings").font(.footnote.weight(.semibold)) }
         }
         .foregroundStyle(night ? .white : Color(hex: 0x14261F))
@@ -130,7 +131,7 @@ struct TreeOfVoicesView: View {
                     BirdPicture(species: species)
                         .id(bird.scientific)
                         .frame(width: 60, height: 60).clipShape(RoundedRectangle(cornerRadius: 14))
-                    TreeCardText(title: bird.common, line: TreeOfVoices.line(bird, calling: calling, everHeard: everHeard(bird.scientific)),
+                    TreeCardText(label: TreeOfVoices.label(bird), title: bird.common, line: TreeOfVoices.line(bird, calling: calling, everHeard: everHeard(bird.scientific)),
                                  best: TreeOfVoices.best(bird)) { onProof(species) }
                     Image(systemName: "chevron.right").foregroundStyle(.secondary)
                 }
@@ -138,7 +139,7 @@ struct TreeOfVoicesView: View {
             }
             .buttonStyle(.plain)
         } else if LocationService.shared.filterLocation == nil {
-            TreeCardText(title: "Which birds are around you?", line: "With your location or a place you pick, the birds to expect today sit here, waiting to be heard.")
+            TreeCardText(title: "Which birds are around you?", line: "With your location or a place you pick, the tree shows birds you are likely to hear. Each one gets its colours when you hear it.")
                 .card(padding: 14)
         } else {
             TreeCardText(title: "Finding your birds…", line: "Working out which birds to expect here this week.").card(padding: 14)
@@ -153,6 +154,7 @@ struct TreeOfVoicesView: View {
 }
 
 private struct TreeCardText: View {
+    var label: String?
     let title: String, line: String
     var best: String?
     var onProof: () -> Void = {}
@@ -160,6 +162,7 @@ private struct TreeCardText: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
+            if let label { Text(label).font(.caption.weight(.bold)).foregroundStyle(palette.muted) }
             Text(title).font(.title3.weight(.bold)).foregroundStyle(palette.text).lineLimit(1).minimumScaleFactor(0.7)
             Text(line).font(.subheadline).foregroundStyle(palette.muted).lineLimit(3).monospacedDigit()
             if let best {
