@@ -5860,6 +5860,40 @@ Dec 30, 2026. In Chicago the calendar (#217) said "Barn Swallow: stays until mid
   the words changed: "Mostly gone by mid-November" instead of "Stays until", and the page says that leaving is harder to
   tell and some birds go a month or more before the date shown.
 - **The migration map (#218)** uses the same dates ("Near you, mostly gone by …") and the same rule for "Expected near you".
-- **Not changed:** the number of birds on the hill is still the tree's (25%, #216), so late autumn still counts birds that have left.
+- **The tree and the number of birds on the hill** kept the 25% line at first; they follow this rule since #236.
 - **Tests:** `SeasonYearTests` (Chicago's Barn Swallow curve, dips, the real model for Chicago and Iowa), `FlywayTests` (words). Run on the
   Mac against the real model with a small package around these files; the whole app and its tests build for iPhone. Not seen on a phone.
+
+## 236. The tree and "birds to expect" follow the calendar's rule (iPhone)
+
+Dec 30, 2026, after Sabih's "Yes, fix those too". Both still counted a bird from a score of 25% (#216), so in November Chicago's tree could show a
+Barn Swallow that had left weeks before.
+
+- **One list for all:** `SeasonYear.locals` holds every bird that reaches 25% in some week, and the weeks it is here by #235's rule.
+  The tree (`SeasonYear.expected`), the hill's number and "stay all year" read it, so they cannot disagree. The map uses the rule too,
+  so "Near you all year" now means every week by it.
+- **For every bird, not only the listed visitors:** checked against the same eBird counts as #235 (which birds were really reported each week,
+  at least a tenth of their own best weeks and a hundredth of that week's commonest bird). Shares: of the birds expected, how many
+  were reported / of the birds reported, how many were expected.
+
+  | Place | Before | Now |
+  |---|---|---|
+  | Chicago | 50% / 99% | 59% / 99% |
+  | Central Iowa | 81% / 94% | 92% / 83% |
+  | Ithaca | 60% / 100% | 69% / 99% |
+  | Seattle | 60% / 99% | 66% / 99% |
+  | Houston | 57% / 98% | 66% / 96% |
+  | Denver | 52% / 99% | 60% / 98% |
+  | Atlanta | 70% / 98% | 79% / 96% |
+  | London | 71% / 100% | 75% / 100% |
+
+  In central Iowa it is a trade: fewer wrong birds, but it misses more real ones, most in October (93 expected, 118 reported; 136 before).
+- **Numbers:** central Iowa 80 in late December (was 110; about 80 reported) and 184 in early May (was 214; 160 reported). Chicago 177 in late November
+  (was 219; 95 reported): still too many, which is the model.
+- **It takes the whole year to know,** so the tree asks for all 48 weeks, once per place, a week at a time so listening gets its turn. The
+  location filter does not wait for it and is unchanged: a late swallow that is really heard still counts as a bird. The time it takes on an
+  iPhone is not measured.
+- **Not changed:** which birds the calendar lists (#217), so juncos, which winter in Chicago, leave the tree in summer but are not under
+  "Leaving"; and "How sure is it?" (#220), which asks whether a bird could be here, from 25%.
+- **Tests:** `TreeOfVoicesTests`, `SeasonYearTests` (Chicago: no swallow in November, no junco in July). 26 calendar, map and tree tests run on the Mac with
+  the real model; two of the tree's drawing tests need the artwork and only build here. The whole app and its tests build for iPhone.
