@@ -82,6 +82,7 @@ final class ListenModel {
     private(set) var locationConfidences: [Float]?
     /// The birds to expect here this week, most likely first: the tree of voices' pale birds (#216).
     private(set) var expected: [TreeOfVoices.Expected] = []
+    @ObservationIgnored private var expectedTask: Task<Void, Never>?
     /// The BirdNET week the filter was worked out for.
     private(set) var filterWeek: Int?
     /// Where it was worked out (on this phone only, for the checks while listening, #199).
@@ -385,10 +386,14 @@ final class ListenModel {
         }
         if case .success(let confidences) = result {
             locationConfidences = confidences
-            expected = TreeOfVoices.expected(confidences, species: classifier.species,
-                                             level: TreeOfVoices.likely, rename: { BirdNames.v3($0) })
             filterWeek = week
             filterPlace = here
+            // The filter does not wait for the year (#236).
+            expectedTask?.cancel()
+            expectedTask = Task { [weak self] in
+                guard let year = await SeasonModel.shared.load(at: here), !Task.isCancelled else { return }
+                self?.expected = year.expected(week - 1)
+            }
         }
     }
 

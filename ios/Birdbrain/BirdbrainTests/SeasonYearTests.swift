@@ -98,12 +98,9 @@ struct SeasonYearTests {
     /// The real models for central Iowa: the same numbers as the tree, and birds everyone there knows.
     @Test func iowaThroughTheModel() throws {
         let model = try BirdNETV3Classifier()
-        let level = TreeOfVoices.likely
         let scores = try (1...48).map { try model.locationConfidences(latitude: 41.6, longitude: -93.6, week: $0) }
-        let year = SeasonYear.build(scores, species: model.species, level: level) { BirdNames.v3($0) }
-        for w in [0, 16, 47] {
-            #expect(year.counts[w] == TreeOfVoices.expected(scores[w], species: model.species, level: level) { BirdNames.v3($0) }.count)
-        }
+        let year = SeasonYear.build(scores, species: model.species) { BirdNames.v3($0) }
+        for w in [0, 16, 47] { #expect(year.expected(w).count == year.counts[w]) }
         let arriving = Dictionary(uniqueKeysWithValues: year.arriving(from: 47).map { ($0.bird.scientific, $0.week) })
         let leaving = Dictionary(uniqueKeysWithValues: year.leaving(from: 47).map { ($0.bird.scientific, $0.week) })
         #expect((10...15).contains(try #require(arriving["Hirundo rustica"])))      // Barn Swallow: late March to April
@@ -128,6 +125,11 @@ struct SeasonYearTests {
             #expect(abs(bird.stays[0].start - came) <= 2, "\(name) \(bird.stays[0].start)")
             #expect(gone.contains(bird.stays[0].end), "\(name) \(bird.stays[0].end)")
         }
+        // Gone from the tree and the count too, also a bird the calendar does not list: juncos winter in Chicago (#236).
+        func expected(_ name: String, _ week: Int) -> Bool { year.expected(week).contains { $0.scientific == name } }
+        #expect(expected("Hirundo rustica", 24) && !expected("Hirundo rustica", 42))
+        #expect(expected("Junco hyemalis", 0) && !expected("Junco hyemalis", 24))
+        #expect((150...200).contains(year.counts[42])) // late November: 219 by the 25% line alone, about 95 really reported
         // A warbler that only passes through comes twice; it does not spend the summer.
         #expect(year.birds.first { $0.scientific == "Setophaga magnolia" }?.stays.count == 2)
     }

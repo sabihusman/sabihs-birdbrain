@@ -21,10 +21,22 @@ struct TreeOfVoicesTests {
         let species = [Species(index: 0, scientific: "A a", common: "Alpha"), Species(index: 1, scientific: "B b", common: "Beta"),
                        Species(index: 2, scientific: "C c", common: "Frog", isBird: false), Species(index: 3, scientific: "D d", common: "Delta"),
                        Species(index: 9, scientific: "E e", common: "Beyond the scores")]
-        let got = TreeOfVoices.expected([0.25, 0.9, 1, 0.24], species: species)
-        #expect(got.map(\.common) == ["Beta", "Alpha"])
+        func year(_ now: [Float], rename: (Species) -> Species = { $0 }) -> SeasonYear {
+            SeasonYear.build([[Float]](repeating: now, count: 48), species: species, rename: rename)
+        }
+        let got = year([0.25, 0.9, 1, 0.24]).expected(0)
+        #expect(got.map(\.common) == ["Beta", "Alpha"] && got.map(\.chance) == [0.9, 0.25])
         // Two of V2.4's birds under one V3.0 name count once.
-        #expect(TreeOfVoices.expected([0.5, 0.9, 1, 0.2], species: species) { Species(index: $0.index, scientific: "R r", common: "Redpoll") }.count == 1)
+        #expect(year([0.5, 0.9, 1, 0.2]) { Species(index: $0.index, scientific: "R r", common: "Redpoll") }.expected(0).count == 1)
+    }
+
+    /// A bird well past its best weeks is not expected, even above 25% (#236).
+    @Test func aBirdThatHasLeftIsNotOnTheTree() {
+        let species = [Species(index: 0, scientific: "S s", common: "Swallow"), Species(index: 1, scientific: "R r", common: "Robin")]
+        let year = SeasonYear.build((0..<48).map { w in [(12..<38).contains(w) ? 0.99 : (38..<44).contains(w) ? 0.6 : 0.02, 0.9] }, species: species)
+        #expect(year.expected(20).map(\.common) == ["Swallow", "Robin"])
+        #expect(year.expected(40).map(\.common) == ["Robin"])
+        #expect(year.counts[37] == 2 && year.counts[40] == 1 && year.allYear == 1)
     }
 
     @Test func everyPlaceIsTakenOnceAndGeeseStayOnTheGround() {

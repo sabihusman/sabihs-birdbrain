@@ -36,8 +36,16 @@ nonisolated struct SeasonYear: Equatable, Sendable {
         var id: String { bird.scientific }
     }
 
+    /// A bird expected in some week, visitor or not, and the weeks it is here.
+    struct Local: Equatable, Sendable {
+        let scientific: String, common: String
+        let curve: [Float]
+        let present: [Bool]
+    }
+
     /// Birds that come and go, by name.
     let birds: [Bird]
+    let locals: [Local]
     /// How many birds to expect each week: the tree's number (#216).
     let counts: [Int]
     /// Birds expected every week of the year.
@@ -63,9 +71,19 @@ nonisolated struct SeasonYear: Equatable, Sendable {
             let stays = stays(of: bird.curve, level: level)
             return stays.isEmpty ? nil : Bird(scientific: name, common: bird.common, curve: bird.curve, stays: stays)
         }
+        let locals = curves.map { Local(scientific: $0, common: $1.common, curve: $1.curve, present: present(of: $1.curve, level: level)) }
+            .sorted { $0.scientific < $1.scientific }
         return SeasonYear(birds: birds.sorted { ($0.common, $0.scientific) < ($1.common, $1.scientific) },
-                          counts: scores.indices.map { w in curves.values.count { $0.curve[w] >= level } },
-                          allYear: curves.values.count { $0.curve.allSatisfy { $0 >= level } })
+                          locals: locals,
+                          counts: scores.indices.map { w in locals.count { $0.present[w] } },
+                          allYear: locals.count { $0.present.allSatisfy(\.self) })
+    }
+
+    /// The birds to expect in a week, most likely first: the tree of voices' pale birds (#216, #236).
+    func expected(_ week: Int) -> [TreeOfVoices.Expected] {
+        locals.filter { $0.present[week] }
+            .sorted { ($1.curve[week], $0.scientific) < ($0.curve[week], $1.scientific) }
+            .map { .init(scientific: $0.scientific, common: $0.common, chance: $0.curve[week]) }
     }
 
     /// A bird is here while its score is near its own best: the model blurs the seasons, most of all in autumn, and in
@@ -76,17 +94,19 @@ nonisolated struct SeasonYear: Equatable, Sendable {
     /// July) is not a bird that left.
     static let dip: Float = 0.6
 
-    /// When a bird with this curve is here, never while it scores under `level`.
-    static func stays(of curve: [Float], level: Float = TreeOfVoices.likely) -> [Stay] {
-        guard let best = curve.max(), best >= level else { return [] }
+    /// The weeks a bird with this curve is here, never while it scores under `level`.
+    static func present(of curve: [Float], level: Float = TreeOfVoices.likely) -> [Bool] {
+        guard let best = curve.max(), best >= level else { return curve.map { _ in false } }
         let n = curve.count, line = max(level, best * ofBest), away = max(level, best * dip)
         var present = curve.map { $0 >= line }
         for start in 0..<n where !present[start] && present[(start + n - 1) % n] {
             let gap = (0..<n).map { (start + $0) % n }.prefix { !present[$0] }
             if gap.allSatisfy({ curve[$0] >= away }) { for w in gap { present[w] = true } }
         }
-        return stays(present)
+        return present
     }
+
+    static func stays(of curve: [Float], level: Float = TreeOfVoices.likely) -> [Stay] { stays(present(of: curve, level: level)) }
 
     /// The stretches of a year (a ring: December runs into January), after closing gaps of one week and dropping stays
     /// of one. None when it is there every week or never.
@@ -174,12 +194,14 @@ final class SeasonModel {
     @ObservationIgnored private var place: CLLocation?
     @ObservationIgnored private var tag: String?
 
-    func load(at here: CLLocation, host: BirdModelHost = .shared) async {
+    /// The year at a place; nil when it could not be worked out or the caller gave up.
+    @discardableResult
+    func load(at here: CLLocation, host: BirdModelHost = .shared) async -> SeasonYear? {
         failed = false
         do {
             let model = try await host.load()
             let tag = host.tag
-            if year != nil, self.tag == tag, let place, place.distance(from: here) < 1000 { return }
+            if let year, self.tag == tag, let place, place.distance(from: here) < 1000 { return year }
             if let place, place.distance(from: here) >= 1000 { year = nil } // not another town's birds meanwhile
             let lat = here.coordinate.latitude, lon = here.coordinate.longitude
             var scores: [[Float]] = []
@@ -194,8 +216,10 @@ final class SeasonModel {
             let built = await Task.detached { SeasonYear.build(all, species: species, level: level, rename: { BirdNames.v3($0) }) }.value
             try Task.checkCancellation()
             (year, place, self.tag) = (built, here, tag)
+            return built
         } catch {
             if !Task.isCancelled { failed = true }
+            return nil
         }
     }
 }

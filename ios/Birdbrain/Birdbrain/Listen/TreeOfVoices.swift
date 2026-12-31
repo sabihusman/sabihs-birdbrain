@@ -4,8 +4,9 @@ import Foundation
 /// expects here this week; it takes its colours when it is heard. Everything is worked out on the phone from the
 /// location model's scores and today's sightings.
 nonisolated enum TreeOfVoices {
-    /// The location model's score from which a bird counts as expected: well above the filter's 3%, which only asks
-    /// "could it be here at all" (central Iowa: 110 birds in late December, 214 in early May).
+    /// The location model's score a bird must reach to be expected at all; when it is here is worked out from its whole year
+    /// (`SeasonYear.present`, #236). Well above the filter's 3%, which only asks "could it be here at all" (central Iowa: 80 birds
+    /// in late December, 184 in early May).
     static let likely: Float = 0.25
     /// Places on the branches, and on the ground under the tree.
     static let branches = 12, ground = 2
@@ -33,19 +34,6 @@ nonisolated enum TreeOfVoices {
         let chance: Float?
         let heard: Heard?
         var id: String { scientific }
-    }
-
-    /// The birds to expect, most likely first, under V3.0's names as sightings are saved.
-    static func expected(_ confidences: [Float], species: [Species], level: Float = likely,
-                         rename: (Species) -> Species = { $0 }) -> [Expected] {
-        var seen = Set<String>()
-        return species.filter { $0.isBird && $0.index < confidences.count && confidences[$0.index] >= level }
-            .sorted { confidences[$0.index] > confidences[$1.index] }
-            .compactMap { s in
-                let now = rename(s)
-                guard seen.insert(now.scientific).inserted else { return nil } // two V2.4 birds can be one in V3.0
-                return Expected(scientific: now.scientific, common: now.common, chance: confidences[s.index])
-            }
     }
 
     /// Today's birds, first heard first: each bird's sightings since `dayStart` as one.
