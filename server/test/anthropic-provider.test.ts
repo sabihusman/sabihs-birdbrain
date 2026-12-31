@@ -116,6 +116,6 @@ describe('Anthropic provider (DECISIONS.md #91)', () => {
     expect(summary.models).toMatchObject({ anthropic: 'claude-sonnet-5-5' });
     // 2,000 prompt tokens at $2/M + 500 answer tokens at $10/M = $0.009.
     expect(summary.estimates).toEqual({ anthropic: 9000 });
-    expect((await (await get(t.app, '/v1/ai-services')).json()) as unknown).toEqual({ services: ['Anthropic Claude'] });
+    expect((await (await get(t.app, '/v1/ai-services')).json()) as unknown).toEqual({ services: ['Anthropic Claude'], ebird: false });
   });
 });

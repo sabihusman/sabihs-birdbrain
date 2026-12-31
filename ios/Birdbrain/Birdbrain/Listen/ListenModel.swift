@@ -82,6 +82,7 @@ final class ListenModel {
     private(set) var locationConfidences: [Float]?
     /// The birds to expect here this week, most likely first: the tree of voices' pale birds (#216).
     private(set) var expected: [TreeOfVoices.Expected] = []
+    @ObservationIgnored private var expectedTask: Task<Void, Never>?
     /// The BirdNET week the filter was worked out for.
     private(set) var filterWeek: Int?
     /// Where it was worked out (on this phone only, for the checks while listening, #199).
@@ -163,8 +164,26 @@ final class ListenModel {
             locationConfidences = []
             firstStartDay = .now
         }
+        if ShotDemo.scene == "listen" { showShot() }
         #endif
     }
+
+    #if DEBUG
+    /// The App Store's picture of listening (#234): the state and made-up birds, with the microphone off and nothing saved.
+    private func showShot() {
+        heard = ShotDemo.heard
+        current = heard.prefix(2).map { Detection(species: $0.species, confidence: $0.best, inRange: true) }
+        conditions = Conditions.assess(rmsDb: -32, lowFreqRatio: 0.1)
+        firstStartDay = .now
+        startedAt = .now.addingTimeInterval(-14 * 60 - 8)
+        meter = 0.6
+        state = .listening
+        Task {
+            try? await loadModel()
+            await runFilter(at: CLLocation(latitude: ShotDemo.place.latitude, longitude: ShotDemo.place.longitude))
+        }
+    }
+    #endif
 
     var isActive: Bool { [.starting, .listening, .interrupted].contains(state) }
 
@@ -385,10 +404,14 @@ final class ListenModel {
         }
         if case .success(let confidences) = result {
             locationConfidences = confidences
-            expected = TreeOfVoices.expected(confidences, species: classifier.species,
-                                             level: TreeOfVoices.likely, rename: { BirdNames.v3($0) })
             filterWeek = week
             filterPlace = here
+            // The filter does not wait for the year (#236).
+            expectedTask?.cancel()
+            expectedTask = Task { [weak self] in
+                guard let year = await SeasonModel.shared.load(at: here), !Task.isCancelled else { return }
+                self?.expected = year.expected(week - 1)
+            }
         }
     }
 

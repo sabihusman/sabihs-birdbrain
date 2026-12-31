@@ -41,7 +41,7 @@ struct FlywayTests {
         func curve(_ weeks: Range<Int>) -> [Float] { (0..<48).map { weeks.contains($0) || weeks.contains($0 + 48) ? 0.9 : 0 } }
         #expect(FlywayWords.here(curve(14..<38), week: 47) == "Reaches you in late April")
         #expect(FlywayWords.here(curve(15..<38), week: 47) == "Reaches you at the end of April")
-        #expect(FlywayWords.here(curve(35..<65), week: 47) == "Near you until mid-May")
+        #expect(FlywayWords.here(curve(35..<65), week: 47) == "Near you, mostly gone by mid-May")
         #expect(FlywayWords.here(curve(0..<48), week: 3) == "Near you all year")
         #expect(FlywayWords.here(curve(0..<0), week: 3) == "Not expected near you")
         #expect(FlywayWords.distance(1040, metric: true) == "1,050 km" && FlywayWords.distance(1040, metric: false) == "650 miles")

@@ -45,8 +45,10 @@ nonisolated enum AskRules {
 
     /// The companies by name from the server's public list (`GET /v1/ai-services`, #90), kept for offline.
     static func services() async -> [String]? {
-        struct Answer: Decodable { let services: [String] }
-        if let a: Answer = try? await API.call("/v1/ai-services", token: nil), !a.services.isEmpty {
+        struct Answer: Decodable { let services: [String]; let ebird: Bool? }
+        let answer: Answer? = try? await API.call("/v1/ai-services", token: nil)
+        if let answer { EbirdSwitch.store(answer.ebird) }
+        if let a = answer, !a.services.isEmpty {
             UserDefaults.standard.set(a.services.joined(separator: "\n"), forKey: Help.aiServicesKey)
             return a.services
         }
@@ -70,6 +72,28 @@ nonisolated enum AskRules {
             return try await account.ask(request)
         }
     }
+}
+
+/// Whether the server uses eBird for this app (DECISIONS.md #237). Off until the Cornell Lab allows it in a paid app, and
+/// off whenever the server has not said otherwise. Turning it on needs no new version of the app.
+nonisolated enum EbirdSwitch {
+    static let key = "birdbrain.ebird.v1"
+    private static let checkedKey = "birdbrain.ebird.checked.v1"
+
+    static func isOn(_ defaults: UserDefaults = .standard) -> Bool { defaults.bool(forKey: key) }
+
+    static func store(_ on: Bool?, defaults: UserDefaults = .standard, now: Date = .now) {
+        defaults.set(on ?? false, forKey: key)
+        defaults.set(now, forKey: checkedKey)
+    }
+
+    static func isDue(_ defaults: UserDefaults = .standard, now: Date = .now) -> Bool {
+        guard let last = defaults.object(forKey: checkedKey) as? Date else { return true }
+        return abs(now.timeIntervalSince(last)) > 86_400
+    }
+
+    /// Where the facts in an answer come from.
+    static func sources(_ on: Bool) -> String { on ? "Wikipedia, NatureServe and eBird" : "Wikipedia and NatureServe" }
 }
 
 extension BirdNames {

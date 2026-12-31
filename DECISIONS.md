@@ -5800,3 +5800,119 @@ the bird it to make it larger".
   Commons asks for the address or a link; the welcome photo's link moved to How it works.
 - **Pictures on Listen, the map and lists** still open the bird's page, where the large picture is one tap away.
 - **Tests:** `tests/photo-text.test.ts`, one in `e2e/app.spec.ts`, `WikiTests` on the iPhone.
+
+## 234. The App Store's pictures
+
+Dec 30, 2026. Sabih: "Make the screenshots".
+
+- **Taken on Sabih's iPhone, over made-up birds** in Chicago: `-birdbrain.debugShot listen` (or sightings, map, bird, calendar, evidence, night, flyway),
+  debug builds only (`ShotDemo.swift`). The birds live in memory; the phone's own birds, place and sign-in are neither read nor changed, the
+  microphone stays off and the clock is hidden.
+- **Two sets,** 1206 x 2622 and 1320 x 2868, JPEG without transparency, each a short headline over the screen. They are not in git.
+- **Photos keep their credit:** the cardinal's is on both pictures that show it.
+- **The bird calendar is not among them:** it had Barn Swallows in Chicago until mid-December (since improved, #235; still late for swallows there).
+
+## 235. The bird calendar's dates: near a bird's own best week, and "Mostly gone by" (iPhone)
+
+Dec 30, 2026. In Chicago the calendar (#217) said "Barn Swallow: stays until mid-December". (#233 and #234 are on other branches.)
+
+- **Checked against** eBird's records in GBIF, 2015-2024, by BirdNET week, around eight cities: how often each bird is reported, set
+  against the most reported bird of that week. "Really here" = at least a tenth of its own best weeks. For the birds below also
+  BirdCast's dates for the Upper Midwest and Northeast (Cornell Lab, from twelve years of eBird:
+  https://birdcast.org/?p=13372, ?p=13777, ?p=16882).
+- **Both the rule and the model were at fault.** The model blurs the seasons, more in some places than others: in Chicago Barn Swallow
+  scores 94% in early October and 64% in mid-November; in central Iowa it is sharp. The rule, "here from 25%", took in the
+  whole blur, so arrivals were early too.
+- **The rule now:** a bird is here while it scores at least 70% of its own best week, never under the tree's 25%. A dip that stays above
+  60% of the best is a breeding bird gone quiet in July, not one that left. Which birds are listed has not changed (#217).
+- **Why 70%:** 80% was better in Chicago but made central Iowa worse (arrivals 2.5 weeks out instead of 1.0). 70% is as good as the old
+  rule in Iowa and better everywhere else. It was chosen on the first five places; the last three were only used to check it.
+  Average distance from the real week, for birds with one stay, arriving / leaving:
+
+  | Place | Before | Now |
+  |---|---|---|
+  | Chicago | 3.0 / 7.3 | 1.3 / 3.0 |
+  | Central Iowa | 1.0 / 2.2 | 1.1 / 2.2 |
+  | Ithaca | 2.2 / 5.4 | 1.0 / 2.6 |
+  | Seattle | 2.8 / 5.0 | 0.9 / 2.5 |
+  | Houston | 2.8 / 4.1 | 1.3 / 1.7 |
+  | Denver (check) | 4.1 / 5.5 | 1.8 / 2.6 |
+  | Atlanta (check) | 1.9 / 2.4 | 1.1 / 1.4 |
+  | London (check, 17 birds) | 3.9 / 5.3 | 1.8 / 2.9 |
+
+  Within two weeks, all eight: arriving 64% before, 90% now; leaving 34% before, 69% now.
+- **Chicago, before and now** (first week here, first week gone; "real" is Cook County's eBird records; BirdCast: begin arriving, last depart):
+
+  | Bird | Before | Now | Real | BirdCast |
+  |---|---|---|---|---|
+  | Barn Swallow | mid-Mar, mid-Dec | end of Mar, mid-Nov | mid-Apr, late Sep | Apr 5, Sep 16 |
+  | Northern Rough-winged Swallow | mid-Mar, late Nov | end of Mar, end of Oct | mid-Apr, early Sep | Mar 31, Oct 24 |
+  | Purple Martin | late Mar, mid-Oct | early Apr, late Sep | late Apr, mid-Sep | Mar 29, Sep 8 |
+  | Chimney Swift | early Apr, late Nov | late Apr, end of Oct | end of Apr, end of Oct | Apr 19, Oct 25 |
+  | Ruby-throated Hummingbird | mid-Apr, late Nov | end of Apr, end of Oct | early May, mid-Oct | Apr 27, Oct 5 |
+  | Baltimore Oriole | early Apr, early Feb | end of Apr, mid-Oct | early May, mid-Sep | Apr 28, Sep 18 |
+  | Eastern Kingbird | mid-Apr, late Oct | end of Apr, early Oct | early May, late Sep | Apr 25, Sep 12 |
+  | Common Nighthawk | end of Apr, early Nov | early May, mid-Oct | mid-May, early Oct | May 5, Sep 25 |
+  | Indigo Bunting | early Apr, late Dec | late Apr, early Nov | early May, mid-Oct | Apr 27, not given |
+  | Northern House Wren | end of Mar, end of Dec | mid-Apr, mid-Nov | late Apr, end of Oct | not used |
+
+- **What is left is the model:** in Chicago Barn Swallow is still about six weeks late, and no one line fixes that without spoiling other places. So
+  the words changed: "Mostly gone by mid-November" instead of "Stays until", and the page says that leaving is harder to
+  tell and some birds go a month or more before the date shown.
+- **The migration map (#218)** uses the same dates ("Near you, mostly gone by …") and the same rule for "Expected near you".
+- **The tree and the number of birds on the hill** kept the 25% line at first; they follow this rule since #236.
+- **Tests:** `SeasonYearTests` (Chicago's Barn Swallow curve, dips, the real model for Chicago and Iowa), `FlywayTests` (words). Run on the
+  Mac against the real model with a small package around these files; the whole app and its tests build for iPhone. Not seen on a phone.
+
+## 236. The tree and "birds to expect" follow the calendar's rule (iPhone)
+
+Dec 30, 2026, after Sabih's "Yes, fix those too". Both still counted a bird from a score of 25% (#216), so in November Chicago's tree could show a
+Barn Swallow that had left weeks before.
+
+- **One list for all:** `SeasonYear.locals` holds every bird that reaches 25% in some week, and the weeks it is here by #235's rule.
+  The tree (`SeasonYear.expected`), the hill's number and "stay all year" read it, so they cannot disagree. The map uses the rule too,
+  so "Near you all year" now means every week by it.
+- **For every bird, not only the listed visitors:** checked against the same eBird counts as #235 (which birds were really reported each week,
+  at least a tenth of their own best weeks and a hundredth of that week's commonest bird). Shares: of the birds expected, how many
+  were reported / of the birds reported, how many were expected.
+
+  | Place | Before | Now |
+  |---|---|---|
+  | Chicago | 50% / 99% | 59% / 99% |
+  | Central Iowa | 81% / 94% | 92% / 83% |
+  | Ithaca | 60% / 100% | 69% / 99% |
+  | Seattle | 60% / 99% | 66% / 99% |
+  | Houston | 57% / 98% | 66% / 96% |
+  | Denver | 52% / 99% | 60% / 98% |
+  | Atlanta | 70% / 98% | 79% / 96% |
+  | London | 71% / 100% | 75% / 100% |
+
+  In central Iowa it is a trade: fewer wrong birds, but it misses more real ones, most in October (93 expected, 118 reported; 136 before).
+- **Numbers:** central Iowa 80 in late December (was 110; about 80 reported) and 184 in early May (was 214; 160 reported). Chicago 177 in late November
+  (was 219; 95 reported): still too many, which is the model.
+- **It takes the whole year to know,** so the tree asks for all 48 weeks, once per place, a week at a time so listening gets its turn. The
+  location filter does not wait for it and is unchanged: a late swallow that is really heard still counts as a bird. The time it takes on an
+  iPhone is not measured.
+- **Not changed:** which birds the calendar lists (#217), so juncos, which winter in Chicago, leave the tree in summer but are not under
+  "Leaving"; and "How sure is it?" (#220), which asks whether a bird could be here, from 25%.
+- **Tests:** `TreeOfVoicesTests`, `SeasonYearTests` (Chicago: no swallow in November, no junco in July). 26 calendar, map and tree tests run on the Mac with
+  the real model; two of the tree's drawing tests need the artwork and only build here. The whole app and its tests build for iPhone.
+
+## 237. A switch for eBird, off in the iPhone app
+
+Dec 30, 2026. Sabih wants to sell the iPhone app for about $1.50 and asks the Cornell Lab for permission to use eBird in it; until they agree it
+stays off there. The name stays Sabih's Birdbrain.
+
+- **Why:** eBird's API terms allow commercial use only with prior written permission. NatureServe Explorer is CC BY 4.0, which allows it with credit.
+- **On the server:** `EBIRD_FOR` in `.env`: `web` (the default), `ios`, `web,ios`, or empty for none. A name it does not know stops the start.
+  To turn eBird on in the iPhone app: `EBIRD_FOR=web,ios` and restart; no new version of the app.
+- **Which app asks:** a browser sends the website's Origin with every call; the iPhone app sends none, in every version so far. So builds 5 and 6 on
+  phones follow the switch too: "Check eBird" there answers that eBird can't be checked right now.
+- **While it is off,** the iPhone's Ask uses Wikipedia and NatureServe; answers kept for 7 days are kept apart, so one written with eBird for the
+  website never reaches the app.
+- **In the app** (`EbirdSwitch` in `AskRules.swift`): `GET /v1/ai-services` now also says `ebird`; off until the server says on, asked again with every
+  Ask and at most once a day from "How sure is it?" (approved members). Off means no "Reports nearby" card, no eBird in the texts, "Is it an
+  endangered bird?" in place of the near-me suggestion, and no position sent with a question.
+- **Still to decide** before charging: the website, which uses eBird and offers BirdNET V2.4 (non-commercial).
+- **Apple's reviewer** should be told about the switch in the review notes: no hidden features (guideline 2.3.1).
+- **Tests:** `server/test/ebird-switch.test.ts`, `AskRulesTests`, `AccountTests`.

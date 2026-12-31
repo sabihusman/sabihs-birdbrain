@@ -120,6 +120,9 @@ struct ListenView: View {
     private var audience: WhatsNew.Audience? { WhatsNew.audience(status: account.user?.status) }
 
     private func offerWhatsNew() async {
+        #if DEBUG
+        if ShotDemo.wanted { return }
+        #endif
         guard !showsWelcome, !model.isActive, model.state != .paused, whatsNewStrip == nil else { return }
         let service = WhatsNewService.shared
         await service.ready()

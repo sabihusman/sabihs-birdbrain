@@ -7,7 +7,11 @@ import Observation
 /// lives in the Keychain; the server's 401 signs the phone out.
 @Observable
 final class Account {
+    #if DEBUG
+    static let shared = Account(loadFromKeychain: !ShotDemo.wanted)
+    #else
     static let shared = Account()
+    #endif
 
     private(set) var session: API.Session?
     var user: API.User? { session?.user }

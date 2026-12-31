@@ -67,7 +67,7 @@ struct AccountTests {
     @Test func theWebAppsErrorWords() {
         #expect(API.Failure(status: 401, code: "invalid_credentials").localizedDescription == "Email or password is wrong.")
         #expect(API.Failure(status: 0, code: "network").localizedDescription == "Could not reach the server. Check your connection.")
-        #expect(API.Failure(status: 429, code: "user_cap").localizedDescription == "You have reached today’s question limit.")
+        #expect(API.Failure(status: 429, code: "user_cap").localizedDescription == "You’ve reached today’s limit of questions. Try again tomorrow.")
     }
 
     @Test func theSessionIsKeptInTheKeychain() {
@@ -83,8 +83,11 @@ struct AccountTests {
     /// "Ask" on a bird's picture (#175): questions to tap, each one a real question the server's checks accept, and a
     /// sample answer that says it is a sample.
     @MainActor @Test func askSheetSuggestionsAndSample() {
-        #expect(AskSheet.suggestions.count == 4)
-        #expect(AskSheet.suggestions.allSatisfy { $0.hasSuffix("?") && $0.count >= 3 && $0.count <= 500 })
+        for on in [true, false] {
+            let list = AskSheet.suggestions(ebird: on)
+            #expect(list.count == 4 && list.allSatisfy { $0.hasSuffix("?") && $0.count >= 3 && $0.count <= 500 })
+            #expect(list.contains { AskRegion.isNearbyQuestion($0) } == on)
+        }
         let sample = AskSheet.sample(for: Species(index: 0, scientific: "Acanthis flammea", common: "Redpoll"), question: "Hi?")
         #expect(sample.answer.hasPrefix("Sample answer for the mock-up"))
         #expect(sample.sources?.map(\.name) == ["Wikipedia", "eBird", "NatureServe"])

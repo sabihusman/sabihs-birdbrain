@@ -194,6 +194,8 @@ Back end (`server/`, TypeScript, Hono + Better Auth + `node:sqlite`):
   DECISIONS #48); `src/users.ts` admin SQL; `src/whats-new.ts` the What's new seen ids and pop-up switch per account (#112); `src/usage-stats.ts` Admin › Usage from PostHog's query API (`POSTHOG_PERSONAL_API_KEY`, `POSTHOG_PROJECT_ID`, `POSTHOG_APP_HOST`; fixed HogQL, 15 min cache, #121); `src/account-deletion.ts` the
   one-transaction account wipe (DECISIONS.md #50); `src/backup.ts`
   `VACUUM INTO` backups.
+- eBird switch (DECISIONS.md #237): `EBIRD_FOR` (`web` by default; `web,ios` only with the Cornell Lab's permission) and `ebirdFor` in `src/app.ts`
+  (no Origin = the iPhone app); iPhone `EbirdSwitch` in `Account/AskRules.swift`, read from `/v1/ai-services`.
 - Google sign-in (DECISIONS.md #227): `src/google-sign-in.ts` (the whole OpenID Connect exchange, flows in memory), routes
   `/v1/auth/options`, `/v1/auth/google/{start,callback,finish}` and `accountForGoogle` in `src/app.ts`. `GOOGLE_CLIENT_ID` +
   `GOOGLE_CLIENT_SECRET`; without both it is off and the apps show no button. Tests: `test/google-sign-in.test.ts` (Google is faked).
@@ -315,6 +317,7 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               V3.0's scientific names); ListenModel.expected / prepareExpected (#216).
                               The year (from "Bird calendar" on the tree and Focus): Season/SeasonYear.swift (the location model over 48 weeks,
                               who arrives and leaves when) and SeasonPage.swift (#217).
+                              Here = at least 70% of its own best week, the map too; "Mostly gone by" (`SeasonYear.present(of:)`, #235); the tree and "birds to expect" read the same year (#236).
                               Migration map: Season/FlywayMap.swift (the Americas' dots, `npx tsx scripts/export-ios-flyway.mts`),
                               FlywayScores.swift (V3.0's location model in batches, its own session), FlywayPage.swift (#218) and
                               FlywaySearch.swift (find a bird by V3.0's or V2.4's name; `-birdbrain.debugFlyway YES`; #222).
@@ -376,6 +379,7 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               Widget: BirdbrainWidget/ (Home Screen, Lock Screen and Control Center "Listen", all opening
                               birdbrain://listen; ContentView's WidgetLink starts listening; embedded by Xcode's phase; #192).
                               Simulator: `-birdbrain.fakeMic <wav>` (debug builds) plays a file as the microphone (#169).
+                              App Store pictures: `-birdbrain.debugShot <screen>` (ShotDemo.swift, debug builds): made-up birds in memory (#234).
                               TestFlight: `bash ios/scripts/upload-testflight.sh`; PrivacyInfo.xcprivacy (update it when what is sent changes); raise
                               CURRENT_PROJECT_VERSION in app and widget for every upload; builds expire after 90 days (#214).
 ```

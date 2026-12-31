@@ -3,7 +3,7 @@ import SwiftUI
 
 /// "Ask" on a bird's picture (DECISIONS.md #175): a translucent button on the result card's photo opens this sheet,
 /// a chat about that bird through the same members-only "Ask about this bird" as the species page (`/v1/ask`, answers
-/// from Wikipedia, NatureServe and eBird). Each question is answered on its own: the server does not remember the
+/// from Wikipedia, NatureServe and, when it is on, eBird). Each question is answered on its own: the server does not remember the
 /// earlier ones, and the sheet says so.
 struct AskSheet: View {
     let species: Species
@@ -18,6 +18,7 @@ struct AskSheet: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
+    @AppStorage(EbirdSwitch.key) private var ebird = false
 
     struct Turn: Identifiable {
         let id = UUID()
@@ -114,7 +115,7 @@ struct AskSheet: View {
                 Label("Mock-up: sample answers on this phone, nothing is sent.", systemImage: "hammer")
                     .font(.caption.weight(.semibold)).foregroundStyle(palette.warn)
             }
-            Text("Ask anything about this bird. Answers come from Wikipedia, NatureServe and eBird, and name their sources.")
+            Text("Ask anything about this bird. Answers come from \(EbirdSwitch.sources(ebird)), and name their sources.")
                 .font(.subheadline).foregroundStyle(palette.muted)
             if account.user?.role != "admin" { Text(AskRules.limitText).font(.subheadline).foregroundStyle(palette.muted) }
             ForEach(suggestions, id: \.self) { s in
@@ -130,13 +131,14 @@ struct AskSheet: View {
         }
     }
 
-    private var suggestions: [String] { Self.suggestions }
+    private var suggestions: [String] { Self.suggestions(ebird: ebird) }
 
     /// The questions to tap before the first one: they show what kind of thing to ask (Sabih liked them, Dec 20).
-    static let suggestions: [String] = {
-        ["What does its song sound like?", "Is it common near me this time of year?", "How do I tell it apart from similar birds?",
-         "What does it eat?"]
-    }()
+    /// "Near me" needs eBird; without it, NatureServe's question (#237).
+    static func suggestions(ebird: Bool) -> [String] {
+        ["What does its song sound like?", ebird ? "Is it common near me this time of year?" : "Is it an endangered bird?",
+         "How do I tell it apart from similar birds?", "What does it eat?"]
+    }
 
     private var locked: some View {
         VStack(alignment: .leading, spacing: Metrics.s2) {
@@ -202,7 +204,7 @@ struct AskSheet: View {
                 .accessibilityLabel("Ask")
             }
             Text("AI answers can be wrong; check the sources. Each question is answered on its own. "
-                 + AskBox.sentNote(question: question, position: position))
+                 + AskBox.sentNote(question: question, position: position, nearby: ebird))
                 .font(.caption2).foregroundStyle(palette.muted)
         }
         .padding(Metrics.s3)
@@ -229,7 +231,7 @@ struct AskSheet: View {
             }
             do {
                 turns[i].answer = try await AskRules.send(AskRegion.shape(species: species.scientific, question: q,
-                                                                          latitude: position?.0, longitude: position?.1),
+                                                                          latitude: position?.0, longitude: position?.1, nearby: ebird),
                                                           account: account, friends: .shared, context: context)
             } catch {
                 turns[i].error = error.localizedDescription

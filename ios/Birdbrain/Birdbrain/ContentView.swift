@@ -15,13 +15,18 @@ struct ContentView: View {
 
     var body: some View {
         #if DEBUG
-        if NightDemo.wanted {
+        if ShotDemo.isPage {
+            ShotDemo.page.environment(\.palette, eclipse.showsDark ? .dark : .light).preferredColorScheme(eclipse.showsDark ? .dark : .light)
+                .tint((eclipse.showsDark ? Palette.dark : .light).accent).statusBarHidden()
+        } else if NightDemo.wanted {
             NightDemo().environment(\.palette, eclipse.showsDark ? .dark : .light).preferredColorScheme(eclipse.showsDark ? .dark : .light)
         } else if EvidenceDemo.wanted {
             EvidenceDemo().environment(\.palette, eclipse.showsDark ? .dark : .light).preferredColorScheme(eclipse.showsDark ? .dark : .light)
         } else if FlywayDemo.wanted {
             FlywayDemo().environment(\.palette, eclipse.showsDark ? .dark : .light).preferredColorScheme(eclipse.showsDark ? .dark : .light)
-        } else { shell }
+        } else if let tab = ShotDemo.tab {
+            shell.statusBarHidden().onAppear { self.tab = tab }
+        } else { shell.statusBarHidden(ShotDemo.wanted) }
         #else
         shell
         #endif
@@ -78,6 +83,9 @@ struct ContentView: View {
             PortraitLock.set(inUse)
         }
         .task {
+            #if DEBUG
+            if ShotDemo.wanted { return }
+            #endif
             SightingStore(context: SightingStore.container.mainContext).renameToV3Once() // Birds saved under V2.4 names (#193).
             await syncBirdList()
         }
@@ -91,6 +99,9 @@ struct ContentView: View {
     }
 
     @MainActor private func syncBirdList() async {
+        #if DEBUG
+        if ShotDemo.wanted { return }
+        #endif
         let context = SightingStore.container.mainContext
         await FriendsModel.shared.sync(context: context)
         await FriendsModel.shared.refreshSpotted()

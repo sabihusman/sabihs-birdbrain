@@ -19,6 +19,8 @@ export interface AnswerScope {
   region?: string;
   /** Position already rounded to 0.1° by the schema; rounded again here so the key is stable. */
   near?: { lat: number; lon: number };
+  /** False when the answer was written without eBird (DECISIONS.md #237): kept apart from those that used it. */
+  ebird?: boolean;
 }
 
 /** Lower-case, trimmed, punctuation removed, whitespace collapsed, capped. */
@@ -35,7 +37,8 @@ export function normalizeQuestion(question: string): string {
 /** Hash of species + region + rounded position + normalised question, so the table never stores the question. */
 export function answerCacheKey(species: string, question: string, scope: AnswerScope = {}): string {
   const near = scope.near ? `${scope.near.lat.toFixed(1)},${scope.near.lon.toFixed(1)}` : '-';
-  return createHash('sha256').update(`${species.trim().toLowerCase()}\n${scope.region ?? 'none'}\n${near}\n${normalizeQuestion(question)}`).digest('hex');
+  const without = scope.ebird === false ? '\nno-ebird' : '';
+  return createHash('sha256').update(`${species.trim().toLowerCase()}\n${scope.region ?? 'none'}\n${near}\n${normalizeQuestion(question)}${without}`).digest('hex');
 }
 
 export interface AnswerCache<T extends object> {
