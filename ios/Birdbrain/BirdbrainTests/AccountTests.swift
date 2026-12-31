@@ -67,7 +67,7 @@ struct AccountTests {
     @Test func theWebAppsErrorWords() {
         #expect(API.Failure(status: 401, code: "invalid_credentials").localizedDescription == "Email or password is wrong.")
         #expect(API.Failure(status: 0, code: "network").localizedDescription == "Could not reach the server. Check your connection.")
-        #expect(API.Failure(status: 429, code: "user_cap").localizedDescription == "You have reached today’s question limit.")
+        #expect(API.Failure(status: 429, code: "user_cap").localizedDescription == "You’ve reached today’s limit of questions. Try again tomorrow.")
     }
 
     @Test func theSessionIsKeptInTheKeychain() {

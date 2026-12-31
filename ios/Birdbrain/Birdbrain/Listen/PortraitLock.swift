@@ -26,6 +26,9 @@ final class PortraitLock: NSObject, UIApplicationDelegate {
     }
 
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
-        Self.orientations(locked: Self.on, phone: UIDevice.current.userInterfaceIdiom == .phone)
+        #if DEBUG
+        if ShotDemo.wanted { return .portrait } // the phone may lie on its side while pictures are taken (#234)
+        #endif
+        return Self.orientations(locked: Self.on, phone: UIDevice.current.userInterfaceIdiom == .phone)
     }
 }
