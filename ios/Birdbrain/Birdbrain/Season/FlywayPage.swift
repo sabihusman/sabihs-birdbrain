@@ -145,7 +145,7 @@ struct FlywayPage: View {
                     Text(FlywayWords.here(curve, week: now)).font(.subheadline.weight(.semibold)).foregroundStyle(scene.ink)
                     // Not while it plays: it would change faster than it can be read.
                     if let values, !playing {
-                        Text(curve[week] >= TreeOfVoices.likely ? "Expected near you \(offset.rounded() == 0 ? "now" : "then")"
+                        Text(FlywayWords.isHere(curve, week: week) ? "Expected near you \(offset.rounded() == 0 ? "now" : "then")"
                              : FlywayWords.middle(values, map: map, home: home, metric: locale.measurementSystem == .metric))
                             .font(.subheadline).foregroundStyle(scene.quiet)
                     }

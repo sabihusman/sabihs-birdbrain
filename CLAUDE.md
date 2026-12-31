@@ -315,6 +315,7 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               V3.0's scientific names); ListenModel.expected / prepareExpected (#216).
                               The year (from "Bird calendar" on the tree and Focus): Season/SeasonYear.swift (the location model over 48 weeks,
                               who arrives and leaves when) and SeasonPage.swift (#217).
+                              Here = at least 70% of its own best week, the map too; "Mostly gone by" (`SeasonYear.stays(of:)`, #235).
                               Migration map: Season/FlywayMap.swift (the Americas' dots, `npx tsx scripts/export-ios-flyway.mts`),
                               FlywayScores.swift (V3.0's location model in batches, its own session), FlywayPage.swift (#218) and
                               FlywaySearch.swift (find a bird by V3.0's or V2.4's name; `-birdbrain.debugFlyway YES`; #222).
