@@ -98,28 +98,30 @@ nonisolated enum TreeOfVoices {
 
     // MARK: Words
 
-    static func headline(heard: Int, expected: Int) -> (String, String) {
-        let voices = switch heard {
-        case 0: "No voices yet."
-        case 1: "One voice in."
-        default: "\(heard) voices in."
+    /// The tree's heading, and the smaller line under it. In plain words since #239 ("No voices yet. 81 expected." was confusing).
+    static func headline(heard: Int, expected: Int) -> (String, String?) {
+        let birds = switch heard {
+        case 0: "No birds\nheard today"
+        case 1: "1 bird\nheard today"
+        default: "\(heard) birds\nheard today"
         }
-        return (voices, expected > 0 ? "\(expected) expected." : "Today’s birds.")
+        return (birds, expected > 0 ? "\(expected) \(expected == 1 ? "kind" : "kinds") likely nearby" : nil)
     }
 
-    /// Never "100% likely": the model is not a promise. A low score is no chance to quote: just "Expected".
+    /// Over the name on the card of a bird not heard today, so it is never taken for a find (#239).
+    static func label(_ bird: Perched) -> String? { bird.heard == nil ? "Not heard today · Listen for it" : nil }
+
+    /// How common a bird is here now, in words: a percentage read as if the app had heard it (#239).
     static func likelyText(_ chance: Float) -> String {
-        if chance < likely { return "Expected here this week." }
-        return chance >= 0.995 ? "Over 99% likely here this week." : "\(Int((chance * 100).rounded()))% likely here this week."
+        chance >= 0.7 ? "Very likely nearby this week." : "It may be nearby this week."
     }
 
-    /// The card's second line; a bird heard today has `best` under it.
+    /// The card's line under the name; a bird heard today has `best` under it.
     static func line(_ bird: Perched, calling: Bool, everHeard: Bool) -> String {
         if let h = bird.heard {
             return calling ? "Calling now" : "Heard today at \(h.last.formatted(date: .omitted, time: .shortened))"
         }
-        let chance = bird.chance.map(likelyText) ?? ""
-        return (everHeard ? "Not heard today. " : "It would be new for you. ") + chance
+        return [bird.chance.map(likelyText), everHeard ? nil : "New to your list."].compactMap(\.self).joined(separator: " ")
     }
 
     /// "best 84%", beside "How sure is it?" (#226); nil: not heard today.

@@ -37,7 +37,7 @@ enum ShotDemo {
 
     static let container: ModelContainer = {
         let context = try! SightingStore.inMemory().context, now = Date.now
-        for c in calls {
+        for c in calls where scene != "quiet" || c.minutes > 24 * 60 { // "quiet": the tree before anything is heard today (#239)
             let time = now.addingTimeInterval(-c.minutes * 60)
             let d = DetectionRecord(time: time, scientific: c.sci, common: c.name, confidence: c.confidence,
                                     position: Position(latitude: place.latitude + c.north, longitude: place.longitude + c.east, accuracy: 40, fixTime: time),

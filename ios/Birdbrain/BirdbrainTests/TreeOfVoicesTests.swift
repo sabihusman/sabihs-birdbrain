@@ -100,12 +100,15 @@ struct TreeOfVoicesTests {
     }
 
     @Test func wordsShapesAndSeasons() {
-        #expect(TreeOfVoices.headline(heard: 0, expected: 119) == ("No voices yet.", "119 expected."))
-        #expect(TreeOfVoices.headline(heard: 1, expected: 0) == ("One voice in.", "Today’s birds."))
-        #expect(TreeOfVoices.headline(heard: 6, expected: 214).0 == "6 voices in.")
-        #expect(TreeOfVoices.likelyText(0.999) == "Over 99% likely here this week.")
-        #expect(TreeOfVoices.likelyText(0.07) == "Expected here this week.")
-        #expect(TreeOfVoices.likelyText(0.651) == "65% likely here this week.")
+        #expect(TreeOfVoices.headline(heard: 0, expected: 81) == ("No birds\nheard today", "81 kinds likely nearby"))
+        #expect(TreeOfVoices.headline(heard: 1, expected: 0) == ("1 bird\nheard today", nil))
+        #expect(TreeOfVoices.headline(heard: 6, expected: 214).0 == "6 birds\nheard today")
+        // A bird only expected is never worded as found, and shows no percentage (#239).
+        let downy = TreeOfVoices.Perched(spot: 0, scientific: "A a", common: "Alpha", chance: 0.999, heard: nil)
+        #expect(TreeOfVoices.label(downy) == "Not heard today · Listen for it")
+        #expect(TreeOfVoices.line(downy, calling: false, everHeard: true) == "Very likely nearby this week.")
+        #expect(TreeOfVoices.line(downy, calling: false, everHeard: false).hasSuffix("New to your list."))
+        #expect(TreeOfVoices.likelyText(0.4) == "It may be nearby this week.")
         #expect(BirdShape.of("Eastern Screech-Owl") == .owl && BirdShape.of("Common Nighthawk") == .songbird)
         #expect(BirdShape.of("Red-tailed Hawk") == .raptor && BirdShape.of("Canada Goose") == .goose && BirdShape.of("Mallard").onGround)
         #expect(TreeOfVoices.Season.of(month: 12, latitude: 41.6) == .winter)

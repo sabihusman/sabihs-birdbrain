@@ -117,6 +117,9 @@ final class ListenModel {
     /// The place was known when `nightEnd` was worked out; until then it is 7 in the morning.
     @ObservationIgnored private var nightPlaced = false
     @ObservationIgnored private var nightClips = 0
+    /// Owls wait for a second call (#240).
+    @ObservationIgnored private var owls = OwlCheck()
+    @ObservationIgnored private var unusualOwls = OwlCheck()
     @ObservationIgnored private var clock = StreamClock(start: .now)
     @ObservationIgnored let log: ListenLog
 
@@ -233,6 +236,8 @@ final class ListenModel {
             position = nil
             lastAutoClip = [:]
             newBirds.reset()
+            owls.reset()
+            unusualOwls.reset()
             visuals.reset()
             conditionsMeter.reset()
             conditions = nil
@@ -447,13 +452,15 @@ final class ListenModel {
         case .success(let confidences):
             modelError = nil
             let ranked = Detections.ranked(confidences, species: species, location: locationConfidences)
-            current = Detections.selected(ranked, threshold: threshold, includeNonBird: settings.includeNonBird)
+            let checked = owls.check(Detections.selected(ranked, threshold: threshold, includeNonBird: settings.includeNonBird), raw: raw, at: time)
+            current = checked.birds
             lastRanked = ranked
             visuals.addResult(startSec: segmentBase + Double(window.offsetSamples) / Double(BirdNETAudio.sampleRate), ranked: ranked, found: current)
             bestGuess = ranked.first { $0.species.isBird && $0.inRange }
-            let held = Detections.selected(ranked, threshold: threshold, applyLocation: false,
-                                           includeNonBird: settings.includeNonBird).filter { !$0.inRange }
+            let held = unusualOwls.check(Detections.selected(ranked, threshold: threshold, applyLocation: false,
+                                                             includeNonBird: settings.includeNonBird).filter { !$0.inRange }, raw: [], at: time).birds
             let now = Date.now
+            for m in checked.earlier { Self.add(m.detection, at: m.time, to: &heard) }
             for d in current { Self.add(d, at: now, to: &heard) }
             noteRivals(ranked)
             for d in held {
@@ -468,6 +475,7 @@ final class ListenModel {
             let kept = Set(notUsual.filter(\.kept).map(\.species))
             let found = newBirds.check((current + held.filter { kept.contains($0.species) }).map(\.species.scientific), at: time)
             if !found.isEmpty, nightEnd == nil { alerter.birdFound() } // nobody is woken by a robin (#219)
+            for m in checked.earlier { save([m.detection], keptAgain: [], time: m.time, raw: m.raw, offsetSamples: nil) }
             save(current, keptAgain: held.filter { kept.contains($0.species) }, time: time, raw: raw, offsetSamples: window.offsetSamples)
             keepLog(from: time)
         case .failure(let error):
@@ -511,7 +519,8 @@ final class ListenModel {
 
     /// Saves a window's birds as detections and sightings, with its raw sound when the web app's clip rule says so
     /// (DECISIONS.md #152). Birds kept with "Keep this sighting" count as sightings for the rest of the session.
-    private func save(_ shown: [Detection], keptAgain: [Detection], time: Date, raw: [Float], offsetSamples: Int) {
+    /// `offsetSamples` nil: an owl's first call, saved late (#240); its sound may have left the ring the species clips are cut from.
+    private func save(_ shown: [Detection], keptAgain: [Detection], time: Date, raw: [Float], offsetSamples: Int?) {
         var birds = shown.map { SightingStore.Heard(species: $0.species, confidence: Double($0.confidence)) }
         birds += keptAgain.map { SightingStore.Heard(species: $0.species, confidence: Double($0.confidence), soundOnly: true) }
         guard let best = birds.max(by: { $0.confidence < $1.confidence }) else { return }
@@ -528,7 +537,7 @@ final class ListenModel {
             let saved = try store.saveLive(birds, time: time, position: position, sessionId: sessionId,
                                            model: modelTag, clip: clip)
             savedCount += saved.count
-            if Clips.collecting {
+            if Clips.collecting, let offsetSamples {
                 for d in shown { queueClip(d, time: time, offsetSamples: offsetSamples) }
             }
         } catch {
