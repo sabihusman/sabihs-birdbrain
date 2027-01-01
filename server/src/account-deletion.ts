@@ -48,7 +48,7 @@ export function deleteUserCompletely(db: DatabaseSync, userId: string, email: st
 export function deletionMail(to: string): { to: string; subject: string; text: string } {
   return {
     to,
-    subject: 'Your Birdbrain account was deleted',
-    text: 'Your Sabih’s Birdbrain account and everything stored with it on the server (sign-in details, sessions, friends, invites and your shared species list) were deleted just now, permanently. Copies in the nightly server backup are removed within 14 days. Sightings and recordings saved on your phone are not affected unless you chose to clear them.\n\nIf you did not do this, reply to this message.',
+    subject: 'Your BirdEar account was deleted',
+    text: 'Your BirdEar account and everything stored with it on the server (sign-in details, sessions, friends, invites and your shared species list) were deleted just now, permanently. Copies in the nightly server backup are removed within 14 days. Sightings and recordings saved on your phone are not affected unless you chose to clear them.\n\nIf you did not do this, reply to this message.',
   };
 }

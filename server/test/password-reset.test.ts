@@ -28,7 +28,7 @@ describe('Forgot password and the reset link (DECISIONS.md #78)', () => {
     expect(await known.json()).toEqual(await unknown.json());
     expect(t.mailer.sent.map((m) => m.to)).toEqual(['sam@example.com']);
     const mail = t.mailer.sent[0];
-    expect(mail.subject).toBe('Choose a new Birdbrain password');
+    expect(mail.subject).toBe('Choose a new BirdEar password');
     expect(mail.text).toContain(`${ORIGIN}/#/reset-password?token=`);
     expect(mail.text).toContain('It works once, for 60 minutes');
     expect(mail.text).toContain('Your password stays the same until you use the link.');
@@ -42,7 +42,7 @@ describe('Forgot password and the reset link (DECISIONS.md #78)', () => {
     expect((await get(t.app, '/v1/me', bearer(token1))).status).toBe(401);
     expect((await login(t, 'sam@example.com', PASSWORD)).status).toBe(401);
     expect((await login(t, 'sam@example.com', NEW_PASSWORD)).status).toBe(200);
-    const notice = t.mailer.sent.find((m) => m.subject === 'Your Birdbrain password was changed');
+    const notice = t.mailer.sent.find((m) => m.subject === 'Your BirdEar password was changed');
     expect(notice?.text).toContain('you were signed out on every device');
     // One use only.
     expect([(await reset(t, token, 'yet another password')).status]).toEqual([400]);

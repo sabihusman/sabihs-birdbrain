@@ -41,7 +41,7 @@ describe('invites to an address with no account (DECISIONS.md #80)', () => {
     const res = await post(t.app, '/v1/friends/invite', { email: 'robin@example.com' }, bearer(alex.token));
     expect(await res.json()).toEqual({ ok: true, message: 'They don’t have an account yet, so we emailed them an invite. They can accept it once they join with that address.', newAccount: true });
     const mail = t.mailer.last('robin@example.com')!;
-    expect(mail.subject).toBe('An invite to Sabih’s Birdbrain');
+    expect(mail.subject).toBe('An invite to BirdEar');
     expect(mail.text).toContain('Alex invited you');
     expect(mail.text).toContain(`${ORIGIN}/#/signup?invite=`);
     expect(mail.text).not.toContain('alex@example.com');
@@ -59,8 +59,8 @@ describe('invites to an address with no account (DECISIONS.md #80)', () => {
     expect((await post(t.app, '/v1/auth/invite-info', { token })).status).toBe(404);
     t.mailer.sent.length = 0;
     await approveByEmail(t, admin, 'robin@example.com');
-    expect(t.mailer.last('robin@example.com')?.text).toContain('You and Alex are now friends on Birdbrain.');
-    expect(t.mailer.last('alex@example.com')?.subject).toBe('Your friend joined Birdbrain');
+    expect(t.mailer.last('robin@example.com')?.text).toContain('You and Alex are now friends on BirdEar.');
+    expect(t.mailer.last('alex@example.com')?.subject).toBe('Your friend joined BirdEar');
     expect(t.mailer.last('alex@example.com')?.text).toContain('Robin accepted your invite');
 
     // Both directions share.

@@ -44,7 +44,7 @@ struct ListenWidget: Widget {
                 .widgetURL(ListenLink.url)
         }
         .configurationDisplayName("Listen")
-        .description("Opens Birdbrain already listening for birds.")
+        .description("Opens BirdEar already listening for birds.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
@@ -65,7 +65,7 @@ struct ListenWidgetView: View {
             HStack(spacing: 6) {
                 Image(systemName: "mic.fill").font(.title3)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Birdbrain").font(.headline).widgetAccentable()
+                    Text("BirdEar").font(.headline).widgetAccentable()
                     Text("Tap to listen").font(.caption)
                 }
             }
@@ -127,7 +127,7 @@ struct ListenControl: ControlWidget {
             }
         }
         .displayName("Listen for birds")
-        .description("Opens Birdbrain already listening.")
+        .description("Opens BirdEar already listening.")
     }
 }
 

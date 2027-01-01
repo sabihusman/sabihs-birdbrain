@@ -110,7 +110,7 @@ struct SignInSheet: View {
             } header: {
                 Text("Or")
             } footer: {
-                Text("No password needed. \(offered.google && offered.apple == true ? "Apple or Google" : offered.google ? "Google" : "Apple") learns that you use Birdbrain, nothing about your birds.")
+                Text("No password needed. \(offered.google && offered.apple == true ? "Apple or Google" : offered.google ? "Google" : "Apple") learns that you use BirdEar, nothing about your birds.")
             }
         }
         Section {

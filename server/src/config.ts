@@ -17,7 +17,8 @@ const envSchema = z.object({
   MAIL_TRANSPORT: z.enum(['smtp', 'console']).default('smtp'),
   SMTP_USER: z.string().optional(),
   SMTP_APP_PASSWORD: z.string().optional(),
-  MAIL_FROM: z.string().optional(),
+  /** The app's old name, still in the live `.env`, goes out as the new one (DECISIONS.md #248). */
+  MAIL_FROM: z.string().optional().transform((from) => from?.replace(/(?:Sabih[’']s )?Birdbrain(?=.*<)/, 'BirdEar')),
   GEMINI_API_KEY: z.string().optional(),
   GEMINI_MODEL: z.string().default('gemini-3.8-flash'),
   /** Hard monthly Gemini spend cap in USD (UTC calendar month); 0 disables Gemini entirely (DECISIONS.md #53). */

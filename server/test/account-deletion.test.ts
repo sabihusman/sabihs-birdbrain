@@ -68,7 +68,7 @@ describe('account deletion', () => {
     // one short confirmation mail to the address, with no secrets in it
     const mail = t.mailer.sent.filter((m) => m.to === sam.email);
     expect(mail).toHaveLength(1);
-    expect(mail[0].subject).toBe('Your Birdbrain account was deleted');
+    expect(mail[0].subject).toBe('Your BirdEar account was deleted');
     expect(mail[0].text).toContain('permanently');
     expect(mail[0].text).toContain('removed within 14 days');
     expect(mail[0].text).not.toContain(PASSWORD);

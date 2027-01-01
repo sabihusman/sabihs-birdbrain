@@ -376,7 +376,7 @@ struct ListenView: View {
 
     private var readyText: String {
         switch model.state {
-        case .denied: "Birdbrain needs the microphone to hear birds."
+        case .denied: "BirdEar needs the microphone to hear birds."
         case .failed(let message): message
         case .paused: "Your birds are kept. Carry on listening, or stop to end the session."
         default: "Point the bottom of your phone toward the sound."

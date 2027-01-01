@@ -561,7 +561,7 @@ struct BirdAmpView<Trailing: View>: View {
         switch model.state {
         case .listening, .starting: return "*** Listening… the newest bird plays here ***"
         case .paused: return "*** Paused ***"
-        default: return "*** BirdbrainAmp — press ▶ Listen ***"
+        default: return "*** BirdAmp — press ▶ Listen ***"
         }
     }
 
@@ -573,7 +573,7 @@ struct BirdAmpView<Trailing: View>: View {
             switch model.state {
             case .denied:
                 Text("MIC BLOCKED").font(.system(size: 13, weight: .bold, design: .monospaced)).foregroundStyle(Amp.amber)
-                Text("Birdbrain needs the microphone to hear birds.")
+                Text("BirdEar needs the microphone to hear birds.")
                 Button("Allow the microphone in Settings") { model.openSettings() }.foregroundStyle(Amp.green)
             case .paused:
                 Text("PAUSED").font(.system(size: 13, weight: .bold, design: .monospaced)).foregroundStyle(Amp.amber)

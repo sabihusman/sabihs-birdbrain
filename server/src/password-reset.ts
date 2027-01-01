@@ -44,10 +44,10 @@ export function resetLink(appUrl: string, token: string): string {
 /** The reset mail, asked for by the person ("Forgot password?") or sent by Sabih from User management. */
 export function resetLinkMail(to: string, link: string, by: 'self' | 'admin'): Mail {
   const minutes = Math.round(RESET_LINK_TTL_SECONDS / 60);
-  const why = by === 'admin' ? 'Sabih sent you this link to choose a new password for your Sabih’s Birdbrain account.' : 'Someone, hopefully you, asked to reset the password for your Sabih’s Birdbrain account.';
+  const why = by === 'admin' ? 'Sabih sent you this link to choose a new password for your BirdEar account.' : 'Someone, hopefully you, asked to reset the password for your BirdEar account.';
   return {
     to,
-    subject: 'Choose a new Birdbrain password',
+    subject: 'Choose a new BirdEar password',
     text: `${why}\n\nOpen this link to choose a new password. It works once, for ${minutes} minutes:\n${link}\n\nYour password stays the same until you use the link. If you did not ask for this, ignore this message.`,
   };
 }

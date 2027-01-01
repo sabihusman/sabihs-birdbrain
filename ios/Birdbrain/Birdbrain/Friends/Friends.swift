@@ -154,7 +154,7 @@ final class FriendsModel {
         return id
     }
 
-    static let deviceLabel = "iPhone · Birdbrain app"
+    static let deviceLabel = "iPhone · BirdEar app"
 
     private func call<T: Decodable>(_ path: String, _ body: (any Encodable)? = nil) async throws -> T {
         try await API.call(path, body: body, token: account.session?.token)

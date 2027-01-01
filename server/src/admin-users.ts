@@ -8,7 +8,7 @@ export function passwordChangedMail(to: string, how: 'change' | 'reset' = 'chang
   const out = how === 'reset' ? 'you were signed out on every device' : 'every other device was signed out';
   return {
     to,
-    subject: 'Your Birdbrain password was changed',
-    text: `The password for your Sabih’s Birdbrain account was changed just now, and ${out}.\n\nIf you did not do this, reply to this message.`,
+    subject: 'Your BirdEar password was changed',
+    text: `The password for your BirdEar account was changed just now, and ${out}.\n\nIf you did not do this, reply to this message.`,
   };
 }

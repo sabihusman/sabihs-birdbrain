@@ -23,7 +23,7 @@ nonisolated enum WebImport {
         case notAnExport(String)
         var errorDescription: String? {
             switch self {
-            case .notAnExport(let why): "This file is not a Birdbrain sightings export (\(why))."
+            case .notAnExport(let why): "This file is not a BirdEar sightings export (\(why))."
             }
         }
     }

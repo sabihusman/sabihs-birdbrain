@@ -122,7 +122,7 @@ describe('Claude has a hard monthly limit', () => {
     await expect(t.chain(input)).rejects.toThrow();
     expect(t.calls()).toBe(2);
     expect(t.spend.monthStatus(1_000_000, now)).toEqual({ month: '2026-12', spentMicros: 1_200_000, capMicros: 1_000_000, percent: 120, alertsSent: [50, 100] });
-    expect(t.mails.map((m) => m.subject)).toEqual(['[Birdbrain] Claude spend at 50% for 2026-12: $0.60 of $1.00', '[Birdbrain] Claude cap reached for 2026-12: $1.20 of $1.00']);
+    expect(t.mails.map((m) => m.subject)).toEqual(['[BirdEar] Claude spend at 50% for 2026-12: $0.60 of $1.00', '[BirdEar] Claude cap reached for 2026-12: $1.20 of $1.00']);
     expect(t.lines.some((l) => l.startsWith('[cap] anthropic skipped'))).toBe(true);
     expect(t.spend.monthSpendMicros(new Date('2027-01-01T00:00:00Z'))).toBe(0);
   });

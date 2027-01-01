@@ -6027,3 +6027,15 @@ Jan 1, 2027. Sabih: "deactivate the birdbrain webapp. I want to focus entirely o
 - **Kept:** the web app's code and tests, and its Vercel settings in `docs/vercel.webapp.json`. To bring it back, copy those over `vercel.json`.
 - **Tests:** `tests/site.test.ts`, `server/test/email-invites.test.ts`, `ebird-switch.test.ts`. Checked by hand in Chrome: the old app
   being replaced, both themes, a good, used and incomplete password link, with the site's own headers.
+
+## 248. Renamed BirdEar
+
+Jan 1, 2027. Sabih: "Rename it to BirdEar in build 10". The App Store already has "BirdBrain: Bird Identifier"; no live US app or bird product
+was found under BirdEar (not a trademark search).
+
+- **Changed:** everything people read: the iPhone app's name, header, permission texts, widgets and messages, the website, the policy, the
+  emails and their sender name (an old name in the live `MAIL_FROM` is sent as BirdEar). "BirdbrainAmp" is BirdAmp.
+- **Kept, because data or sign-in hangs on it:** the bundle id `com.sabihusman.Birdbrain`, Keychain and settings keys, widget kinds, the
+  `birdbrain://` links, server paths and database, the web and server addresses, the contact email, and the code's own names.
+- The retired web app keeps the old name.
+- **Build 10** is the first with it.

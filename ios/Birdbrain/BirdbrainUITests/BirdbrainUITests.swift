@@ -30,7 +30,7 @@ struct BirdbrainUITests {
         let app = XCUIApplication()
         app.launchArguments = ["-birdbrain.theme", theme]
         app.launch()
-        #expect(app.staticTexts["Sabih’s Birdbrain"].waitForExistence(timeout: 10))
+        #expect(app.staticTexts["BirdEar"].waitForExistence(timeout: 10))
         #expect(app.buttons["Start listening"].exists)
         shoot("listen-\(theme)")
         for tab in ["Recordings", "Sightings", "Map", "Settings"] {

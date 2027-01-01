@@ -31,7 +31,7 @@ struct WebImportTests {
         let mine = try WebImport.read(WebExport.geoJSON(rows))
         let theirs = try WebImport.read(fixture("web-export", "geojson"))
         #expect(mine == theirs)
-        #expect(WebExport.fileName(Date(timeIntervalSince1970: 0), ext: "csv").hasPrefix("birdbrain-sightings-19"))
+        #expect(WebExport.fileName(Date(timeIntervalSince1970: 0), ext: "csv").hasPrefix("birdear-sightings-19"))
     }
 
     @Test func csvGivesBackWhatTheWebAppWrote() throws {

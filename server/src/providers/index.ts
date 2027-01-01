@@ -165,7 +165,7 @@ function anthropicWithCap(config: ChainConfig, deps: ChainDeps, log: (line: stri
 
 async function sendCapMail(mailer: Mailer, adminEmail: string, level: CapAlertLevel, status: { month: string; spentMicros: number; capMicros: number }, provider: CappedProvider = 'gemini'): Promise<void> {
   const m = capAlertMail(level, status, provider);
-  await mailer.send({ to: adminEmail, subject: `[Birdbrain] ${m.subject}`, text: m.body });
+  await mailer.send({ to: adminEmail, subject: `[BirdEar] ${m.subject}`, text: m.body });
 }
 
 /** Build the configured chain; null when no provider has a key, so /v1/ask answers 502 as it did without `GEMINI_API_KEY`. */

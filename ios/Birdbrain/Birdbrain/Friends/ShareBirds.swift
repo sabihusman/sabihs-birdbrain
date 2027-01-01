@@ -69,7 +69,7 @@ struct SharingSwitch: View {
     /// `shareStatusText`; nil while the account's choice has not arrived.
     nonisolated static func status(_ on: Bool?) -> String {
         guard let on else { return "Checking whether sharing is on…" }
-        return on ? "Sharing is on. Updated after each sighting, from all your devices." : "Sharing is off. Friends don’t see your list. Birdbrain keeps a copy for your account."
+        return on ? "Sharing is on. Updated after each sighting, from all your devices." : "Sharing is off. Friends don’t see your list. BirdEar keeps a copy for your account."
     }
 
     var body: some View {

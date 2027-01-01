@@ -311,8 +311,8 @@ export function createApp(deps: AppDeps) {
     try {
       await mailer.send({
         to: stored.email,
-        subject: 'Your Birdbrain sign-in code',
-        text: `Your sign-in code is ${challenge.code}\n\nIt expires in ${Math.round(config.LOGIN_CODE_TTL_SECONDS / 60)} minutes. If you did not try to sign in to Sabih’s Birdbrain, ignore this message.`,
+        subject: 'Your BirdEar sign-in code',
+        text: `Your sign-in code is ${challenge.code}\n\nIt expires in ${Math.round(config.LOGIN_CODE_TTL_SECONDS / 60)} minutes. If you did not try to sign in to BirdEar, ignore this message.`,
       });
     } catch (err) {
       // A hanging or failing SMTP path must not stall the request into the proxy timeout:
@@ -773,8 +773,8 @@ export function createApp(deps: AppDeps) {
       try {
         await mailer.send({
           to: target.email,
-          subject: 'A friend invite on Birdbrain',
-          text: `${m.user.name} invited you to be friends on Sabih’s Birdbrain.\n\nTo accept or decline, open Birdbrain on your iPhone and go to Settings › Account › My account.\n\nFriends can share which birds they have spotted and the date they last spotted each one, and nothing else, and only if they turn sharing on. The invite expires in ${INVITE_TTL_DAYS} days. If you do not know this person, ignore this message.`,
+          subject: 'A friend invite on BirdEar',
+          text: `${m.user.name} invited you to be friends on BirdEar.\n\nTo accept or decline, open BirdEar on your iPhone and go to Settings › Account › My account.\n\nFriends can share which birds they have spotted and the date they last spotted each one, and nothing else, and only if they turn sharing on. The invite expires in ${INVITE_TTL_DAYS} days. If you do not know this person, ignore this message.`,
         });
       } catch (err) {
         // The invite is stored and shows up in the app; the mail is only a nudge.
@@ -1084,10 +1084,10 @@ export function createApp(deps: AppDeps) {
       // Claimed invites become friendships first, so the approval mail can name them (DECISIONS.md #80).
       const joined = await befriendInviters(target.id, target.name || target.email.split('@')[0]);
       const names = joined.map((j) => j.inviterName);
-      const friendsLine = names.length ? `\n\nYou and ${names.join(', ')} are now friends on Birdbrain. Manage what you share in the app, under Settings › Account › My account.` : '';
+      const friendsLine = names.length ? `\n\nYou and ${names.join(', ')} are now friends on BirdEar. Manage what you share in the app, under Settings › Account › My account.` : '';
       // The approval itself is already saved; a mail failure must not undo or hide it.
       try {
-        await mailer.send({ to: target.email, subject: 'Your Birdbrain account is approved', text: `Sabih approved your account. Sign in again to use member features.${friendsLine}` });
+        await mailer.send({ to: target.email, subject: 'Your BirdEar account is approved', text: `Sabih approved your account. Sign in again to use member features.${friendsLine}` });
         emailed = true;
       } catch (err) {
         console.error(`[error] approval mail failed: ${describeMailError(err)}`);

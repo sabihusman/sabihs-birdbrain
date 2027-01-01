@@ -81,7 +81,7 @@ describe('invites', () => {
     // No account: a different answer and a Create account link instead (DECISIONS.md #80).
     const fresh = await post(t.app, '/v1/friends/invite', { email: 'nobody@example.com' }, bearer(alex.token));
     expect(await fresh.json()).toMatchObject(INVITE_NEW);
-    expect(t.mailer.last('nobody@example.com')?.subject).toBe('An invite to Sabih’s Birdbrain');
+    expect(t.mailer.last('nobody@example.com')?.subject).toBe('An invite to BirdEar');
     const mail = inviteMails(t, 'sam@example.com')[0];
     expect(mail.text).toContain('Alex invited you');
     expect(mail.text).toContain('My account');

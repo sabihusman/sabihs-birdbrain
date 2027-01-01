@@ -20,7 +20,7 @@ describe('privacy.html and support.html (DECISIONS.md #228)', () => {
     });
     it(`${page}: has one heading, a title and the way to the other page`, () => {
       expect(html.match(/<h1>/g)).toHaveLength(1);
-      expect(html).toMatch(/<title>[^<]+ · Sabih’s Birdbrain<\/title>/);
+      expect(html).toMatch(/<title>[^<]+ · BirdEar<\/title>/);
       expect(html).toContain(`./${page === 'privacy' ? 'support' : 'privacy'}.html`);
     });
   }
@@ -40,6 +40,6 @@ describe('privacy.html and support.html (DECISIONS.md #228)', () => {
     for (const gone of ['web app', 'OpenStreetMap', 'PostHog']) expect(policy).not.toContain(gone); // DECISIONS.md #247
   });
   it('says the app sends no usage counts', () => {
-    expect(policy).toContain('Birdbrain sends no usage counts');
+    expect(policy).toContain('BirdEar sends no usage counts');
   });
 });

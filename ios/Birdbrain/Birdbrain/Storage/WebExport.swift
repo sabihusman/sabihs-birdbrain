@@ -73,7 +73,7 @@ nonisolated enum WebExport {
     /// `birdbrain-sightings-20261220-153000`, as the web app names its files.
     static func fileName(_ date: Date = .now, ext: String) -> String {
         let c = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: date)
-        return String(format: "birdbrain-sightings-%04d%02d%02d-%02d%02d%02d.%@", c.year!, c.month!, c.day!, c.hour!, c.minute!, c.second!, ext)
+        return String(format: "birdear-sightings-%04d%02d%02d-%02d%02d%02d.%@", c.year!, c.month!, c.day!, c.hour!, c.minute!, c.second!, ext)
     }
 }
 

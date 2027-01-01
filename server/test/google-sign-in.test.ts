@@ -112,7 +112,7 @@ describe('Continue with Google: accounts', () => {
     t.mailer.sent.length = 0;
     const s = (await (await signInWithGoogle(t, { ...sam, email: 'Sam@Gmail.com' })).json()) as Session;
     expect(s.user).toMatchObject({ id: member.id, status: 'approved' });
-    expect(t.mailer.sent.map((m) => m.subject)).toEqual(['Google sign-in was added to your Birdbrain account']);
+    expect(t.mailer.sent.map((m) => m.subject)).toEqual(['Google sign-in was added to your BirdEar account']);
     expect((await post(t.app, '/v1/auth/login', { email: 'sam@gmail.com', password: PASSWORD })).status).toBe(200);
     expect(await (await get(t.app, '/v1/me/sign-in', bearer(s.token))).json()).toEqual({ password: true, google: true, apple: false });
   });

@@ -16,7 +16,7 @@ nonisolated enum Welcome {
     }
 
     static let title = "Who’s singing out there?"
-    static let pitch = "Birdbrain listens and tells you which birds are singing. It runs on your phone, so your audio never leaves it."
+    static let pitch = "BirdEar listens and tells you which birds are singing. It runs on your phone, so your audio never leaves it."
     /// The three lines with their icons: bold start, then the rest (the web app's, with the iPhone's model on board).
     static let features: [(icon: String, strong: String, rest: String)] = [
         ("mic", "Identifies birds by sound", ", live, and shows you why it thinks so."),

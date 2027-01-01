@@ -18,7 +18,7 @@ describe('Create account finishes with an emailed code (DECISIONS.md #77)', () =
     const email = 'new@example.com';
     const su = await signup(t, email, PASSWORD, 'Robin');
     expect(su.status).toBe(200);
-    expect(mailsTo(t, email, /^Your Birdbrain code$/)).toHaveLength(1);
+    expect(mailsTo(t, email, /^Your BirdEar code$/)).toHaveLength(1);
     expect(mailsTo(t, email, /waiting for approval/)).toHaveLength(0); // not before the code
     const ve = await post(t.app, '/v1/auth/verify', { challenge: su.challenge, code: codeFrom(t.mailer, email) });
     expect(ve.status).toBe(200);
@@ -66,8 +66,8 @@ describe('Create account finishes with an emailed code (DECISIONS.md #77)', () =
     const su = await signup(t, email, 'not the owner password');
     expect(su.status).toBe(200);
     const note = t.mailer.last(email)!;
-    expect(note.subject).toBe('You already have a Birdbrain account');
-    expect(note.text).toContain('open Birdbrain on your iPhone and sign in');
+    expect(note.subject).toBe('You already have a BirdEar account');
+    expect(note.text).toContain('open BirdEar on your iPhone and sign in');
     expect(note.text).not.toMatch(/\b\d{6}\b/);
     for (const code of ['000000', '123456', '999999']) expect((await post(t.app, '/v1/auth/verify', { challenge: su.challenge, code })).status).toBe(401);
     // the password was not changed and no session was made for the stranger
@@ -85,7 +85,7 @@ describe('Create account finishes with an emailed code (DECISIONS.md #77)', () =
     const su = await signup(t, email);
     expect(su.status).toBe(200);
     expect(t.mailer.sent).toHaveLength(before + 1);
-    expect(t.mailer.last(email)!.subject).toBe('You already have a Birdbrain account');
+    expect(t.mailer.last(email)!.subject).toBe('You already have a BirdEar account');
     expect((await post(t.app, '/v1/auth/verify', { challenge: su.challenge, code: '123456' })).status).toBe(401);
   });
 

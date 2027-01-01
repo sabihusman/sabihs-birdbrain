@@ -9,6 +9,9 @@ GitHub Pages site was switched off the same day). Optional back end (`server/`) 
 approval, and member-only "Ask about this bird" answered by Gemini from the
 Wikipedia summary.
 
+**The app is called BirdEar since build 10 (DECISIONS.md #248).** Write BirdEar in anything people read; ids, keys, `birdbrain://`, addresses and
+code names stay Birdbrain, because saved data and sign-in depend on them.
+
 **The web app is retired (DECISIONS.md #247); work goes into the iPhone app (`ios/`).** The website is now `site/` (home, password page, a
 service worker that removes the old app) plus `public/privacy.html` and `support.html`, built by `scripts/build-site.mjs` into `dist-site/`.
 The web app's code and tests stay but are not deployed; its old Vercel settings are `docs/vercel.webapp.json`. What is said below about the

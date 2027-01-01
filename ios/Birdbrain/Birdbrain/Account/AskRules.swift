@@ -10,7 +10,7 @@ nonisolated enum AskRules {
     static let limitText = "You can ask \(perDay) questions a day, about birds you’ve found."
 
     static func notFoundText(_ common: String) -> String {
-        "You can ask about birds you’ve found. Once Birdbrain hears a \(common) for you, you can ask about it here."
+        "You can ask about birds you’ve found. Once BirdEar hears a \(common) for you, you can ask about it here."
     }
 
     /// Under an answer. Nothing from an older server, or while plenty are left (the admin).
@@ -43,7 +43,7 @@ nonisolated enum AskRules {
 
     static func consentLines(_ services: [String]?) -> [String] {
         ["Your question is answered by an AI company: \(Help.aiServices(services)).",
-         "They get the bird’s name, your question and what Birdbrain looked up about the bird, which can show your state or province.",
+         "They get the bird’s name, your question and what BirdEar looked up about the bird, which can show your state or province.",
          "They don’t get your name, email, recordings or exact position.",
          "Asking is for people 18 and over."]
     }

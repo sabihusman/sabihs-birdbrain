@@ -9,8 +9,8 @@ import type { Mail } from './mailer.js';
 export function signupCodeMail(to: string, code: string, ttlMinutes: number): Mail {
   return {
     to,
-    subject: 'Your Birdbrain code',
-    text: `Your code to finish creating your Sabih’s Birdbrain account is ${code}\n\nIt expires in ${ttlMinutes} minutes. If you did not try to create an account, ignore this message.`,
+    subject: 'Your BirdEar code',
+    text: `Your code to finish creating your BirdEar account is ${code}\n\nIt expires in ${ttlMinutes} minutes. If you did not try to create an account, ignore this message.`,
   };
 }
 
@@ -22,8 +22,8 @@ export function signupCodeMail(to: string, code: string, ttlMinutes: number): Ma
 export function existingAccountMail(to: string): Mail {
   return {
     to,
-    subject: 'You already have a Birdbrain account',
-    text: `Someone tried to create a Sabih’s Birdbrain account with this address, but you already have one.\n\nTo use it, open Birdbrain on your iPhone and sign in. If you forgot your password, tap “Forgot password?” there.\n\nIf this was not you, ignore this message. Nothing was changed.`,
+    subject: 'You already have a BirdEar account',
+    text: `Someone tried to create a BirdEar account with this address, but you already have one.\n\nTo use it, open BirdEar on your iPhone and sign in. If you forgot your password, tap “Forgot password?” there.\n\nIf this was not you, ignore this message. Nothing was changed.`,
   };
 }
 
@@ -31,7 +31,7 @@ export function existingAccountMail(to: string): Mail {
 export function pendingApprovalMail(to: string): Mail {
   return {
     to,
-    subject: 'Your Birdbrain account is waiting for approval',
-    text: `Thanks for creating a Sabih’s Birdbrain account. Sabih approves each new account by hand, so yours is waiting for approval. You will get an email when it is approved.\n\nUntil then, identifying birds on your phone works as before; Ask about this bird and friends start working once you are approved.`,
+    subject: 'Your BirdEar account is waiting for approval',
+    text: `Thanks for creating a BirdEar account. Sabih approves each new account by hand, so yours is waiting for approval. You will get an email when it is approved.\n\nUntil then, identifying birds on your phone works as before; Ask about this bird and friends start working once you are approved.`,
   };
 }

@@ -27,13 +27,13 @@ const html =
   `display:flex;align-items:center;gap:72px;padding:0 96px;box-sizing:border-box">` +
   `<div style="flex:none;width:${ICON}px;height:${ICON}px">${svg.replace(/width="512" height="512"/, `width="${ICON}" height="${ICON}"`)}</div>` +
   `<div style="min-width:0">` +
-  `<div style="font-size:76px;font-weight:700;letter-spacing:-0.02em;line-height:1.1">Sabih’s Birdbrain</div>` +
+  `<div style="font-size:76px;font-weight:700;letter-spacing:-0.02em;line-height:1.1">BirdEar</div>` +
   `<div style="font-size:36px;line-height:1.35;margin-top:28px;color:${dark.muted}">Listens and tells you which birds are singing. Runs on your phone, so your audio never leaves it.</div>` +
-  `<div style="font-size:30px;line-height:1.35;margin-top:36px;color:${dark.accent}">sabihs-birdbrain.vercel.app</div>` +
+  `<div style="font-size:30px;line-height:1.35;margin-top:36px;color:${dark.accent}">For iPhone</div>` +
   `</div></body></html>`;
 
 const out = path.join(root, 'public/og-image.png');
-const browser = await chromium.launch();
+const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL });
 const page = await browser.newPage({ viewport: { width: OG_WIDTH, height: OG_HEIGHT }, deviceScaleFactor: 1 });
 await page.setContent(html);
 await page.screenshot({ path: out, type: 'png' });

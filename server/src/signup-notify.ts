@@ -67,16 +67,16 @@ export function buildSignupMail(to: string, adminUrl: string, emails: string[], 
     const one = emails.length === 1;
     return {
       to,
-      subject: one ? 'New Birdbrain member' : `${emails.length} new Birdbrain members`,
+      subject: one ? 'New BirdEar member' : `${emails.length} new BirdEar members`,
       text: `${one ? `${emails[0]} confirmed their email and is a member now.` : `These people confirmed their email and are members now:\n${emails.map((e) => `  ${e}`).join('\n')}`}\n\nNothing to do. To keep someone out, disable them: ${adminUrl}`,
     };
   }
   if (emails.length === 1) {
-    return { to, subject: 'New Birdbrain sign-up', text: `New Birdbrain sign-up: ${emails[0]} is waiting for approval.\n\nApprove or reject: ${adminUrl}` };
+    return { to, subject: 'New BirdEar sign-up', text: `New BirdEar sign-up: ${emails[0]} is waiting for approval.\n\nApprove or reject: ${adminUrl}` };
   }
   return {
     to,
-    subject: `${emails.length} new Birdbrain sign-ups`,
-    text: `${emails.length} new Birdbrain sign-ups are waiting for approval:\n${emails.map((e) => `  ${e}`).join('\n')}\n\nApprove or reject: ${adminUrl}`,
+    subject: `${emails.length} new BirdEar sign-ups`,
+    text: `${emails.length} new BirdEar sign-ups are waiting for approval:\n${emails.map((e) => `  ${e}`).join('\n')}\n\nApprove or reject: ${adminUrl}`,
   };
 }

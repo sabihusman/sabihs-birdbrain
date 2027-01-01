@@ -216,7 +216,7 @@ struct SettingsView: View {
         } header: {
             Text("About and privacy")
         } footer: {
-            Text("Sabih’s Birdbrain · BirdNET+ V3.0 (Apache 2.0). Audio never leaves this phone. "
+            Text("BirdEar · BirdNET+ V3.0 (Apache 2.0). Audio never leaves this phone. "
                  + "The iPhone app sends no usage counts. Only what you choose goes to the server: your account, your bird "
                  + "list if you share it\(ebird ? ", your questions to Ask, and a bird’s name with your rough position when you check eBird" : " and your questions to Ask").")
         }

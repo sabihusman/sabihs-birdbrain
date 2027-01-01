@@ -13,7 +13,7 @@ struct AppHeader: View {
                 Image("Logo").resizable().frame(width: 28, height: 28).clipShape(RoundedRectangle(cornerRadius: 7))
                     .accessibilityHidden(true)
                 // The title gives way (shrinks) before the status word is cut (seen on Sabih's phone, #162).
-                Text("Sabih’s Birdbrain")
+                Text("BirdEar")
                     .font(.system(size: 20, weight: .bold))
                     .foregroundStyle(palette.text)
                     .lineLimit(1)

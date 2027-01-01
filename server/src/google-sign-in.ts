@@ -175,7 +175,7 @@ export function backToApp(app: GoogleApp, webOrigin: string, params: { code: str
 export function googleAddedMail(to: string): Mail {
   return {
     to,
-    subject: 'Google sign-in was added to your Birdbrain account',
-    text: 'You can now sign in to your Sabih’s Birdbrain account with Google. Your password still works.\n\nIf you did not do this, reply to this message.',
+    subject: 'Google sign-in was added to your BirdEar account',
+    text: 'You can now sign in to your BirdEar account with Google. Your password still works.\n\nIf you did not do this, reply to this message.',
   };
 }

@@ -77,7 +77,7 @@ describe('admin reset password (a link, DECISIONS.md #78)', () => {
     // Mail went to the user only, once, with a link and no password.
     expect(t.mailer.sent.map((m) => m.to)).toEqual(['sam@example.com']);
     const mail = t.mailer.sent[0];
-    expect(mail.subject).toBe('Choose a new Birdbrain password');
+    expect(mail.subject).toBe('Choose a new BirdEar password');
     expect(mail.text).toContain('Sabih sent you this link');
     expect(mail.text).toMatch(/https:\/\/birdbrain-test\.vercel\.app\/#\/reset-password\?token=/);
     expect(mail.text).not.toMatch(/password is/i);
@@ -154,7 +154,7 @@ describe('admin delete user', () => {
     expect(rowsReferencing(db, sam.id, 'sam@example.com')).toEqual([]);
     expect((await get(t.app, '/v1/me', bearer(sam.token))).status).toBe(401);
     expect((await login(t, 'sam@example.com', PASSWORD)).status).toBe(401);
-    expect(t.mailer.sent.map((m) => [m.to, m.subject])).toEqual([['sam@example.com', 'Your Birdbrain account was deleted']]);
+    expect(t.mailer.sent.map((m) => [m.to, m.subject])).toEqual([['sam@example.com', 'Your BirdEar account was deleted']]);
     // Alex is untouched and no longer sees the invite.
     expect(rowsReferencing(db, alex.id, 'alex@example.com').length).toBeGreaterThan(0);
     expect(((await (await get(t.app, '/v1/friends', bearer(alex.token))).json()) as { invites: unknown[] }).invites).toEqual([]);
@@ -199,7 +199,7 @@ describe('change my password', () => {
     expect((await get(t.app, '/v1/me', bearer(other))).status).toBe(401);
     expect((await login(t, 'sam@example.com', PASSWORD)).status).toBe(401);
     expect((await login(t, 'sam@example.com', 'newpass88')).status).toBe(200);
-    const notice = t.mailer.sent.filter((m) => m.subject === 'Your Birdbrain password was changed');
+    const notice = t.mailer.sent.filter((m) => m.subject === 'Your BirdEar password was changed');
     expect(notice.map((m) => m.to)).toEqual(['sam@example.com']);
     expect(notice[0].text).not.toContain('newpass88');
   });

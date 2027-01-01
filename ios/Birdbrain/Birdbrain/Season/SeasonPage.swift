@@ -73,7 +73,7 @@ struct SeasonPage: View {
             VStack(alignment: .leading, spacing: Metrics.s3) {
                 if service.filterLocation == nil {
                     Text("See which birds are on their way to you, and which are about to go.").font(.title3.weight(.semibold))
-                    LocationRecovery(title: service.isRefused ? "Location is off for Birdbrain." : "That depends on where you are.").card()
+                    LocationRecovery(title: service.isRefused ? "Location is off for BirdEar." : "That depends on where you are.").card()
                 } else if let year = model.year {
                     content(year)
                 } else if model.failed {

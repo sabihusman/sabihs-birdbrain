@@ -41,7 +41,7 @@ nonisolated enum WhatsNew {
 
     private static let screenOff = Card(
         title: "Keeps listening with the screen off",
-        text: "Lock the phone or switch apps: Birdbrain keeps listening and saving birds. The web app has to stay on screen.",
+        text: "Lock the phone or switch apps: BirdEar keeps listening and saving birds.",
         symbol: "moon.zzz.fill")
     private static let threeD = Card(
         title: "See the sound in 3D",
@@ -50,9 +50,9 @@ nonisolated enum WhatsNew {
 
     static let entries: [Entry] = [
         Entry(id: "ios-2026-12-iphone", from: "2026-12-20", until: "2027-02-01", kind: .new,
-              title: "Birdbrain for iPhone",
+              title: "BirdEar for iPhone",
               text: "The app now runs natively on iPhone: it keeps listening with the screen off, shows the sound in 3D and works without a connection.",
-              strip: [.signedOut: "New: Birdbrain for iPhone", .pending: "New: Birdbrain for iPhone", .member: "New: Birdbrain for iPhone"],
+              strip: [.signedOut: "New: BirdEar for iPhone", .pending: "New: BirdEar for iPhone", .member: "New: BirdEar for iPhone"],
               cards: [
                   .signedOut: [screenOff, threeD,
                                Card(title: "Ask about any bird you hear",

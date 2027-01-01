@@ -5,8 +5,8 @@ import SwiftUI
 nonisolated enum PlacePicking {
     static let worldTitle = "Showing every species in the world."
     static let worldBody = "Share your location, or pick a place, to see the birds found there."
-    static let blockedShort = "Location is off for Birdbrain, so this shows every species in the world."
-    static let blockedSteps = "To allow it: Settings › Privacy & Security › Location Services › Sabih’s Birdbrain › While Using the App."
+    static let blockedShort = "Location is off for BirdEar, so this shows every species in the world."
+    static let blockedSteps = "To allow it: Settings › Privacy & Security › Location Services › BirdEar › While Using the App."
     static let finding = "Finding your location…"
     static let privacy = "The name you type goes to Apple Maps to find the place. Only the place you choose is kept, on this phone."
 

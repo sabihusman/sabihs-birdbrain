@@ -43,7 +43,7 @@ nonisolated enum PlusCode {
     }
 
     static let help = "Google's short code for this spot; works in Google Maps."
-    static let imprecise = "Precise Location looks off: Settings › Privacy & Security › Location Services › Sabih’s Birdbrain."
+    static let imprecise = "Precise Location looks off: Settings › Privacy & Security › Location Services › BirdEar."
     static let legacy = "Older sighting: position may be from when listening started."
 
     /// A fix older than this at the moment of the sighting is only "approximate" (`STALE_FIX_MS`).

@@ -33,7 +33,7 @@ describe('new accounts open once their email is confirmed (DECISIONS.md #244)', 
   it('tells the admin, and sends the person no "waiting" mail', async () => {
     const t = await open();
     await signUpAndLogin(t, 'new@example.com');
-    expect(t.mailer.last(ADMIN)).toMatchObject({ subject: 'New Birdbrain member' });
+    expect(t.mailer.last(ADMIN)).toMatchObject({ subject: 'New BirdEar member' });
     expect(t.mailer.last(ADMIN)!.text).toContain('new@example.com confirmed their email');
     expect(t.mailer.sent.filter((m) => m.to === 'new@example.com').map((m) => m.subject).join()).not.toMatch(/waiting/);
   });
@@ -87,6 +87,6 @@ describe('new accounts open once their email is confirmed (DECISIONS.md #244)', 
     expect(await statusOf(t, token)).toBe('pending');
     expect((await get(t.app, '/v1/me/birds', bearer(token))).status).toBe(403);
     await approveByEmail(t, admin, 'new@example.com');
-    expect(t.mailer.last('new@example.com')!.subject).toBe('Your Birdbrain account is approved');
+    expect(t.mailer.last('new@example.com')!.subject).toBe('Your BirdEar account is approved');
   });
 });

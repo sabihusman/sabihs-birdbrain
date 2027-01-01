@@ -115,7 +115,7 @@ export function identityFromAppleClaims(claims: Record<string, unknown>, expecte
 export function appleAddedMail(to: string): Mail {
   return {
     to,
-    subject: 'Apple sign-in was added to your Birdbrain account',
-    text: 'You can now sign in to your Sabih’s Birdbrain account with Apple. Your other ways in still work.\n\nIf you did not do this, reply to this message.',
+    subject: 'Apple sign-in was added to your BirdEar account',
+    text: 'You can now sign in to your BirdEar account with Apple. Your other ways in still work.\n\nIf you did not do this, reply to this message.',
   };
 }

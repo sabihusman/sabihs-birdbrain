@@ -273,7 +273,7 @@ private struct ReportsRow: View {
                     } else {
                         Button { Task { await check() } } label: { Text(asking ? "Asking eBird…" : "Check eBird") }
                             .buttonStyle(SecondaryButtonStyle()).disabled(asking)
-                        note(problem ?? "Sends the bird’s name and your position to about 10 km to Birdbrain’s server, which asks eBird. Nothing else.")
+                        note(problem ?? "Sends the bird’s name and your position to about 10 km to BirdEar’s server, which asks eBird. Nothing else.")
                     }
                 }
             }

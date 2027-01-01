@@ -123,7 +123,7 @@ struct SpeciesBrowser: View {
         return SpeciesList.Input(
             all: all, local: local.indices,
             localNote: local.working ? "All species until your local list is ready…"
-                : LocationService.shared.status == .denied ? "All species: no location (location is off for Birdbrain)."
+                : LocationService.shared.status == .denied ? "All species: no location (location is off for BirdEar)."
                 : "All species: no location.",
             showAll: showAll, spotted: spotted, spottedOnly: spottedOnly,
             friendSpecies: friendSpecies, friendsAvailable: account.isApproved, friendsOnly: friendsOnly,

@@ -12,7 +12,7 @@ describe('sign-up notification to the admin', () => {
     const n = new SignupNotifier(mailer, 'admin@example.com', 'https://app.example/#/admin', SIGNUP_NOTIFY_WINDOW_MS, () => t);
     await n.notify('new@example.com');
     expect(mailer.sent).toHaveLength(1);
-    expect(mailer.sent[0]).toEqual({ to: 'admin@example.com', subject: 'New Birdbrain sign-up', text: 'New Birdbrain sign-up: new@example.com is waiting for approval.\n\nApprove or reject: https://app.example/#/admin' });
+    expect(mailer.sent[0]).toEqual({ to: 'admin@example.com', subject: 'New BirdEar sign-up', text: 'New BirdEar sign-up: new@example.com is waiting for approval.\n\nApprove or reject: https://app.example/#/admin' });
     // a burst inside the window is held
     t += 1000;
     await n.notify('spam1@example.com');
@@ -24,7 +24,7 @@ describe('sign-up notification to the admin', () => {
     t += SIGNUP_NOTIFY_WINDOW_MS;
     await n.flushIfDue();
     expect(mailer.sent).toHaveLength(2);
-    expect(mailer.sent[1].subject).toBe('2 new Birdbrain sign-ups');
+    expect(mailer.sent[1].subject).toBe('2 new BirdEar sign-ups');
     expect(mailer.sent[1].text).toContain('  spam1@example.com\n  spam2@example.com');
     expect(mailer.sent[1].text).not.toContain('new@example.com');
     expect(n.queued).toBe(0);
@@ -51,8 +51,8 @@ describe('sign-up notification to the admin', () => {
   });
 
   it('wording of the single and summary mails', () => {
-    expect(buildSignupMail('a', 'u', ['x@example.com']).text).toMatch(/^New Birdbrain sign-up: x@example.com is waiting for approval\./);
-    expect(buildSignupMail('a', 'u', ['x@example.com', 'y@example.com']).subject).toBe('2 new Birdbrain sign-ups');
+    expect(buildSignupMail('a', 'u', ['x@example.com']).text).toMatch(/^New BirdEar sign-up: x@example.com is waiting for approval\./);
+    expect(buildSignupMail('a', 'u', ['x@example.com', 'y@example.com']).subject).toBe('2 new BirdEar sign-ups');
   });
 
   it('through the API: the first verified sign-up mails the admin; the admin and re-logins do not; bursts are summarised', async () => {
@@ -63,7 +63,7 @@ describe('sign-up notification to the admin', () => {
     expect(adminMails()).toHaveLength(0);
     await signUpAndLogin(t, 'first@example.com');
     expect(adminMails()).toHaveLength(1);
-    expect(adminMails()[0].text).toBe(`New Birdbrain sign-up: first@example.com is waiting for approval.\n\nApprove or reject: in the app, Settings › Account › Manage users`);
+    expect(adminMails()[0].text).toBe(`New BirdEar sign-up: first@example.com is waiting for approval.\n\nApprove or reject: in the app, Settings › Account › Manage users`);
     expect(adminMails()[0].text).not.toMatch(/password|name:|id:/i);
     // the same user logging in again is not a new sign-up
     await signUpAndLogin(t, 'first@example.com');
@@ -75,7 +75,7 @@ describe('sign-up notification to the admin', () => {
     now += SIGNUP_NOTIFY_WINDOW_MS + 1;
     await signUpAndLogin(t, 'later@example.com');
     expect(adminMails()).toHaveLength(2);
-    expect(adminMails()[1].subject).toBe('6 new Birdbrain sign-ups');
+    expect(adminMails()[1].subject).toBe('6 new BirdEar sign-ups');
     expect(adminMails()[1].text.match(/@example\.com/g)).toHaveLength(6);
   });
 });

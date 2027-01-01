@@ -106,7 +106,7 @@ describe('Sign in with Apple', () => {
     t.mailer.sent.length = 0;
     const res = (await (await finish(t, fake, { sub: 'a1', email: 'alex@example.com' })).json()) as { user: { id: string; status: string } };
     expect(res.user).toMatchObject({ id: alex.id, status: 'approved' });
-    expect(t.mailer.sent.map((m) => m.subject)).toEqual(['Apple sign-in was added to your Birdbrain account']);
+    expect(t.mailer.sent.map((m) => m.subject)).toEqual(['Apple sign-in was added to your BirdEar account']);
   });
 
   it('still asks the admin for the emailed code', async () => {

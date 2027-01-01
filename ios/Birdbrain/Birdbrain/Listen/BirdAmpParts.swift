@@ -155,7 +155,7 @@ nonisolated enum BirdAmp {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .player: "BirdbrainAmp"
+            case .player: "BirdAmp"
             case .confidence: "Confidence"
             case .library: "BirdAmp Playlist"
             }

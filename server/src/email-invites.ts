@@ -114,8 +114,8 @@ export class EmailInvites {
 export function joinInviteMail(to: string, fromName: string, link: string): Mail {
   return {
     to,
-    subject: 'An invite to Sabih’s Birdbrain',
-    text: `${fromName} invited you to Sabih’s Birdbrain, an app that recognises birds by their song, on your phone.\n\nSee how to get the iPhone app:\n${link}\n\nCreate an account with this email address (${to}) and the invite will be waiting under Settings › Account › My account. Friends can share which birds they have spotted and the day they last spotted each one, and nothing else, and only if they turn sharing on.\n\nThe invite expires in ${INVITE_TTL_DAYS} days. If you do not know this person, ignore this message.`,
+    subject: 'An invite to BirdEar',
+    text: `${fromName} invited you to BirdEar, an app that recognises birds by their song, on your phone.\n\nSee how to get the iPhone app:\n${link}\n\nCreate an account with this email address (${to}) and the invite will be waiting under Settings › Account › My account. Friends can share which birds they have spotted and the day they last spotted each one, and nothing else, and only if they turn sharing on.\n\nThe invite expires in ${INVITE_TTL_DAYS} days. If you do not know this person, ignore this message.`,
   };
 }
 
@@ -123,7 +123,7 @@ export function joinInviteMail(to: string, fromName: string, link: string): Mail
 export function friendJoinedMail(to: string, name: string): Mail {
   return {
     to,
-    subject: 'Your friend joined Birdbrain',
-    text: `${name} accepted your invite, so you are now friends on Sabih’s Birdbrain.\n\nManage what you share with each friend in the app, under Settings › Account › My account.`,
+    subject: 'Your friend joined BirdEar',
+    text: `${name} accepted your invite, so you are now friends on BirdEar.\n\nManage what you share with each friend in the app, under Settings › Account › My account.`,
   };
 }

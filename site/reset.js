@@ -28,7 +28,7 @@
       const error = res.ok ? null : ((await res.json().catch(() => ({}))).error ?? '');
       if (res.ok) {
         form.remove();
-        message.textContent = 'Password changed. You’re signed out everywhere. Open Birdbrain on your iPhone and sign in with the new one.';
+        message.textContent = 'Password changed. You’re signed out everywhere. Open BirdEar on your iPhone and sign in with the new one.';
       } else if (error === 'invalid_token') {
         form.remove();
         message.textContent = `This link has expired or was already used. ${ASK_AGAIN}`;

@@ -339,7 +339,7 @@ private struct TonightCard: View {
 
     private var why: String? {
         switch model.state {
-        case .denied: "Birdbrain needs the microphone: allow it in the iPhone’s Settings."
+        case .denied: "BirdEar needs the microphone: allow it in the iPhone’s Settings."
         case .failed(let message): message
         case .listening, .interrupted, .paused: "Stop the listening that is on now first."
         default: AppSettings.shared.autoSaveClips ? nil : "Saving clips is off in Settings, so there will be nothing to play back."

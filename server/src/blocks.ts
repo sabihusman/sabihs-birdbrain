@@ -65,7 +65,7 @@ const oneLine = (s: string) => s.replace(/[\r\n]+/g, ' ').slice(0, 120);
 export function reportMail(admin: string, reporter: { name: string; email: string }, reported: { name: string; email: string }, reason: ReportReason, usersUrl: string): Mail {
   return {
     to: admin,
-    subject: '[Birdbrain] A member was reported',
+    subject: '[BirdEar] A member was reported',
     text: `${oneLine(reporter.name)} (${reporter.email}) reported ${oneLine(reported.name)} (${reported.email}) for ${REASON_TEXT[reason]}, and blocked them.\n\nLook at the account on User management: ${usersUrl}`,
   };
 }

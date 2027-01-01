@@ -12,7 +12,7 @@ describe('auth flow (integration, fake mailer, in-memory SQLite)', () => {
     expect(su1.status).toBe(200);
     const su1Body = (await su1.json()) as { challenge: string; expiresInSeconds: number; token?: string };
     expect(su1Body.token).toBeUndefined();
-    expect(t.mailer.last(email)?.subject).toBe('Your Birdbrain code');
+    expect(t.mailer.last(email)?.subject).toBe('Your BirdEar code');
     const su2 = await post(t.app, '/v1/auth/signup', { email, password: 'another password here' });
     expect(su2.status).toBe(200);
     const su2Body = (await su2.json()) as { challenge: string; expiresInSeconds: number };
@@ -20,7 +20,7 @@ describe('auth flow (integration, fake mailer, in-memory SQLite)', () => {
     expect(su2Body.challenge).toHaveLength(su1Body.challenge.length);
     expect(su2Body.expiresInSeconds).toBe(su1Body.expiresInSeconds);
     // the owner is told instead, with no code, and the second challenge matches nothing
-    expect(t.mailer.last(email)?.subject).toBe('You already have a Birdbrain account');
+    expect(t.mailer.last(email)?.subject).toBe('You already have a BirdEar account');
     expect(t.mailer.last(email)?.text).not.toMatch(/\b\d{6}\b/);
     expect((await post(t.app, '/v1/auth/verify', { challenge: su2Body.challenge, code: '123456' })).status).toBe(401);
     const sentBefore = t.mailer.sent.length;
