@@ -15,17 +15,10 @@
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="The Birdbrain icon, a bird head with sound waves, next to the name Sabih’s Birdbrain" />
     <meta name="twitter:card" content="summary_large_image" />
-    <!-- The same theme script as index.html, so vercel.json's CSP hash covers it (tests/public-pages.test.ts). -->
-    <script>(function(){var t='dark';try{if(window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches)t='light';}catch(e){}try{var s=localStorage.getItem('birdbrain.theme.v1');if(s==='light'||s==='dark')t=s;}catch(e){}document.documentElement.setAttribute('data-theme',t);})()</script>
-    <link rel="icon" href="./favicon.png" type="image/png" />
-    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
-    <link rel="stylesheet" href="./pages.css" />
-    <link rel="stylesheet" href="./site.css" />
+    <!-- include shared-head.html -->
   </head>
   <body>
-    <header>
-      <a class="home" href="./"><img src="./icons/icon-192.png" alt="" width="40" height="40" /> Sabih’s Birdbrain</a>
-    </header>
+    <!-- include shared-header.html -->
     <main>
       <section class="card" id="invite" hidden>
         <h2>You’ve been invited</h2>

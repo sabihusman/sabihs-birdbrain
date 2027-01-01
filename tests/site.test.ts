@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 /** The public website since the web app was retired (DECISIONS.md #247). */
 const file = (p: string) => new URL(`../${p}`, import.meta.url);
@@ -10,11 +10,12 @@ const vercel = JSON.parse(read('vercel.json')) as { buildCommand: string; output
 const csp = vercel.headers.find((h) => h.source === '/(.*)')!.headers.find((h) => h.key === 'Content-Security-Policy')!.value;
 
 describe('the website that replaced the web app', () => {
+  beforeAll(() => void execFileSync(process.execPath, ['scripts/build-site.mjs'], { cwd: file('.') }));
   it('Vercel builds the small site, not the web app, and every page has what it links to', () => {
     expect(vercel).toMatchObject({ buildCommand: 'node scripts/build-site.mjs', outputDirectory: 'dist-site' });
-    execFileSync(process.execPath, ['scripts/build-site.mjs'], { cwd: file('.') });
     for (const page of ['index', 'reset', 'privacy', 'support']) {
       const html = read(`dist-site/${page}.html`);
+      expect(html).not.toContain('<!-- include');
       for (const [, path] of html.matchAll(/(?:src|href)="\.\/([^"#]+)"/g)) expect(existsSync(file(`dist-site/${path}`)), `${page}: ${path}`).toBe(true);
     }
     expect(existsSync(file('dist-site/assets'))).toBe(false);
@@ -23,7 +24,7 @@ describe('the website that replaced the web app', () => {
     expect(csp).not.toContain('unsafe');
     expect(/connect-src ([^;]*)/.exec(csp)![1]).toBe("'self' https://bird-brain.duckdns.org");
     for (const page of ['index', 'reset']) {
-      const html = read(`site/${page}.html`);
+      const html = read(`dist-site/${page}.html`);
       const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
       expect(inline).toHaveLength(1);
       expect(csp).toContain(`'sha256-${createHash('sha256').update(inline[0]![1]!).digest('base64')}'`);
