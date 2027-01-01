@@ -5442,7 +5442,8 @@ flight route"); his Apple Developer Program membership (Individual) became activ
   build 5 on Dec 30, 2026, with last night (#219), "How sure is it?" (#220, #226), bird search (#222), the tree first (#223) and the
   fixes of #224 and #225; build 6 the same day, with Google and Apple sign-in (#227, #232), Ask's limits and permission (#229),
   block or report (#230), larger pictures (#233), the calendar's new dates (#235, #236) and the eBird switch (#237);
-  build 7 the same day, with replayed sounds at normal volume again (#238).
+  build 7 the same day, with replayed sounds at normal volume again (#238);
+  build 9 on Jan 1, 2027, with the tree in plain words (#239), owls heard twice (#240), "Show" and louder playback (#241); build 8 was not uploaded.
 
 ## 215. Portrait only while listening (iPhone)
 
@@ -5965,3 +5966,9 @@ Jan 1, 2027. Sabih: "the show button doesnt work. Plus playback on recordings is
   yesterday's birds past midnight while Listen stayed open; it now starts over then and when back on screen.
 - Made-up demo screens in debug builds can no longer switch the microphone on.
 - **Tests:** `LoudnessTests`, `showOpensTheBirdsNotUsualHere` (interface test).
+
+## 242. A public contact address
+
+Jan 1, 2027. Sabih chose birdbrain.alerts@gmail.com. It is on the support page (the App Store listing's support address points there) and in the
+privacy policy, which also no longer calls Birdbrain free, since the iPhone app is to be sold.
+The link to report problems on GitHub is gone from the support page: those reports are public and need an account.
