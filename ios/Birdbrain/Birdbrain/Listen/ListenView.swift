@@ -1,3 +1,4 @@
+import Combine
 import SwiftData
 import SwiftUI
 
@@ -41,6 +42,9 @@ struct ListenView: View {
     @State private var whatsNewStrip: WhatsNew.Entry?
     @State private var whatsNewCards: WhatsNew.Entry?
     @State private var whatsNewSignIn: SignInSheet.Mode?
+    /// Midnight begins a new tree, with the page left open too (#241).
+    @State private var today = Calendar.current.startOfDay(for: .now)
+    @Environment(\.scenePhase) private var scenePhase
     /// The town search, from the status line (#190).
     @State private var pickingPlace = false
 
@@ -101,6 +105,8 @@ struct ListenView: View {
                 if let here = LocationService.shared.location { await NearTown.shared.update(for: here) }
             }
             .toolbar(.hidden, for: .navigationBar)
+            .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in newDay() }
+            .onChange(of: scenePhase) { if scenePhase == .active { newDay() } }
             .navigationDestination(for: Species.self) { SpeciesPage(species: $0) }
             .navigationDestination(for: NotUsualBird.self) { SpeciesPage(species: $0.species, notUsual: true) }
             .navigationDestination(for: SeasonLink.self) { _ in SeasonPage() }
@@ -139,6 +145,8 @@ struct ListenView: View {
         return Welcome.shouldShow(done: welcomeDone, signedIn: account.user != nil,
                                   hasSaved: !anySighting.isEmpty || !anyRecording.isEmpty)
     }
+
+    private func newDay() { today = Calendar.current.startOfDay(for: .now) }
 
     private var layoutButton: some View {
         LayoutButton(layout: layout, approved: ListenLayout.memberAccess(account), chosen: chosenLayout)
@@ -218,7 +226,7 @@ struct ListenView: View {
             readyCard(showsButton: false).id("ready")
         }
         let placed = !model.expected.isEmpty || LocationService.shared.filterLocation != nil
-        TreeOfVoicesView(model: model, height: max(430, geo.size.height - (placed ? 44 : 110))) { proving = $0 }
+        TreeOfVoicesView(model: model, today: today, height: max(430, geo.size.height - (placed ? 44 : 110))) { proving = $0 }
             .padding([.horizontal, .top], -Metrics.s3)
             .id("tree")
         if !model.isActive && model.state != .paused { NightRow(log: model.log).id("night") }
@@ -665,6 +673,7 @@ private struct ResultCard: View {
                     if let onAsk { AskPill(action: onAsk).padding(10) }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: Metrics.controlRadius))
+                .contentShape(Rectangle())
             HStack(spacing: 10) {
                 RoundedRectangle(cornerRadius: 4).fill(species.color.color).frame(width: 18, height: 18)
                 Text(species.common).font(.system(size: 24, weight: .semibold)).foregroundStyle(palette.text)
@@ -764,6 +773,8 @@ struct BirdPicture: View {
             }
         }
         .clipped()
+        // Cut to its box for the eye only: a tall photo still took the taps meant for what is above and below it (#241).
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
         .task(id: species.scientific) {
             if case .ok(let s) = await WikiClient().summary(for: species), let source = s.thumbnail?.source {

@@ -50,6 +50,23 @@ struct BirdbrainUITests {
         app.terminate()
     }
 
+    /// "3 birds not usual here · Show" opens its list, with a tall photo further down the page (#241).
+    @Test func showOpensTheBirdsNotUsualHere() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-birdbrain.debugHeld", "YES", "-birdbrain.listen.layout", "tree"]
+        app.launch()
+        defer { app.terminate() }
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'not usual here'")).firstMatch
+        #expect(row.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 5) // the photo arrives
+        app.swipeUp(velocity: .slow)
+        Thread.sleep(forTimeInterval: 1)
+        // Clear of the Start bar, or the tap would land there.
+        guard row.frame.maxY < app.buttons["Start listening"].frame.minY - 20 else { Issue.record("the page did not scroll"); return }
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)).tap()
+        #expect(app.staticTexts["These matched the sound, but they are not expected here this week."].waitForExistence(timeout: 3))
+    }
+
     /// Tipping the phone over to point its bottom at a bird passes it through sideways: while listening the screen
     /// must stay in portrait, with and without ⇅ Flip, and turn freely again after Stop (#215).
     @Test func staysInPortraitWhileListening() {

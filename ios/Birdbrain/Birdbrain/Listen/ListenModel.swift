@@ -162,7 +162,7 @@ final class ListenModel {
             func bird(_ scientific: String, _ common: String, _ best: Float) -> HeardBird {
                 HeardBird(species: Species(index: -1, scientific: scientific, common: common, isBird: true), best: best, windows: 1, lastHeard: .now)
             }
-            heard = [bird("Ardea herodias", "Great Blue Heron", 0.84)]
+            heard = [bird("Cyanocitta cristata", "Blue Jay", 0.85)] // a tall photo: it must not take the taps above it (#241)
             notUsual = [bird("Turdus merula", "Eurasian Blackbird", 0.88), bird("Corvus corone", "Carrion Crow", 0.83), bird("Parus major", "Great Tit", 0.81)]
             locationConfidences = []
             firstStartDay = .now
@@ -210,6 +210,10 @@ final class ListenModel {
             await resume()
             return
         }
+        #if DEBUG
+        // Pictures and interface tests over made-up birds never switch the microphone on, whatever gets tapped.
+        if ShotDemo.wanted || UserDefaults.standard.bool(forKey: "birdbrain.debugHeld") { return }
+        #endif
         state = .starting
         var allowed = false
         #if DEBUG

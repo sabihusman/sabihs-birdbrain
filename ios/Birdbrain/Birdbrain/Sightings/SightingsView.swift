@@ -200,6 +200,7 @@ final class ClipPlayer: NSObject, AVAudioPlayerDelegate {
 
     func toggle(_ url: URL) {
         if playing == url { stop(); return }
+        stop()
         let session = AVAudioSession.sharedInstance()
         // `.playAndRecord`: listening that came back after an alarm (#224).
         if session.category == .record || session.category == .playAndRecord {
@@ -209,18 +210,46 @@ final class ClipPlayer: NSObject, AVAudioPlayerDelegate {
         do {
             try Self.prepare(session)
             try session.setActive(true)
-            let p = try AVAudioPlayer(contentsOf: url)
-            p.delegate = self
-            p.play()
-            player = p
-            playing = url
+            let original = try AVAudioPlayer(contentsOf: url)
             message = nil
+            guard original.duration > Self.longSeconds else {
+                // A sound that cannot be made louder still plays as it is.
+                begin((try? Loudness.wav(url)).flatMap { try? AVAudioPlayer(data: $0) } ?? original, url)
+                return
+            }
+            // A long recording takes a moment: worked out off the main thread.
+            playing = url
+            message = "Getting it ready…"
+            preparing = Task { [weak self] in
+                let data = await Task.detached { try? Loudness.wav(url) }.value
+                guard let self, !Task.isCancelled, playing == url else { return }
+                message = nil
+                begin(data.flatMap { try? AVAudioPlayer(data: $0) } ?? original, url)
+            }
         } catch {
             message = "Couldn’t play it (\(error.localizedDescription))."
         }
     }
 
+    private static let longSeconds: TimeInterval = 30
+    @ObservationIgnored private var preparing: Task<Void, Never>?
+    /// Where a long recording starts once it is ready.
+    @ObservationIgnored private var startAt: TimeInterval = 0
+
+    private func begin(_ p: AVAudioPlayer, _ url: URL) {
+        p.delegate = self
+        p.currentTime = min(p.duration, startAt)
+        startAt = 0
+        p.play()
+        player = p
+        playing = url
+    }
+
     func stop() {
+        if preparing != nil, player == nil { message = nil }
+        preparing?.cancel()
+        preparing = nil
+        startAt = 0
         player?.stop()
         player = nil
         playing = nil
@@ -232,7 +261,8 @@ final class ClipPlayer: NSObject, AVAudioPlayerDelegate {
     /// Plays `url` from `seconds` (the recording's spectrogram: tap to seek, #188).
     func play(_ url: URL, from seconds: TimeInterval) {
         if playing != url { toggle(url) }
-        guard playing == url, let player else { return }
+        guard playing == url else { return }
+        guard let player else { startAt = max(0, seconds); return }
         player.currentTime = max(0, min(player.duration, seconds))
         if !player.isPlaying { player.play() }
     }

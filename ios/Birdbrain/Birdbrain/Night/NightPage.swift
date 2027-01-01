@@ -430,13 +430,18 @@ struct NightRow: View {
         }
     }
 
+    /// Looked at again each minute: it went on saying "Tonight" long after the night had ended (#241).
     var body: some View {
-        let last = Self.fresh(log.spans, now: .now)
-        NavigationLink(value: NightLink()) {
+        TimelineView(.everyMinute) { row(now: $0.date) }
+    }
+
+    private func row(now: Date) -> some View {
+        let last = Self.fresh(log.spans, now: now)
+        return NavigationLink(value: NightLink()) {
             HStack(spacing: 12) {
                 Image(systemName: "moon.stars.fill").font(.title2).foregroundStyle(palette.accent)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(last.map { NightPage.name($0.night, now: .now) } ?? "Listen tonight").font(.body.weight(.bold)).foregroundStyle(palette.text)
+                    Text(last.map { NightPage.name($0.night, now: now) } ?? "Listen tonight").font(.body.weight(.bold)).foregroundStyle(palette.text)
                     Text(last.map { "\(NightStory.length($0.seconds)) of listening. See who called." } ?? "Hear who calls while you sleep")
                         .font(.subheadline).foregroundStyle(palette.muted)
                 }

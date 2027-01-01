@@ -47,7 +47,7 @@ struct WelcomeView: View {
                 VStack(alignment: .trailing, spacing: 4) {
                     Color.clear.frame(maxWidth: .infinity).frame(height: 150)
                         .overlay {
-                            Image("WelcomeThrush").resizable().scaledToFill()
+                            Image("WelcomeThrush").resizable().scaledToFill().allowsHitTesting(false)
                                 .accessibilityLabel(Welcome.photoAlt)
                         }
                         .clipShape(RoundedRectangle(cornerRadius: Metrics.controlRadius))
