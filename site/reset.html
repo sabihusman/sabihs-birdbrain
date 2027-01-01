@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Choose a new password · Sabih’s Birdbrain</title>
+    <meta name="description" content="Choose a new password for your Birdbrain account." />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <!-- include shared-head.html -->
+  </head>
+  <body>
+    <!-- include shared-header.html -->
+    <main>
+      <h1>Choose a new password</h1>
+      <form id="form" hidden>
+        <label for="password">New password (8 or more characters)</label>
+        <input id="password" type="password" autocomplete="new-password" required minlength="8" maxlength="128" />
+        <label for="again">New password again</label>
+        <input id="again" type="password" autocomplete="new-password" required minlength="8" maxlength="128" />
+        <button id="save" type="submit">Save new password</button>
+      </form>
+      <output id="message"></output>
+      <noscript><p>This page needs JavaScript. Turn it on and open the email link again.</p></noscript>
+    </main>
+    <footer>
+      <a href="./support.html">Support</a>
+      <a href="./privacy.html">Privacy policy</a>
+    </footer>
+    <script src="./reset.js"></script>
+  </body>
+</html>

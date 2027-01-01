@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_RETENTION_DAYS } from '../server/src/backup-lib';
 import { INVITE_TTL_DAYS } from '../server/src/friends';
-import { USAGE_NEVER_SENT } from '../src/ui/components/privacy-card';
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const words = (html: string) => html.replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<!--[\s\S]*?-->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
@@ -36,11 +35,11 @@ describe('privacy.html and support.html (DECISIONS.md #228)', () => {
     expect(policy).toContain(`for up to ${INVITE_TTL_DAYS} days`);
   });
   it('names everyone who receives something', () => {
-    for (const who of ['Anthropic (Claude)', '18 and over', 'Wikipedia', 'NatureServe', 'eBird', 'Apple', 'OpenStreetMap', 'PostHog', 'Vercel', 'Hetzner', 'Gmail']) expect(policy).toContain(who);
+    for (const who of ['Anthropic (Claude)', '18 and over', 'Wikipedia', 'NatureServe', 'eBird', 'Apple', 'Vercel', 'Hetzner', 'Gmail']) expect(policy).toContain(who);
     expect(policy).not.toContain('Gemini'); // DECISIONS.md #246
+    for (const gone of ['web app', 'OpenStreetMap', 'PostHog']) expect(policy).not.toContain(gone); // DECISIONS.md #247
   });
-  it('makes the same promise about usage counts as Settings', () => {
-    expect(USAGE_NEVER_SENT).toBe('Never sent: audio, GPS position, bird names, your email or what members ask.');
-    expect(policy).toContain('never sent audio, position, bird names, your email or your questions');
+  it('says the app sends no usage counts', () => {
+    expect(policy).toContain('Birdbrain sends no usage counts');
   });
 });

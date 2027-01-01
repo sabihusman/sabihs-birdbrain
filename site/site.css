@@ -1,0 +1,13 @@
+/* The home page and the password page (DECISIONS.md #247); colours come from pages.css. */
+main h1 { font-size: clamp(32px, 9vw, 44px); line-height: 1.1; margin-bottom: 14px; text-wrap: balance; }
+.lead { font-size: 19px; text-wrap: pretty; }
+.soon { margin: 0 0 20px; color: var(--accent); font-size: 19px; font-weight: 650; }
+.shot { display: block; width: 100%; height: auto; margin-bottom: 20px; border-radius: 20px; }
+form { display: grid; gap: 8px; max-width: 26rem; margin-top: 16px; }
+form[hidden], .card[hidden] { display: none; }
+label { margin-top: 8px; font-weight: 600; }
+input { width: 100%; min-height: 48px; padding: 10px 14px; border: 1px solid var(--muted); border-radius: 12px; background: var(--card); color: var(--text); font: inherit; }
+button { min-height: 48px; margin-top: 16px; padding: 10px 18px; border: 0; border-radius: 12px; background: var(--accent); color: var(--page); font: inherit; font-weight: 650; cursor: pointer; }
+button:disabled { opacity: 0.6; cursor: default; }
+input:focus-visible, button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+#message { display: block; margin-top: 20px; }

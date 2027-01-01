@@ -24,8 +24,12 @@ async function setup(ebirdFor?: string) {
 const question = { species: SPECIES, question: 'Is it common near me?', region: 'US-IA', near: { lat: 41.7, lon: -93.7 } };
 
 describe('the eBird switch', () => {
-  it('is off for the iPhone app and on for the website unless told otherwise', async () => {
-    const { t, token, iphone, calls } = await setup();
+  it('is off everywhere unless told otherwise (DECISIONS.md #247)', () => {
+    expect([...testConfig().ebirdFor]).toEqual([]);
+  });
+
+  it('can be on for the website alone', async () => {
+    const { t, token, iphone, calls } = await setup('web');
     expect(await (await iphone('/v1/ai-services')).json()).toMatchObject({ ebird: false });
     expect(await (await t.app.request('/v1/ai-services', { headers: { origin: ORIGIN } })).json()).toMatchObject({ ebird: true });
     expect((await iphone('/v1/nearby-reports', { species: SPECIES, lat: 41.7, lon: -93.7 })).status).toBe(503);

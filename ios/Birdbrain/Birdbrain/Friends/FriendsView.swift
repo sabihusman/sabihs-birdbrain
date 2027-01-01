@@ -123,7 +123,7 @@ struct FriendsView: View {
             // The web app's inviteShareNote and its note under the form.
             Text((model.sharingOn ? "Once you’re friends they see your list; their switch stops it. "
                                   : "Your list isn’t shared. Turn on sharing above for friends to see it. ")
-                 + "Members accept on My account. Others get a sign-up link; you’re friends once they confirm their email. "
+                 + "Members accept on My account. Others get an email, and the invite waits here once they join with that address. "
                  + "Friends see your name, never your email. 10 invites a day, valid 30 days.")
         }
     }

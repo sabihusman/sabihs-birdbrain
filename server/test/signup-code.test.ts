@@ -26,7 +26,7 @@ describe('Create account finishes with an emailed code (DECISIONS.md #77)', () =
     expect(user).toMatchObject({ status: 'pending', name: 'Robin' });
     const pending = mailsTo(t, email, /waiting for approval/);
     expect(pending).toHaveLength(1);
-    expect(pending[0].text).toContain(`${ORIGIN}/#/account`);
+    expect(pending[0].text).not.toContain(ORIGIN); // no web app to link to (DECISIONS.md #247)
     expect(mailsTo(t, ADMIN, /sign-up/)).toHaveLength(1);
     // Signing in again later sends neither again.
     await signUpAndLogin(t, email);
@@ -67,7 +67,7 @@ describe('Create account finishes with an emailed code (DECISIONS.md #77)', () =
     expect(su.status).toBe(200);
     const note = t.mailer.last(email)!;
     expect(note.subject).toBe('You already have a Birdbrain account');
-    expect(note.text).toContain(`${ORIGIN}/#/signin`);
+    expect(note.text).toContain('open Birdbrain on your iPhone and sign in');
     expect(note.text).not.toMatch(/\b\d{6}\b/);
     for (const code of ['000000', '123456', '999999']) expect((await post(t.app, '/v1/auth/verify', { challenge: su.challenge, code })).status).toBe(401);
     // the password was not changed and no session was made for the stranger

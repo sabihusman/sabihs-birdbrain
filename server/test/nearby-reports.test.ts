@@ -16,7 +16,7 @@ async function setup(over: Partial<EbirdSource> = {}, limits = {}) {
     recentNearby: async (...a) => (asked.push(a.slice(0, 3)), [seen('2026-12-03'), seen('2026-12-20'), { ...seen('unknown date') }]),
     ...over,
   };
-  const t = await buildTestApp({ ebird, limits: { ipPerWindow: 10_000, emailPerWindow: 10_000, ...limits } });
+  const t = await buildTestApp({ env: { EBIRD_FOR: 'web,ios' }, ebird, limits: { ipPerWindow: 10_000, emailPerWindow: 10_000, ...limits } });
   const admin = await signUpAndLogin(t, ADMIN);
   const alex = await approvedMember(t, admin, 'alex@example.com');
   return { t, asked, token: alex.token };
