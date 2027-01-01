@@ -27,6 +27,10 @@ describe('privacy.html and support.html (DECISIONS.md #228)', () => {
   }
 
   const policy = words(read('public/privacy.html'));
+
+  it('both pages give the contact address (DECISIONS.md #242)', () => {
+    for (const page of ['support', 'privacy']) expect(read(`public/${page}.html`)).toContain('href="mailto:birdbrain.alerts@gmail.com"');
+  });
   it('the periods are the ones the server keeps', () => {
     expect(policy).toContain(`nightly backups within ${DEFAULT_RETENTION_DAYS} days`);
     expect(policy).toContain(`for up to ${INVITE_TTL_DAYS} days`);
