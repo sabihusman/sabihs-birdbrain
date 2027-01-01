@@ -120,7 +120,7 @@ test('first visit: the welcome layer shows before any download, the tabs work be
   await expect(welcome).toContainText('Birdbrain listens and tells you which birds are singing.');
   await expect(welcome).toContainText('once the 78 MB bird model is downloaded.');
   await expect(welcome).toContainText('An account is optional.');
-  await expect(welcome).toContainText('New accounts are approved by Sabih');
+  await expect(welcome).toContainText('ready as soon as you confirm your email');
   await expect(page.getByTestId('welcome-start')).toHaveText('Start identifying');
   await expect(page.getByTestId('welcome-signin')).toHaveText('Sign in');
   await expect(page.getByTestId('welcome-signup')).toHaveText('Create account');
@@ -1912,7 +1912,7 @@ test('Sign in and Create account are separate pages; Create account ends on "Wai
   await expect(page).toHaveURL(/#\/signup$/);
   const signup = page.getByTestId('signup-page');
   await expect(signup.getByRole('heading', { name: 'Create account' })).toBeVisible();
-  await expect(signup).toContainText('Sabih approves each account.');
+  await expect(signup).toContainText('It’s ready as soon as you confirm your email.');
   // The two pages link to each other.
   await signup.getByRole('link', { name: 'Sign in' }).click();
   await expect(page).toHaveURL(/#\/signin$/);
@@ -2138,7 +2138,7 @@ test('Invite links: Create account says who invited them, asks before sharing ba
   await page.goto('./#/signup?invite=inv_live_0123456789abcdef');
   const signup = page.getByTestId('signup-page');
   await expect(signup.getByTestId('signup-invite')).toContainText('Alex invited you.');
-  await expect(signup.getByTestId('signup-invite-more')).toContainText('Once Sabih approves you, you’ll be friends and see Alex’s birds.');
+  await expect(signup.getByTestId('signup-invite-more')).toContainText('Once you confirm your email, you’ll be friends and see Alex’s birds.');
   await expect(page).toHaveURL(/#\/signup$/);
   const box = signup.getByRole('checkbox', { name: 'Share my birds with Alex' });
   await expect(box).not.toBeChecked();
@@ -2164,7 +2164,7 @@ test('Invite links: Create account says who invited them, asks before sharing ba
   // The sender: an address without an account is said so plainly, and the note says what sharing does.
   await page.evaluate(() => localStorage.setItem('birdbrain.auth.v1', JSON.stringify({ token: 'e2e', expiresAt: null, user: { id: 'u1', email: 'alex@example.com', name: 'Alex', status: 'approved', role: 'member' } })));
   await page.route(/\/v1\/friends$/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ friends: [], invites: [] }) }));
-  await page.route(/\/v1\/friends\/invite$/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, message: 'They don’t have an account yet, so we emailed them a link to create one. You become friends once Sabih approves it.', newAccount: true }) }));
+  await page.route(/\/v1\/friends\/invite$/, (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, message: 'They don’t have an account yet, so we emailed them a link to create one. You become friends once they confirm their email.', newAccount: true }) }));
   await page.goto('./#/account');
   await page.reload();
   await expect(page.getByTestId('invite-share-note')).toHaveText('Your list isn’t shared. Turn on sharing above for friends to see it.');
@@ -2727,7 +2727,7 @@ test('extra text folds under one line: tapping the line opens it and never flips
     const sw = page.getByTestId('share-species');
     await expect(sw).not.toBeChecked();
     await shareFold.locator('summary').click();
-    await expect(page.getByTestId('share-status')).toHaveText('Sharing is off. Friends don’t see your list.');
+    await expect(page.getByTestId('share-status')).toHaveText('Sharing is off. Friends don’t see your list. Birdbrain keeps a copy for your account.');
     await expect(sw, 'tapping the explanation does not flip the switch').not.toBeChecked();
     // "Show all species" only shows with a local list (DECISIONS.md #105); its fold is checked in the #105 test.
     const about = page.getByTestId('species-about');
@@ -3263,7 +3263,7 @@ test('What’s new: a brand-new visitor gets the strip right after the welcome, 
   await expect(page.getByTestId('whats-new-next')).toBeHidden();
   await expect(page.getByTestId('whats-new-signup')).toHaveText('Create free account');
   await expect(page.getByTestId('whats-new-signin')).toHaveText('Sign in');
-  await expect(cards).toContainText('Sabih approves new accounts');
+  await expect(cards).toContainText('An account is ready as soon as you confirm your email');
   await expect(page.getByTestId('whats-new-mute')).toHaveText('Don’t show me this again');
   expect(await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.querySelector('.app-scroll')?.scrollWidth ?? 0) - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await page.getByTestId('whats-new-cards-close').click();

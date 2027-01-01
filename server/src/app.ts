@@ -89,6 +89,8 @@ const resetSchema = z.object({ token: z.string().min(16).max(128), newPassword: 
 const verifySchema = z.object({ challenge: z.string().min(16).max(64), code: z.string().regex(/^\d{6}$/) }).strict();
 const idParam = z.string().min(1).max(64);
 /** Display name: trimmed, 1–40 characters, no control or format characters (bidi overrides, zero-width marks). */
+/** Counted under this name in `invite_usage`, so deleting an account does not lower it. */
+const JOIN_INVITES_SCOPE = '*join-invites';
 export const displayNameSchema = z
   .string()
   .trim()
@@ -163,7 +165,7 @@ export function createApp(deps: AppDeps) {
   const blocksByUser = new RateLimiter(20, 60 * 60 * 1000);
   const reportsByUser = new RateLimiter(deps.limits?.reportsPerMinute ?? 20, 60 * 1000);
   // Admin page lives on the first allowed origin (the production front end).
-  const signups = new SignupNotifier(mailer, config.adminEmail, `${config.allowedOrigins[0]}/#/admin/users`, deps.limits?.signupNotifyWindowMs, deps.now);
+  const signups = new SignupNotifier(mailer, config.adminEmail, `${config.allowedOrigins[0]}/#/admin/users`, deps.limits?.signupNotifyWindowMs, deps.now, config.NEW_ACCOUNTS);
 
   const google = googleClient(config);
   const googleExchange = google ? (deps.googleExchange ?? createGoogleExchange(google.id, google.secret)) : null;
@@ -267,10 +269,28 @@ export function createApp(deps: AppDeps) {
   }
 
   /**
+   * An account whose email is confirmed: a member from now on, and the admin hears of it (DECISIONS.md #244). With
+   * `NEW_ACCOUNTS=approval` it waits instead, and `first` says whether to announce that.
+   */
+  async function admit(user: AppUser, first = false): Promise<AppUser> {
+    if (user.status !== 'pending' || !user.emailVerified) return user;
+    if (config.NEW_ACCOUNTS === 'approval') {
+      if (first) await announcePending(user);
+      return user;
+    }
+    if (users.approveWaiting(user.id)) {
+      await signups.notify(user.email);
+      await befriendInviters(user.id, null);
+    }
+    return users.get(user.id) ?? user;
+  }
+
+  /**
    * A finished first step (password or Google): the session, or for the admin and unproven addresses the emailed code
    * (DECISIONS.md #129). Role and emailVerified as stored, and the admin address counts as admin too.
    */
-  async function openSession(c: Context, stored: AppUser, token: string) {
+  async function openSession(c: Context, account: AppUser, token: string) {
+    const stored = await admit(account);
     if (!needsSignInCode(stored) && stored.email.toLowerCase() !== config.adminEmail) {
       const expiresAt = users.sessionExpiry(token);
       if (!expiresAt) return json(c, 401, { error: 'invalid_credentials' });
@@ -434,17 +454,13 @@ export function createApp(deps: AppDeps) {
       users.setName(existing.id, givenName);
       users.markEmailVerified(existing.id);
       await ctx.internalAdapter.linkAccount({ userId: existing.id, providerId: provider, accountId: who.sub });
-      const mine = users.get(existing.id)!;
-      if (mine.status === 'pending') await announcePending(mine);
-      return mine;
+      return admit(users.get(existing.id)!, true);
     }
     const made = await ctx.internalAdapter.createOAuthUser(
       { email: who.email, name: givenName, emailVerified: true },
       { providerId: provider, accountId: who.sub },
     );
-    const user = users.get(made.user.id)!;
-    if (user.status === 'pending') await announcePending(user);
-    return user;
+    return admit(users.get(made.user.id)!, true);
   }
 
   app.post('/v1/auth/google/finish', async (c) => {
@@ -509,13 +525,11 @@ export function createApp(deps: AppDeps) {
     if (!ch) return json(c, 401, { error: 'invalid_code' });
     const before = users.get(ch.user_id);
     users.markEmailVerified(ch.user_id);
-    const user = users.get(ch.user_id);
+    const proven = users.get(ch.user_id);
     const expiresAt = users.sessionExpiry(ch.session_token);
-    if (!user || !expiresAt) return json(c, 401, { error: 'invalid_code' });
-    // First successful verification of a pending account: tell the admin (rate-limited, address only).
-    if (before && !before.emailVerified && user.status === 'pending') {
-      await announcePending(user);
-    }
+    if (!proven || !expiresAt) return json(c, 401, { error: 'invalid_code' });
+    // The code proves the address, so a new account is a member from here (DECISIONS.md #244).
+    const user = await admit(proven, before?.emailVerified === false);
     // An invite claimed by an account that is already approved becomes a friendship now (DECISIONS.md #80).
     if (user.status === 'approved') await befriendInviters(user.id, null);
     return json(c, 200, { token: ch.session_token, expiresAt: expiresAt.toISOString(), user: publicUser(user) });
@@ -591,7 +605,8 @@ export function createApp(deps: AppDeps) {
   app.get('/v1/me', async (c) => {
     const s = await sessionUser(c);
     if (!s) return json(c, 401, { error: 'unauthorized' });
-    return json(c, 200, { user: publicUser(s.user) });
+    // Also lets in someone who was still waiting when DECISIONS.md #244 came.
+    return json(c, 200, { user: publicUser(await admit(s.user)) });
   });
 
   /** The ways into this account, for My account: "Change password" or "Set a password", and how deleting it is confirmed (#227). */
@@ -709,7 +724,7 @@ export function createApp(deps: AppDeps) {
 
   const INVITE_SENT = { ok: true, message: 'Invite sent', newAccount: false };
   /** Sabih's choice (DECISIONS.md #80): the sender is told when the address has no account yet. */
-  const INVITE_NEW = { ok: true, message: 'They don’t have an account yet, so we emailed them a link to create one. You become friends once Sabih approves it.', newAccount: true };
+  const INVITE_NEW = { ok: true, message: 'They don’t have an account yet, so we emailed them a link to create one. You become friends once they confirm their email.', newAccount: true };
 
   /**
    * An address with an account answers "Invite sent" (a mail goes out only when it is an approved
@@ -730,6 +745,9 @@ export function createApp(deps: AppDeps) {
     const target = users.getByEmail(body.email);
     if (!target) {
       if (!emailInvites.openFor(m.user.id, body.email, now)) {
+        // Anyone can have an account, so these mails to strangers are also counted for everyone together (#244).
+        if (friends.invitesToday(JOIN_INVITES_SCOPE, now) >= config.JOIN_INVITES_DAILY_GLOBAL) return json(c, 429, { error: 'rate_limited' });
+        friends.recordInviteAttempt(JOIN_INVITES_SCOPE, now);
         const token = emailInvites.create(m.user.id, body.email, now);
         try {
           await mailer.send(joinInviteMail(body.email, m.user.name, `${config.allowedOrigins[0]}/#/signup?invite=${encodeURIComponent(token)}`));

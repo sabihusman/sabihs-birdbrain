@@ -22,7 +22,7 @@ export const WELCOME_TEXT = {
   start: 'Start identifying',
   signIn: 'Sign in',
   signUp: 'Create account',
-  fine: 'Free, no ads. New accounts are approved by Sabih, so signup can take a little while; listening never waits for it.',
+  fine: 'Free, no ads. An account is optional, and ready as soon as you confirm your email.',
 } as const;
 
 /** The photo is bundled (no request before the visitor chooses) and credited under the licence's terms. */

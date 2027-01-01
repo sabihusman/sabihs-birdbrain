@@ -21,7 +21,7 @@ export const ACCOUNT_HREF = '#/settings/account';
 export const MY_ACCOUNT_HREF = '#/account';
 
 export const AUTH_TEXT = {
-  signUpIntro: 'Optional. Adds Ask about this bird and sharing with friends. Sabih approves each account.',
+  signUpIntro: 'Optional. Adds Ask about this bird and sharing with friends. It’s ready as soon as you confirm your email.',
   pendingTitle: 'Waiting for approval',
   pending: 'Account created. You’ll get an email when Sabih approves it.',
   pendingMeanwhile: 'Everything else works meanwhile.',
@@ -42,7 +42,7 @@ export function inviteIntro(fromName: string): string {
 
 /** Folded under the share-back box (DECISIONS.md #100). */
 export function inviteMore(fromName: string): string {
-  return `Once Sabih approves you, you’ll be friends and see ${fromName}’s birds.`;
+  return `Once you confirm your email, you’ll be friends and see ${fromName}’s birds.`;
 }
 
 /** The consent box for sharing back; unticked until the person ticks it. The fold under it says what is shared. */

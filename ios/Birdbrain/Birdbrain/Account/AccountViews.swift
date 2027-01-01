@@ -96,7 +96,7 @@ struct SignInSheet: View {
         } footer: {
             switch mode {
             case .signIn: Text("Same account as the web app. Members can ask about birds; your sightings stay on this phone.")
-            case .create: Text("At least 8 characters. We email you a code to confirm the address; then Sabih approves new accounts.")
+            case .create: Text("At least 8 characters. We email you a code to confirm the address, and your account is ready.")
             case .forgot: Text("If the address has an account, a link to set a new password arrives by email. It opens the web app.")
             }
         }
@@ -110,7 +110,7 @@ struct SignInSheet: View {
             } header: {
                 Text("Or")
             } footer: {
-                Text("No password needed. \(offered.google && offered.apple == true ? "Apple or Google" : offered.google ? "Google" : "Apple") learns that you use Birdbrain, nothing about your birds. A new account still waits for Sabih’s approval.")
+                Text("No password needed. \(offered.google && offered.apple == true ? "Apple or Google" : offered.google ? "Google" : "Apple") learns that you use Birdbrain, nothing about your birds.")
             }
         }
         Section {

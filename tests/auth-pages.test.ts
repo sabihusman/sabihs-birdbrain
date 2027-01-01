@@ -44,7 +44,7 @@ describe('invite links (DECISIONS.md #80)', () => {
   it('say who invited them and ask before sharing back', async () => {
     const { inviteIntro, inviteMore, shareBackLabel } = await import('../src/ui/views/auth');
     expect(inviteIntro('Alex')).toBe('Alex invited you.');
-    expect(inviteMore('Alex')).toBe('Once Sabih approves you, you’ll be friends and see Alex’s birds.');
+    expect(inviteMore('Alex')).toBe('Once you confirm your email, you’ll be friends and see Alex’s birds.');
     expect(shareBackLabel('Alex')).toBe('Share my birds with Alex');
   });
 

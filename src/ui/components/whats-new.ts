@@ -90,7 +90,7 @@ export function openWhatsNewCards(entry: WhatsNewEntry, audience: Audience, acti
   const dots = el('div', { class: 'wn-dots', 'aria-hidden': 'true' });
   const next = el('button', { class: 'btn primary block', type: 'button', 'data-testid': 'whats-new-next' }, 'Next ›');
   const lastActions = el('div', { class: 'wn-actions', 'data-testid': 'whats-new-actions' });
-  const fine = el('p', { class: 'small muted wn-fine', hidden: true }, 'Free, no ads. Sabih approves new accounts, so it can take a little while. Listening never needs an account.');
+  const fine = el('p', { class: 'small muted wn-fine', hidden: true }, 'Free, no ads. An account is ready as soon as you confirm your email. Listening never needs one.');
   const mute = el('button', { class: 'btn text wn-mute', type: 'button', 'data-testid': 'whats-new-mute' }, 'Don’t show me this again');
   const title = `wn-title-${entry.id}`;
   const dialog = el('div', { class: 'wn-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': title, 'data-testid': 'whats-new-cards' }, el('div', { class: 'wn-top' }, counter, closeBtn), track, dots, next, lastActions, fine, el('div', { class: 'wn-foot' }, mute));

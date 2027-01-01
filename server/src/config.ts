@@ -61,6 +61,13 @@ const envSchema = z.object({
   APPLE_KEY_ID: z.string().trim().regex(/^[A-Z0-9]{10}$/, 'ten letters and digits').optional(),
   APPLE_PRIVATE_KEY: z.string().trim().min(1).optional(),
   APPLE_CLIENT_ID: z.string().trim().min(1).default('com.sabihusman.Birdbrain'),
+  /**
+   * "open": a new account is a member once its email is confirmed (DECISIONS.md #244). "approval": each one waits for the
+   * admin, as before; the way back if sign-ups are ever abused.
+   */
+  NEW_ACCOUNTS: z.enum(['open', 'approval']).default('open'),
+  /** Invite mails a day to addresses without an account, from everyone together (DECISIONS.md #244). */
+  JOIN_INVITES_DAILY_GLOBAL: z.coerce.number().int().min(0).default(50),
   /** Questions a day for each member (DECISIONS.md #229); the admin has their own number. */
   ASK_DAILY_PER_USER: z.coerce.number().int().min(0).default(3),
   ASK_DAILY_ADMIN: z.coerce.number().int().min(0).default(20),

@@ -164,7 +164,7 @@ export function userManagementView(ctx: ViewContext): View {
     }
     root.replaceChildren(
       el('div', { class: 'row' }, el('a', { class: 'btn small', href: '#/settings', 'data-testid': 'to-settings' }, '‹ Settings')),
-      el('section', { class: 'card' }, el('h2', null, 'User management'), el('p', { class: 'small muted' }, 'New accounts wait here for approval. Reject or disable signs them out.'), count),
+      el('section', { class: 'card' }, el('h2', null, 'User management'), el('p', { class: 'small muted' }, 'New accounts are let in once their email is confirmed. Disable signs someone out and keeps them out; after Delete they could sign up again.'), count),
       notice,
       list,
       el('section', { class: 'card' }, rowGroup(null, linkRow('Usage', '#/admin/usage', { hint: 'Anonymous counts: screens, listens, devices, errors', testId: 'admin-usage-link' }), linkRow('Ask costs', '#/admin', { hint: 'Which service answered and what it cost', testId: 'admin-costs-link' }))),

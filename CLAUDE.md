@@ -171,6 +171,8 @@ Key modules:
   (`src/app/ask-consent.ts`, `src/ui/components/ask-common.ts`; iPhone `Account/AskRules.swift`). `not_your_bird` = send the list, try once more.
 - Bird pictures (DECISIONS.md #233): a tap enlarges (`src/ui/components/photo-viewer.ts`, `src/ui/photo-text.ts`; iPhone `Species/PictureViewer.swift`); credits
   are plain text. iPhone: a `Link` sharing a list row needs `.buttonStyle(.borderless)`, or the whole row opens it.
+- New accounts (DECISIONS.md #244): members once their email is confirmed (`admit()` in `server/src/app.ts`); `NEW_ACCOUNTS=approval` on the
+  server brings approval by hand back, which is what the "Waiting for approval" texts are for. Server tests run with `approval` unless they say `open`.
 - Block or report (DECISIONS.md #230): `server/src/blocks.ts`, `/v1/blocks`; `friends-panel.ts`; iPhone `Friends/BlockReport.swift`.
 - Sign in with Apple (DECISIONS.md #232), iPhone only: `server/src/apple-sign-in.ts`, `/v1/auth/apple/finish`, `accountFor(provider, …)`,
   `APPLE_TEAM_ID` / `APPLE_KEY_ID` / `APPLE_PRIVATE_KEY`; without them no button. iPhone `Account/AppleSignIn.swift`, `Birdbrain.entitlements`.

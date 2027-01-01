@@ -5972,3 +5972,22 @@ Jan 1, 2027. Sabih: "the show button doesnt work. Plus playback on recordings is
 Jan 1, 2027. Sabih chose birdbrain.alerts@gmail.com. It is on the support page (the App Store listing's support address points there) and in the
 privacy policy, which also no longer calls Birdbrain free, since the iPhone app is to be sold.
 The link to report problems on GitHub is gone from the support page: those reports are public and need an account.
+
+## 243. The sharing switch says a copy is kept
+
+Jan 1, 2027. Sabih asked what leaves people's devices before the App Store launch. With "Share my species list" off, the account's bird list is still
+kept on the server (#139). The line under the switch now says so, in both apps. Help was wrong since #139: it said nothing is uploaded until
+sharing is on, and that turning it off removes the list from the server. It now says what happens.
+
+## 244. New accounts open once their email is confirmed
+
+Jan 1, 2027. Sabih, before selling the app: "Yes, once confirmed". Until now every account waited for approval by hand (#77).
+
+- **A confirmed email makes a member:** the emailed code, Google or Apple. `admit()` in `server/src/app.ts`, for accounts that are still
+  waiting too, the next time they open the app or sign in. Rejected and disabled accounts stay out.
+- **The admin gets a mail about each new member** (at most one every 10 minutes) and can still disable or delete them.
+- **The way back:** `NEW_ACCOUNTS=approval` in the server's `.env` brings approval by hand back. The apps keep their "waiting" texts for it.
+- **Guards, now that strangers can be members:** Ask keeps 3 questions a day each, 200 for everyone, and the monthly spending caps. Invites to
+  addresses without an account are also limited to 50 a day for everyone together (`JOIN_INVITES_DAILY_GLOBAL`).
+- The iPhone's welcome and What's new no longer say "Free", since the app will be sold.
+- **Tests:** `server/test/open-accounts.test.ts`.
