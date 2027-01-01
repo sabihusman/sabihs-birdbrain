@@ -25,8 +25,11 @@ const envSchema = z.object({
   /** Optional price overrides for GEMINI_MODEL, USD per million tokens; an unknown model otherwise uses the most expensive known price. */
   GEMINI_PRICE_IN: z.coerce.number().positive().optional(),
   GEMINI_PRICE_OUT: z.coerce.number().positive().optional(),
+  // Claude only (DECISIONS.md #246): Google's terms rule out Gemini in an app that under-18s are likely to use.
   // Provider chain for /v1/ask (DECISIONS.md #49): tried in this order, each one falling back to the next.
-  AI_PROVIDER_ORDER: z.string().default('ollama,gemini'),
+  AI_PROVIDER_ORDER: z.string().default('anthropic'),
+  /** Gemini is left out of the order, whatever it says, unless this is "true" (DECISIONS.md #246). */
+  ALLOW_GEMINI: z.enum(['true', 'false']).default('false'),
   OLLAMA_API_KEY: z.string().optional(),
   OLLAMA_MODEL: z.string().default('gemma4:31b'),
   OLLAMA_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60_000).default(8000),
@@ -146,7 +149,7 @@ export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
   // The Vite dev server, only outside production (compose.yml pins NODE_ENV=production).
   const DEV_ORIGIN = 'http://localhost:5173';
   if (env.NODE_ENV !== 'production' && !allowedOrigins.includes(DEV_ORIGIN)) allowedOrigins.push(DEV_ORIGIN);
-  return { ...env, allowedOrigins, adminEmail: env.ADMIN_EMAIL.toLowerCase(), providerOrder: parseProviderOrder(env.AI_PROVIDER_ORDER), ebirdFor: parseEbirdFor(env.EBIRD_FOR) };
+  return { ...env, allowedOrigins, adminEmail: env.ADMIN_EMAIL.toLowerCase(), providerOrder: parseProviderOrder(env.AI_PROVIDER_ORDER).filter((n) => n !== 'gemini' || env.ALLOW_GEMINI === 'true'), ebirdFor: parseEbirdFor(env.EBIRD_FOR) };
 }
 
 /** Every variable the server reads, for documentation and the .env template. */

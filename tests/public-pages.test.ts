@@ -36,7 +36,8 @@ describe('privacy.html and support.html (DECISIONS.md #228)', () => {
     expect(policy).toContain(`for up to ${INVITE_TTL_DAYS} days`);
   });
   it('names everyone who receives something', () => {
-    for (const who of ['Anthropic (Claude)', 'Google (Gemini)', 'Wikipedia', 'NatureServe', 'eBird', 'Apple', 'OpenStreetMap', 'PostHog', 'Vercel', 'Hetzner', 'Gmail']) expect(policy).toContain(who);
+    for (const who of ['Anthropic (Claude)', '18 and over', 'Wikipedia', 'NatureServe', 'eBird', 'Apple', 'OpenStreetMap', 'PostHog', 'Vercel', 'Hetzner', 'Gmail']) expect(policy).toContain(who);
+    expect(policy).not.toContain('Gemini'); // DECISIONS.md #246
   });
   it('makes the same promise about usage counts as Settings', () => {
     expect(USAGE_NEVER_SENT).toBe('Never sent: audio, GPS position, bird names, your email or what members ask.');

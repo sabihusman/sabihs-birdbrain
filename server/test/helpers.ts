@@ -33,6 +33,9 @@ export function testConfig(overrides: Partial<NodeJS.ProcessEnv> = {}): Config {
     ASK_OWN_BIRDS_ONLY: 'false',
     // Most tests check what a waiting account may not do; test/open-accounts.test.ts has the default (#244).
     NEW_ACCOUNTS: 'approval',
+    // The chain tests use these two; the server's own default is Claude alone (#246).
+    AI_PROVIDER_ORDER: 'ollama,gemini',
+    ALLOW_GEMINI: 'true',
     ...overrides,
   });
 }

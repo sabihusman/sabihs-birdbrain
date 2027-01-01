@@ -5991,3 +5991,22 @@ Jan 1, 2027. Sabih, before selling the app: "Yes, once confirmed". Until now eve
   addresses without an account are also limited to 50 a day for everyone together (`JOIN_INVITES_DAILY_GLOBAL`).
 - The iPhone's welcome and What's new no longer say "Free", since the app will be sold.
 - **Tests:** `server/test/open-accounts.test.ts`.
+
+## 245. App Privacy answers for the App Store
+
+Jan 1, 2027. Written from the code and Apple's definitions (developer.apple.com/app-store/app-privacy-details). `PrivacyInfo.xcprivacy` now also
+lists Contacts (Apple counts the friends list as a social graph), Product Interaction (What's new cards seen, questions asked today) and Other
+Diagnostic Data (the server's access log, not linked), so it matches the answers in App Store Connect. The privacy policy names the What's new
+cards too. Change all three together when what is sent or kept changes.
+
+## 246. Ask: 18 and over, and only Claude
+
+Jan 1, 2027. Found while writing the age rating answers; Sabih: "Make the change".
+
+- **Google's terms** for the Gemini API (aistudio.google.com/docs/terms, effective March 23, 2026) do not allow an app that is "likely to be
+  accessed by individuals under the age of 18". A bird app rated 4+ likely is. Anthropic's pages do not ban it, but ask for safeguards for minors.
+- **Claude only:** `AI_PROVIDER_ORDER` is `anthropic` by default, and the server leaves Gemini out of any order, the live `.env`'s too, unless
+  `ALLOW_GEMINI=true`. When Claude fails, Ask says to try again later. The Gemini and Ollama code stays.
+- **18 and over:** the permission card says so, and its button reads "I’m 18 or over. Allow". Everyone is asked again once (consent keys `v2`).
+  Only the yes is kept, on the phone; no age is stored or sent. The rest of the app stays open to all ages.
+- **Tests:** `tests/ask-rules.test.ts`, `AskRulesTests`, e2e Ask permission, `server/test/claude-only.test.ts`.

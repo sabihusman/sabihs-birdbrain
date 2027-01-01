@@ -973,7 +973,7 @@ test('approved member (cached session, API unreachable) gets the ID card, a clip
     // Re-runs on every navigation; the flag lets the test simulate a sign-out.
     if (sessionStorage.getItem('e2e-signed-out')) return;
     localStorage.setItem('birdbrain.auth.v1', JSON.stringify({ token: 'e2e', expiresAt: null, user: { id: 'u1', email: 'member@example.com', name: 'member', status: 'approved', role: 'member' } }));
-    localStorage.setItem('birdbrain.ask-consent.v1:u1', JSON.stringify(['Anthropic Claude', 'Google Gemini']));
+    localStorage.setItem('birdbrain.ask-consent.v2:u1', JSON.stringify(['Anthropic Claude', 'Google Gemini']));
     // This test is about member features with V2.4's names; V3.0 has its own test (DECISIONS.md #136).
     localStorage.setItem('birdbrain.settings.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('birdbrain.settings.v1') ?? '{}'), version: 7, birdnetModel: 'v2.4' }));
   });
@@ -1664,7 +1664,7 @@ test('Listen credits BirdNET, inside the viewport and clear of the tab bar, in C
 test('an answer credits eBird and NatureServe only when its sources include them', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('birdbrain.auth.v1', JSON.stringify({ token: 'e2e', expiresAt: null, user: { id: 'u1', email: 'member@example.com', name: 'member', status: 'approved', role: 'member' } }));
-    localStorage.setItem('birdbrain.ask-consent.v1:u1', JSON.stringify(['Anthropic Claude', 'Google Gemini']));
+    localStorage.setItem('birdbrain.ask-consent.v2:u1', JSON.stringify(['Anthropic Claude', 'Google Gemini']));
     localStorage.setItem('birdbrain.birds.v1:u1', JSON.stringify({ sharing: false, species: [{ sci: 'Acanthis cabaret', lastSeen: '2026-12-01' }], devices: [] }));
   });
   await page.route(/\/v1\//, (route) => route.abort());
@@ -1785,10 +1785,11 @@ test('Ask needs a bird you have found and your permission; nothing is sent befor
   await consent.click();
   await expect(notice).toContainText('Your question is answered by an AI company');
   await expect(notice).toContainText('They don’t get your name, email, recordings or exact position.');
+  await expect(notice).toContainText('Asking is for people 18 and over.');
   await notice.getByRole('button', { name: 'Not now' }).click();
   await expect(consent).not.toBeChecked();
   await consent.click();
-  await notice.getByRole('button', { name: 'Allow and continue' }).click();
+  await notice.getByRole('button', { name: 'I’m 18 or over. Allow' }).click();
   await expect(consent).toBeChecked();
   await consent.uncheck();
   await open('Acanthis cabaret');

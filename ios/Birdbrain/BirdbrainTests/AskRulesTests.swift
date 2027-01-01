@@ -29,6 +29,9 @@ struct AskRulesTests {
         #expect(AskRules.needsConsent("b", services: two, defaults: d) && AskRules.needsConsent("a", services: two + ["Ollama Cloud"], defaults: d))
         AskRules.withdraw("a", defaults: d)
         #expect(AskRules.needsConsent("a", services: two, defaults: d))
+        d.set(two, forKey: "birdbrain.ask-consent.v1:a") // a yes from before the age was asked (#246)
+        #expect(AskRules.needsConsent("a", services: two, defaults: d))
+        #expect(AskRules.consentLines(two).contains("Asking is for people 18 and over.") && AskRules.allow == "I’m 18 or over. Allow")
         #expect(AskRules.consentLines(two)[0] == "Your question is answered by an AI company: Anthropic Claude, or Google Gemini as backup.")
     }
 
