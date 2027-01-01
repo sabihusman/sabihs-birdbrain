@@ -19,11 +19,10 @@ struct TreeOfVoicesView: View {
     @State private var nonBirds: Set<String> = []
     private let dayStart: Date
 
-    init(model: ListenModel, height: CGFloat, onProof: @escaping (Species) -> Void) {
+    init(model: ListenModel, today start: Date, height: CGFloat, onProof: @escaping (Species) -> Void) {
         self.model = model
         self.height = height
         self.onProof = onProof
-        let start = Calendar.current.startOfDay(for: .now)
         dayStart = start
         _sightings = Query(filter: #Predicate<SightingRecord> { $0.lastTime >= start }, sort: \.firstTime)
     }

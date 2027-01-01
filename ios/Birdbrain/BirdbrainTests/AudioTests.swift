@@ -106,3 +106,42 @@ struct MicrophoneRetryTests {
         #expect(MicrophoneCapture.busyWords(MicrophoneCapture.CaptureError.noMicrophone) == nil)
     }
 }
+
+/// Saved sounds are played louder, and never changed on disk (DECISIONS.md #241).
+struct LoudnessTests {
+    private func tone(_ amplitude: Float, hz: Double = 2000, seconds: Double = 1) -> [Float] {
+        (0..<Int(seconds * 48_000)).map { amplitude * Float(sin(2 * .pi * hz * Double($0) / 48_000)) }
+    }
+    private func peak(_ x: [Float]) -> Float { x.reduce(0) { max($0, abs($1)) } }
+
+    @Test func aFaintBirdPlaysLoudAndALoudOneStays() {
+        #expect(peak(Loudness.louder(tone(0.005))) > 0.15) // -46 dBFS: hardly heard before
+        #expect(abs(peak(Array(Loudness.louder(tone(0.4))[24_000...])) - 0.4) < 0.02) // past the low-cut's first moment
+        #expect(peak(Loudness.louder(tone(0.00001))) < 0.001) // silence is not blown up to full hiss
+        #expect(Loudness.louder([Float](repeating: 0, count: 4800)).allSatisfy { $0 == 0 })
+        #expect(Loudness.louder([]).isEmpty)
+    }
+
+    @Test func aClickDoesNotKeepTheBirdQuiet() {
+        var x = tone(0.005)
+        for i in 1000..<1010 { x[i] = 0.5 }
+        let y = Loudness.louder(x)
+        #expect(peak(Array(y[24_000...])) > 0.05)
+        #expect(peak(y) <= 1)
+    }
+
+    @Test func rumbleGoes() {
+        let y = Loudness.louder(tone(0.005, hz: 30))
+        #expect(peak(Array(y[24_000...])) < peak(Loudness.louder(tone(0.005))))
+        #expect(Loudness.gain(for: tone(0.005)) < Loudness.most)
+    }
+
+    @Test func theFileIsNotTouched() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).wav")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let data = WAV.encode(mono: tone(0.005), sampleRate: 48_000)
+        try data.write(to: url)
+        #expect(try Loudness.wav(url).count == data.count)
+        #expect(try Data(contentsOf: url) == data)
+    }
+}

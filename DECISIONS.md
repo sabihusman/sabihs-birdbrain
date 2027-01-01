@@ -5951,3 +5951,17 @@ Dec 31, 2026. Sabih: "the overnight listening keeps confusing my comforter and b
 - **The price:** an owl that calls once and never again is not saved. Rustling matched as the same owl twice in ten minutes still gets through.
 - Recordings and imports are unchanged. On "Last night" a lone owl from before this is called a possible mistake, whatever its score.
 - **Tests:** `OwlCheckTests`, `NightTests`.
+
+## 241. "Show" answers, saved sounds play louder, "Last night" on time (iPhone)
+
+Jan 1, 2027. Sabih: "the show button doesnt work. Plus playback on recordings is barely audible".
+
+- **Show ("2 birds not usual here"):** a result card's photo fills its box and is cut to it, but SwiftUI cuts only the picture: a tall photo went on
+  taking taps above and below the card. `BirdPicture` no longer takes taps itself; the card around it does.
+- **Playback:** #238 put the sound mode right, but the files are raw and very faint (clips at -67 and -80 dBFS). `Loudness` makes what is played
+  louder: low-cut, the loudest twentieth of a second brought to a good level, at most 36 dB, clicks rounded off. Files, exports and analysis are unchanged.
+  Every Play button goes through `ClipPlayer`; a recording over 30 s says "Getting it ready…" first. A very quiet room now plays as hiss.
+- **Found on the way:** Listen's night row still said "Tonight" at noon; it now looks at the clock each minute. The tree would have kept
+  yesterday's birds past midnight while Listen stayed open; it now starts over then and when back on screen.
+- Made-up demo screens in debug builds can no longer switch the microphone on.
+- **Tests:** `LoudnessTests`, `showOpensTheBirdsNotUsualHere` (interface test).
