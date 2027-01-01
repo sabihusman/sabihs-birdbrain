@@ -5,7 +5,7 @@ import globals from 'globals';
 
 export default defineConfig([
   // server/ has its own ESLint config and CI job.
-  { ignores: ['dist', 'dev-dist', 'node_modules', 'public', 'playwright-report', 'test-results', 'coverage', 'server/**'] },
+  { ignores: ['dist', 'dist-site', 'dev-dist', 'node_modules', 'public', 'playwright-report', 'test-results', 'coverage', 'server/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

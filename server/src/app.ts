@@ -139,6 +139,9 @@ export function needsSignInCode(user: Pick<AppUser, 'role' | 'emailVerified'>): 
 
 const json = (c: Context, status: 200 | 400 | 401 | 403 | 404 | 409 | 413 | 429 | 500 | 502 | 503, body: unknown) => c.json(body, status);
 
+/** Where the admin manages members: in the iPhone app (DECISIONS.md #247). */
+const ADMIN_USERS_PLACE = 'in the app, Settings › Account › Manage users';
+
 export function createApp(deps: AppDeps) {
   const { config, db, auth, mailer, labels } = deps;
   const users = new Users(db);
@@ -165,7 +168,7 @@ export function createApp(deps: AppDeps) {
   const blocksByUser = new RateLimiter(20, 60 * 60 * 1000);
   const reportsByUser = new RateLimiter(deps.limits?.reportsPerMinute ?? 20, 60 * 1000);
   // Admin page lives on the first allowed origin (the production front end).
-  const signups = new SignupNotifier(mailer, config.adminEmail, `${config.allowedOrigins[0]}/#/admin/users`, deps.limits?.signupNotifyWindowMs, deps.now, config.NEW_ACCOUNTS);
+  const signups = new SignupNotifier(mailer, config.adminEmail, ADMIN_USERS_PLACE, deps.limits?.signupNotifyWindowMs, deps.now, config.NEW_ACCOUNTS);
 
   const google = googleClient(config);
   const googleExchange = google ? (deps.googleExchange ?? createGoogleExchange(google.id, google.secret)) : null;
@@ -210,10 +213,17 @@ export function createApp(deps: AppDeps) {
    */
   async function befriendInviters(userId: string, name: string | null): Promise<JoinedFriend[]> {
     const joined = emailInvites.applyClaimed(userId, friends);
-    const who = name ?? users.get(userId)?.name ?? 'Your friend';
+    const member = users.get(userId);
+    // Joined in the app, not through a link: the invites sent to this proven address wait on My account (#247).
+    if (member?.emailVerified && member.status === 'approved') {
+      for (const from of emailInvites.takeForAddress(userId, member.email)) {
+        if (!blocks.between(from, userId) && !friends.areFriends(from, userId) && !friends.openInviteBetween(from, userId)) friends.createInvite(from, userId);
+      }
+    }
+    const who = name ?? member?.name ?? 'Your friend';
     for (const j of joined) {
       try {
-        await mailer.send(friendJoinedMail(j.inviterEmail, who, config.allowedOrigins[0]));
+        await mailer.send(friendJoinedMail(j.inviterEmail, who));
       } catch (err) {
         console.error(`[error] friend-joined mail failed: ${describeMailError(err)}`);
       }
@@ -262,7 +272,7 @@ export function createApp(deps: AppDeps) {
   async function announcePending(user: AppUser): Promise<void> {
     await signups.notify(user.email);
     try {
-      await mailer.send(pendingApprovalMail(user.email, config.allowedOrigins[0]));
+      await mailer.send(pendingApprovalMail(user.email));
     } catch (err) {
       console.error(`[error] pending mail failed: ${describeMailError(err)}`);
     }
@@ -355,7 +365,7 @@ export function createApp(deps: AppDeps) {
       mail = signupCodeMail(session.user.email, ch.code, ttlMinutes);
     } else {
       challenge = randomBytes(24).toString('base64url');
-      mail = existingAccountMail(body.email, config.allowedOrigins[0]);
+      mail = existingAccountMail(body.email);
     }
     try {
       await mailer.send(mail);
@@ -724,7 +734,7 @@ export function createApp(deps: AppDeps) {
 
   const INVITE_SENT = { ok: true, message: 'Invite sent', newAccount: false };
   /** Sabih's choice (DECISIONS.md #80): the sender is told when the address has no account yet. */
-  const INVITE_NEW = { ok: true, message: 'They don’t have an account yet, so we emailed them a link to create one. You become friends once they confirm their email.', newAccount: true };
+  const INVITE_NEW = { ok: true, message: 'They don’t have an account yet, so we emailed them an invite. They can accept it once they join with that address.', newAccount: true };
 
   /**
    * An address with an account answers "Invite sent" (a mail goes out only when it is an approved
@@ -764,7 +774,7 @@ export function createApp(deps: AppDeps) {
         await mailer.send({
           to: target.email,
           subject: 'A friend invite on Birdbrain',
-          text: `${m.user.name} invited you to be friends on Sabih’s Birdbrain.\n\nOpen My account to accept or decline: ${config.allowedOrigins[0]}/#/account\n\nFriends can share which birds they have spotted and the date they last spotted each one, and nothing else, and only if they turn sharing on. The invite expires in ${INVITE_TTL_DAYS} days. If you do not know this person, ignore this message.`,
+          text: `${m.user.name} invited you to be friends on Sabih’s Birdbrain.\n\nTo accept or decline, open Birdbrain on your iPhone and go to Settings › Account › My account.\n\nFriends can share which birds they have spotted and the date they last spotted each one, and nothing else, and only if they turn sharing on. The invite expires in ${INVITE_TTL_DAYS} days. If you do not know this person, ignore this message.`,
         });
       } catch (err) {
         // The invite is stored and shows up in the app; the mail is only a nudge.
@@ -828,7 +838,7 @@ export function createApp(deps: AppDeps) {
     blocks.block(m.user.id, other.id);
     if (body.report) {
       try {
-        await mailer.send(reportMail(config.adminEmail, m.user, other, body.report, `${config.allowedOrigins[0]}/#/admin/users`));
+        await mailer.send(reportMail(config.adminEmail, m.user, other, body.report, ADMIN_USERS_PLACE));
       } catch (err) {
         console.error(`[error] report mail failed: ${describeMailError(err)}`);
         return json(c, 502, { error: 'report_not_sent' });
@@ -1074,7 +1084,7 @@ export function createApp(deps: AppDeps) {
       // Claimed invites become friendships first, so the approval mail can name them (DECISIONS.md #80).
       const joined = await befriendInviters(target.id, target.name || target.email.split('@')[0]);
       const names = joined.map((j) => j.inviterName);
-      const friendsLine = names.length ? `\n\nYou and ${names.join(', ')} are now friends on Birdbrain. Manage what you share on My account: ${config.allowedOrigins[0]}/#/account` : '';
+      const friendsLine = names.length ? `\n\nYou and ${names.join(', ')} are now friends on Birdbrain. Manage what you share in the app, under Settings › Account › My account.` : '';
       // The approval itself is already saved; a mail failure must not undo or hide it.
       try {
         await mailer.send({ to: target.email, subject: 'Your Birdbrain account is approved', text: `Sabih approved your account. Sign in again to use member features.${friendsLine}` });

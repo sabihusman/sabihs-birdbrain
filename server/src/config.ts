@@ -43,9 +43,9 @@ const envSchema = z.object({
   EBIRD_API_KEY: z.string().trim().min(1).optional(),
   /**
    * Which apps may use eBird (DECISIONS.md #237): "web", "ios", "web,ios", or empty for none. The paid iPhone app stays
-   * out until the Cornell Lab gives written permission.
+   * out until the Cornell Lab gives written permission, and the website is gone (#247), so none by default.
    */
-  EBIRD_FOR: z.string().default('web'),
+  EBIRD_FOR: z.string().default(''),
   /**
    * Admin › Usage (DECISIONS.md #121): a PostHog personal API key with read-only query access to one project, and that
    * project's id. Without both the page says it is not set up. The key is never logged or sent to the app.

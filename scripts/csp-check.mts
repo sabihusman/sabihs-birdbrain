@@ -1,5 +1,5 @@
 /**
- * Serve dist/ with the headers from vercel.json and record CSP violations while using the app.
+ * Serve dist/ with the web app's headers (docs/vercel.webapp.json) and record CSP violations while using the app.
  * A CI-style build (VITE_MODEL_BASE_URL=/models/birdnet-v2.4/) holds no weights (DECISIONS.md #56),
  * so files missing from dist/ are served from the repository's models/ folder, as preview does.
  */
@@ -10,7 +10,7 @@ import * as path from 'node:path';
 
 const root = path.resolve(import.meta.dirname, '../dist');
 const repo = path.resolve(import.meta.dirname, '..');
-const vercel = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../vercel.json'), 'utf8')) as { headers: Array<{ source: string; headers: Array<{ key: string; value: string }> }> };
+const vercel = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '../docs/vercel.webapp.json'), 'utf8')) as { headers: Array<{ source: string; headers: Array<{ key: string; value: string }> }> };
 const global = vercel.headers.find((h) => h.source === '/(.*)')!.headers;
 const types: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.bin': 'application/octet-stream', '.wasm': 'application/wasm', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.wav': 'audio/wav' };
 const modelsDir = path.join(repo, 'models');

@@ -6010,3 +6010,20 @@ Jan 1, 2027. Found while writing the age rating answers; Sabih: "Make the change
 - **18 and over:** the permission card says so, and its button reads "I’m 18 or over. Allow". Everyone is asked again once (consent keys `v2`).
   Only the yes is kept, on the phone; no age is stored or sent. The rest of the app stays open to all ages.
 - **Tests:** `tests/ask-rules.test.ts`, `AskRulesTests`, e2e Ask permission, `server/test/claude-only.test.ts`.
+
+## 247. The web app is retired; the website is a small page for the iPhone app
+
+Jan 1, 2027. Sabih: "deactivate the birdbrain webapp. I want to focus entirely on the ios app", and of people using it: "dont worry".
+
+- **The site** is `site/` (home, password page) plus `public/privacy.html` and `support.html`, which the App Store listing and the app link
+  to. `scripts/build-site.mjs` copies them to `dist-site/`; Vercel runs only that. The same address, so no link in the app changes.
+- **Phones with the old app saved:** `site/sw.js` takes the place of its service worker, empties its cache and removes itself. Birds saved
+  in those browsers are not deleted, but there is no longer a page that shows them.
+- **Emails** point at the iPhone app. Password links still open the website (`home.js` passes them to `reset.html`).
+- **Invites to people without an account:** there is no web sign-up to claim the link. When someone joins with the invited address, proven by
+  its code, the invite waits on My account to accept or decline (`takeForAddress`). Nobody becomes a friend without a yes. Someone
+  who joins with another address, or hides theirs with Apple, has to be invited again.
+- **eBird** is off everywhere by default (`EBIRD_FOR` empty). PostHog and OpenStreetMap are no longer used, and the policy drops them.
+- **Kept:** the web app's code and tests, and its Vercel settings in `docs/vercel.webapp.json`. To bring it back, copy those over `vercel.json`.
+- **Tests:** `tests/site.test.ts`, `server/test/email-invites.test.ts`, `ebird-switch.test.ts`. Checked by hand in Chrome: the old app
+  being replaced, both themes, a good, used and incomplete password link, with the site's own headers.

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Sabih’s Birdbrain</title>
+    <meta name="description" content="An iPhone app that names the birds you hear. Birds are identified on your phone, so your audio never leaves it." />
+    <link rel="canonical" href="https://sabihs-birdbrain.vercel.app/" />
+    <meta property="og:title" content="Sabih’s Birdbrain" />
+    <meta property="og:description" content="An iPhone app that names the birds you hear. Birds are identified on your phone, so your audio never leaves it." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://sabihs-birdbrain.vercel.app/" />
+    <meta property="og:image" content="https://sabihs-birdbrain.vercel.app/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The Birdbrain icon, a bird head with sound waves, next to the name Sabih’s Birdbrain" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <!-- The same theme script as index.html, so vercel.json's CSP hash covers it (tests/public-pages.test.ts). -->
+    <script>(function(){var t='dark';try{if(window.matchMedia&&matchMedia('(prefers-color-scheme: light)').matches)t='light';}catch(e){}try{var s=localStorage.getItem('birdbrain.theme.v1');if(s==='light'||s==='dark')t=s;}catch(e){}document.documentElement.setAttribute('data-theme',t);})()</script>
+    <link rel="icon" href="./favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="stylesheet" href="./pages.css" />
+    <link rel="stylesheet" href="./site.css" />
+  </head>
+  <body>
+    <header>
+      <a class="home" href="./"><img src="./icons/icon-192.png" alt="" width="40" height="40" /> Sabih’s Birdbrain</a>
+    </header>
+    <main>
+      <section class="card" id="invite" hidden>
+        <h2>You’ve been invited</h2>
+        <p>Get the iPhone app and create an account with the email address your invite was sent to. The invite will be waiting under Settings › Account › My account.</p>
+      </section>
+      <h1>Hear which birds are singing</h1>
+      <p class="lead">Birdbrain listens and names the birds around you. It works on your iPhone, without a signal, and your audio never leaves it.</p>
+      <p class="soon">Coming to the App Store</p>
+      <img class="shot" src="./tree.jpg" width="1040" height="836" alt="The app’s tree: birds heard today are in colour, and birds likely nearby are pale outlines." />
+      <p class="muted">Birdbrain used to run in the browser. It is now an iPhone app only.</p>
+    </main>
+    <footer>
+      <a href="./support.html">Support</a>
+      <a href="./privacy.html">Privacy policy</a>
+    </footer>
+    <script src="./home.js"></script>
+  </body>
+</html>

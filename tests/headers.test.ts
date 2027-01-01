@@ -24,8 +24,9 @@ describe('Vercel builds only the production branch (vercel.json git.deploymentEn
   });
 });
 
-describe('front-end response headers (vercel.json)', () => {
-  const vercel = JSON.parse(read('vercel.json')) as { headers: Array<{ source: string; headers: Array<{ key: string; value: string }> }> };
+/** The web app is no longer deployed (DECISIONS.md #247); its headers are kept for the day it comes back. */
+describe('the web app’s response headers (docs/vercel.webapp.json)', () => {
+  const vercel = JSON.parse(read('docs/vercel.webapp.json')) as { headers: Array<{ source: string; headers: Array<{ key: string; value: string }> }> };
   const site = vercel.headers.find((h) => h.source === '/(.*)')!;
   const header = (key: string) => site.headers.find((h) => h.key.toLowerCase() === key.toLowerCase())?.value;
 

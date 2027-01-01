@@ -71,6 +71,19 @@ export class EmailInvites {
     );
   }
 
+  /**
+   * Open invites to this confirmed address that no link claimed (joining happens in the iPhone app, DECISIONS.md #247):
+   * who sent them. The rows are then gone; the caller makes each an ordinary invite to accept or decline.
+   */
+  takeForAddress(userId: string, email: string, now = Date.now()): string[] {
+    const hash = this.emailHash(email);
+    const rows = this.db
+      .prepare("SELECT i.from_user_id FROM email_invite i JOIN user u ON u.id = i.from_user_id WHERE i.email_hash = ? AND i.expires_at > ? AND i.claimed_by IS NULL AND i.from_user_id <> ? AND u.status = 'approved'")
+      .all(hash, now, userId) as Array<{ from_user_id: string }>;
+    if (rows.length) this.db.prepare('DELETE FROM email_invite WHERE email_hash = ? AND claimed_by IS NULL').run(hash);
+    return [...new Set(rows.map((r) => r.from_user_id))];
+  }
+
   /** Undo what a never-proven account claimed: whoever proves the address chooses for themselves (#227). */
   release(userId: string): void {
     this.db.prepare('UPDATE email_invite SET claimed_by = NULL, share_back = 0 WHERE claimed_by = ?').run(userId);
@@ -102,15 +115,15 @@ export function joinInviteMail(to: string, fromName: string, link: string): Mail
   return {
     to,
     subject: 'An invite to Sabih’s Birdbrain',
-    text: `${fromName} invited you to Sabih’s Birdbrain, an app that recognises birds by their song, on your phone.\n\nCreate your account with this link:\n${link}\n\nOnce you confirm your email, you and ${fromName} become friends: you see which birds they have spotted and the day they last spotted each one, and nothing else. When you create the account you choose whether they see yours too.\n\nThe invite expires in ${INVITE_TTL_DAYS} days. If you do not know this person, ignore this message.`,
+    text: `${fromName} invited you to Sabih’s Birdbrain, an app that recognises birds by their song, on your phone.\n\nSee how to get the iPhone app:\n${link}\n\nCreate an account with this email address (${to}) and the invite will be waiting under Settings › Account › My account. Friends can share which birds they have spotted and the day they last spotted each one, and nothing else, and only if they turn sharing on.\n\nThe invite expires in ${INVITE_TTL_DAYS} days. If you do not know this person, ignore this message.`,
   };
 }
 
 /** To the inviter, once the person they invited is approved. */
-export function friendJoinedMail(to: string, name: string, appUrl: string): Mail {
+export function friendJoinedMail(to: string, name: string): Mail {
   return {
     to,
     subject: 'Your friend joined Birdbrain',
-    text: `${name} accepted your invite, so you are now friends on Sabih’s Birdbrain.\n\nManage what you share with each friend on My account: ${appUrl}/#/account`,
+    text: `${name} accepted your invite, so you are now friends on Sabih’s Birdbrain.\n\nManage what you share with each friend in the app, under Settings › Account › My account.`,
   };
 }

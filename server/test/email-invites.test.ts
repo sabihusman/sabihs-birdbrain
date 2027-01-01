@@ -39,7 +39,7 @@ describe('invites to an address with no account (DECISIONS.md #80)', () => {
   it('the link leads to Create account; approval makes them friends, sharing both ways when the box was ticked', async () => {
     const { t, admin, alex } = await setup();
     const res = await post(t.app, '/v1/friends/invite', { email: 'robin@example.com' }, bearer(alex.token));
-    expect(await res.json()).toEqual({ ok: true, message: 'They don’t have an account yet, so we emailed them a link to create one. You become friends once they confirm their email.', newAccount: true });
+    expect(await res.json()).toEqual({ ok: true, message: 'They don’t have an account yet, so we emailed them an invite. They can accept it once they join with that address.', newAccount: true });
     const mail = t.mailer.last('robin@example.com')!;
     expect(mail.subject).toBe('An invite to Sabih’s Birdbrain');
     expect(mail.text).toContain('Alex invited you');
@@ -79,6 +79,21 @@ describe('invites to an address with no account (DECISIONS.md #80)', () => {
     expect((await speciesOf(t, robin)).friends.map((f) => f.displayName)).toEqual(['Alex']);
     expect((await speciesOf(t, alex.token)).friends).toEqual([]);
     expect(await friendsOf(t, robin)).toEqual([expect.objectContaining({ name: 'Alex', sharing: false })]);
+  });
+
+  it('joining in the app with the invited address: the invite waits on My account, and no friendship is made without a yes (DECISIONS.md #247)', async () => {
+    const { t, admin, alex } = await setup();
+    await post(t.app, '/v1/friends/invite', { email: 'Robin@example.com' }, bearer(alex.token));
+    const invitesOf = async (token: string) => ((await (await get(t.app, '/v1/friends', bearer(token))).json()) as { invites: Array<{ id: string; fromName: string }> }).invites;
+    const other = await approvedMember(t, admin, 'other@example.com');
+    expect(await invitesOf(other.token)).toEqual([]);
+    const robin = await approvedMember(t, admin, 'robin@example.com');
+    expect(await friendsOf(t, robin.token)).toEqual([]);
+    const invites = await invitesOf(robin.token);
+    expect(invites.map((i) => i.fromName)).toEqual(['Alex']);
+    expect(t.db!.prepare('SELECT count(*) AS n FROM email_invite').get()).toEqual({ n: 0 });
+    expect((await post(t.app, `/v1/friends/invites/${invites[0].id}/accept`, {}, bearer(robin.token))).status).toBe(200);
+    expect((await friendsOf(t, robin.token)).map((f) => f.name)).toEqual(['Alex']);
   });
 
   it('a link works once; a second account using it gets no friendship', async () => {

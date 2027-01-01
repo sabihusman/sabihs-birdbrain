@@ -58,7 +58,7 @@ struct HelpView: View {
                     point("Keeping your data.", "Deleting the app deletes its recordings and sightings. Export what you want to keep (Settings › Storage and export).")
                 }
                 Section("Friends (members)") {
-                    para("In Settings › Account › My account you set a display name, change your password, and in Friends and sharing invite friends by email, answer invites and choose who sees your list. Members accept there; others get a sign-up link, become friends once they confirm their email, and choose then whether to share back. 10 invites a day, valid 30 days.")
+                    para("In Settings › Account › My account you set a display name, change your password, and in Friends and sharing invite friends by email, answer invites and choose who sees your list. Members accept there; others get an email, and the invite waits there once they join with that address. 10 invites a day, valid 30 days.")
                     para("With an account, your bird list (each bird’s name and the day you last spotted it) is kept on the server, so your devices match: no times, places, recordings or counts. Friends see it only if you turn sharing on, as “Spotted by …” on Species and on each species page.")
                     para("Turning sharing off hides it from friends at once; deleting your account removes it from the server. Recordings stay on this phone until you delete them (Settings › Storage and export).")
                     para("“Block or report”, under a friend or an invite, ends it and stops new invites both ways. They aren’t told. A report also goes to Sabih.")

@@ -87,7 +87,7 @@ describe('invites', () => {
     expect(mail.text).toContain('My account');
     expect(mail.text).not.toContain('alex@example.com'); // no third-party address, only the display name
     expect(mail.text).not.toContain('sam@example.com');
-    expect(mail.text).toContain('#/account'); // My account (DECISIONS.md #79)
+    expect(mail.text).toContain('Settings › Account › My account'); // in the app (DECISIONS.md #247)
     // the invitee sees it with the inviter's display name only
     const list = await listOf(t, sam.token);
     expect(list.invites).toHaveLength(1);
