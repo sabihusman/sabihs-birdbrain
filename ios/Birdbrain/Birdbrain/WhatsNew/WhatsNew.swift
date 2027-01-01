@@ -41,7 +41,7 @@ nonisolated enum WhatsNew {
 
     private static let screenOff = Card(
         title: "Keeps listening with the screen off",
-        text: "Lock the phone or switch apps: Birdbrain keeps listening and saving birds. The web app has to stay on screen.",
+        text: "Lock the phone or switch apps: Birdbrain keeps listening and saving birds.",
         symbol: "moon.zzz.fill")
     private static let threeD = Card(
         title: "See the sound in 3D",
