@@ -3,7 +3,8 @@
  * Kept on this phone per account, with the companies it was given for: when the server starts using another one, the
  * question is asked again. Settings › Privacy takes it back.
  */
-const KEY_PREFIX = 'birdbrain.ask-consent.v1:';
+/** v2: the yes also says the person is 18 or over (DECISIONS.md #246), so everyone is asked once more. Only the yes is kept, no age. */
+const KEY_PREFIX = 'birdbrain.ask-consent.v2:';
 
 function store(): Storage | null {
   try {

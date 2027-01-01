@@ -169,6 +169,7 @@ Key modules:
 - Ask's rules (DECISIONS.md #229): members ask 3 questions a day, only about birds on their account's list (`ownsBird` in
   `server/src/ask.ts`, `ASK_DAILY_PER_USER`, `ASK_OWN_BIRDS_ONLY`; the admin 20 a day, any bird), after a yes to the AI companies by name
   (`src/app/ask-consent.ts`, `src/ui/components/ask-common.ts`; iPhone `Account/AskRules.swift`). `not_your_bird` = send the list, try once more.
+- Ask is 18 and over (DECISIONS.md #246): one tap on the permission card says both (`CONSENT_ALLOW`, `AskRules.allow`; consent keys are `v2`).
 - Bird pictures (DECISIONS.md #233): a tap enlarges (`src/ui/components/photo-viewer.ts`, `src/ui/photo-text.ts`; iPhone `Species/PictureViewer.swift`); credits
   are plain text. iPhone: a `Link` sharing a list row needs `.buttonStyle(.borderless)`, or the whole row opens it.
 - New accounts (DECISIONS.md #244): members once their email is confirmed (`admit()` in `server/src/app.ts`); `NEW_ACCOUNTS=approval` on the
@@ -216,7 +217,7 @@ Back end (`server/`, TypeScript, Hono + Better Auth + `node:sqlite`):
   (Ollama Cloud, `POST https://ollama.com/api/chat`, plain `fetch` with an
   `AbortController` timeout), `src/providers/gemini.ts` (the existing wrapper
   behind the provider interface), `src/providers/index.ts` (the chain:
-  `AI_PROVIDER_ORDER`, default `ollama,gemini`, fallback on any failure,
+  `AI_PROVIDER_ORDER`, default `anthropic`; Gemini is left out unless `ALLOW_GEMINI=true`, by Google's under-18 rule, #246; fallback on any failure,
   empty or cut-off answer; one `[ask] provider=… fallback_from=…` line per
   request). `src/provider-usage.ts` keeps per-provider daily totals
   (`ask_provider_usage`) shown on the admin cost summary. The live `.env`

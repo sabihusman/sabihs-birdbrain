@@ -21,7 +21,8 @@ nonisolated enum AskRules {
 
     // MARK: Permission, per account on this phone, with the companies it was given for
 
-    private static func key(_ userId: String) -> String { "birdbrain.ask-consent.v1:\(userId)" }
+    /// v2: the yes also says the person is 18 or over (#246), so everyone is asked once more. Only the yes is kept, no age.
+    private static func key(_ userId: String) -> String { "birdbrain.ask-consent.v2:\(userId)" }
 
     static func consent(_ userId: String, defaults: UserDefaults = .standard) -> [String]? {
         let list = defaults.stringArray(forKey: key(userId)) ?? []
@@ -37,10 +38,14 @@ nonisolated enum AskRules {
     static func give(_ userId: String, services: [String], defaults: UserDefaults = .standard) { defaults.set(services, forKey: key(userId)) }
     static func withdraw(_ userId: String, defaults: UserDefaults = .standard) { defaults.removeObject(forKey: key(userId)) }
 
+    /// The yes and the age in one tap.
+    static let allow = "I’m 18 or over. Allow"
+
     static func consentLines(_ services: [String]?) -> [String] {
         ["Your question is answered by an AI company: \(Help.aiServices(services)).",
          "They get the bird’s name, your question and what Birdbrain looked up about the bird, which can show your state or province.",
-         "They don’t get your name, email, recordings or exact position."]
+         "They don’t get your name, email, recordings or exact position.",
+         "Asking is for people 18 and over."]
     }
 
     /// The companies by name from the server's public list (`GET /v1/ai-services`, #90), kept for offline.
@@ -114,7 +119,7 @@ struct AskConsentCard: View {
                 ForEach(AskRules.consentLines(services), id: \.self) { Text($0).font(.subheadline) }
                 Text("You can change this in Settings › Account.").font(.footnote).foregroundStyle(palette.muted)
                 Link("Privacy policy", destination: PublicPages.privacy).font(.footnote)
-                Button(action: allow) { Text("Allow and continue").frame(maxWidth: .infinity, minHeight: 32) }.buttonStyle(.borderedProminent)
+                Button(action: allow) { Text(AskRules.allow).frame(maxWidth: .infinity, minHeight: 32) }.buttonStyle(.borderedProminent)
                 Button(action: refuse) { Text("Not now").frame(maxWidth: .infinity, minHeight: 32) }.buttonStyle(.bordered)
             } else {
                 Text("Couldn’t check which AI company answers questions. Check your connection and try again.").foregroundStyle(palette.error)

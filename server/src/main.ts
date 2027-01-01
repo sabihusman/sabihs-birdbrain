@@ -24,7 +24,7 @@ async function main() {
   const providerUsage = createProviderUsageStore(db);
   const anthropicSpend = createSpendStore(db, 'anthropic');
   const model = createProviderChain(config, { costs, anthropicSpend, providerUsage, mailer, adminEmail: config.adminEmail });
-  if (!model) console.warn('[startup] no AI provider has a key (OLLAMA_API_KEY, GEMINI_API_KEY): /v1/ask will answer 502');
+  if (!model) console.warn('[startup] no AI provider in AI_PROVIDER_ORDER has a key: /v1/ask will answer 502');
   const article = createArticleCache(db).wrap(fetchWikipediaArticle);
   const natureserve = createNatureServeCache(db).wrap(fetchNatureServeStatus);
   // The key itself is never logged; only whether the source is on.

@@ -46,7 +46,7 @@ export function helpView(_ctx: ViewContext): View {
       'section',
       { class: 'card' },
       el('h2', null, 'Ask about this bird (members)'),
-      el('p', null, 'Members can ask about a bird on its page. The server fetches Wikipedia (biology), NatureServe (conservation status) and eBird (sightings, last 30 days); the answer comes from ', aiServices, ', using those only, naming each fact’s source and saying when they differ. Cached: Wikipedia 7 days, NatureServe 30, eBird 1 hour.'),
+      el('p', null, 'For people 18 and over, after you allow it. Members can ask about a bird on its page. The server fetches Wikipedia (biology), NatureServe (conservation status) and eBird (sightings, last 30 days); the answer comes from ', aiServices, ', using those only, naming each fact’s source and saying when they differ. Cached: Wikipedia 7 days, NatureServe 30, eBird 1 hour.'),
       el('p', null, 'Sent: the species, your question and your state/province (US-IA, US-IL, US-WA, CA-AB, CA-ON, else “none”). “Near me” questions add your position rounded to ~10 km. Nothing else; the note under the box shows exactly what’s sent.'),
     ),
     el(

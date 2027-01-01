@@ -52,11 +52,14 @@ export async function sendQuestion(api: ApiClient, birds: Pick<AskBirds, 'syncNo
 }
 
 export const CONSENT_TITLE = 'Before you ask';
+/** The yes and the age in one tap (DECISIONS.md #246). */
+export const CONSENT_ALLOW = 'I’m 18 or over. Allow';
 export function consentLines(services: string[]): string[] {
   return [
     `Your question is answered by an AI company: ${describeAiServices(services)}.`,
     'They get the bird’s name, your question and what Birdbrain looked up about the bird, which can show your state or province.',
     'They don’t get your name, email, recordings or exact position.',
+    'Asking is for people 18 and over.',
   ];
 }
 
@@ -73,7 +76,7 @@ export async function withAskConsent(api: ApiClient, host: HTMLElement, ready: (
     host.replaceChildren(el('p', { class: 'notice error', 'data-testid': 'ask-consent-offline' }, 'Couldn’t check which AI company answers questions. Check your connection and try again.'));
     return;
   }
-  const allow = el('button', { class: 'btn primary block', type: 'button', 'data-testid': 'ask-consent-allow' }, 'Allow and continue');
+  const allow = el('button', { class: 'btn primary block', type: 'button', 'data-testid': 'ask-consent-allow' }, CONSENT_ALLOW);
   const refuse = el('button', { class: 'btn block', type: 'button', 'data-testid': 'ask-consent-refuse' }, 'Not now');
   const card = el(
     'div',
@@ -107,7 +110,7 @@ export function askConsentRow(api: ApiClient, onError: (text: string) => void): 
     input.checked = false;
     void refreshAiServices().then(async (services) => {
       if (!services?.length) return onError('Couldn’t check which AI company answers questions. Try again when you’re online.');
-      const answer = await askChoice({ title: CONSENT_TITLE, lines: consentLines(services), link: privacyLink('ask-consent-policy'), testid: 'ask-consent-sheet', choices: [{ id: 'allow', label: 'Allow and continue' }, { id: 'cancel', label: 'Not now', tone: 'plain' }] });
+      const answer = await askChoice({ title: CONSENT_TITLE, lines: consentLines(services), link: privacyLink('ask-consent-policy'), testid: 'ask-consent-sheet', choices: [{ id: 'allow', label: CONSENT_ALLOW }, { id: 'cancel', label: 'Not now', tone: 'plain' }] });
       if (answer !== 'allow') return;
       giveAskConsent(user.id, services);
       input.checked = true;

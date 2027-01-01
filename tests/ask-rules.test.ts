@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError, type ApiClient } from '../src/api/client';
 import { askConsent, giveAskConsent, needsAskConsent, withdrawAskConsent } from '../src/app/ask-consent';
-import { ASK_PER_DAY, askLeftText, askNotFoundText, consentLines, sendQuestion } from '../src/ui/components/ask-common';
+import { ASK_PER_DAY, askLeftText, askNotFoundText, CONSENT_ALLOW, consentLines, sendQuestion } from '../src/ui/components/ask-common';
 import { blockLines } from '../src/ui/components/friends-panel';
 
 const memory = () => {
@@ -29,6 +29,14 @@ describe('permission before a question goes to an AI company (DECISIONS.md #229)
   it('names the companies and what they do and do not get', () => {
     const text = consentLines(['Anthropic Claude', 'Google Gemini']).join(' ');
     for (const part of ['Anthropic Claude', 'Google Gemini', 'your question', 'state or province', 'don’t get your name, email, recordings or exact position']) expect(text).toContain(part);
+    // One tap says both: 18 or over, and yes (DECISIONS.md #246).
+    expect(text).toContain('Asking is for people 18 and over.');
+    expect(CONSENT_ALLOW).toBe('I’m 18 or over. Allow');
+  });
+  it('a yes from before the age was asked no longer counts (DECISIONS.md #246)', () => {
+    const s = memory();
+    s.setItem('birdbrain.ask-consent.v1:a', JSON.stringify(['Anthropic Claude']));
+    expect(needsAskConsent('a', ['Anthropic Claude'], s)).toBe(true);
   });
 });
 
