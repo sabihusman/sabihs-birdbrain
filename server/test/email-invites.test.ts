@@ -39,7 +39,7 @@ describe('invites to an address with no account (DECISIONS.md #80)', () => {
   it('the link leads to Create account; approval makes them friends, sharing both ways when the box was ticked', async () => {
     const { t, admin, alex } = await setup();
     const res = await post(t.app, '/v1/friends/invite', { email: 'robin@example.com' }, bearer(alex.token));
-    expect(await res.json()).toEqual({ ok: true, message: 'They don’t have an account yet, so we emailed them a link to create one. You become friends once Sabih approves it.', newAccount: true });
+    expect(await res.json()).toEqual({ ok: true, message: 'They don’t have an account yet, so we emailed them a link to create one. You become friends once they confirm their email.', newAccount: true });
     const mail = t.mailer.last('robin@example.com')!;
     expect(mail.subject).toBe('An invite to Sabih’s Birdbrain');
     expect(mail.text).toContain('Alex invited you');

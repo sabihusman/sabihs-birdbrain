@@ -31,6 +31,8 @@ export function testConfig(overrides: Partial<NodeJS.ProcessEnv> = {}): Config {
     // The rules for members (3 a day, own birds only; #229) have their own tests, which set them back.
     ASK_DAILY_PER_USER: '20',
     ASK_OWN_BIRDS_ONLY: 'false',
+    // Most tests check what a waiting account may not do; test/open-accounts.test.ts has the default (#244).
+    NEW_ACCOUNTS: 'approval',
     ...overrides,
   });
 }

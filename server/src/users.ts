@@ -57,6 +57,11 @@ export class Users {
     return r.changes > 0;
   }
 
+  /** Lets in an account with a confirmed email that was waiting; never one that was rejected or disabled. */
+  approveWaiting(id: string): boolean {
+    return this.db.prepare("UPDATE user SET status = 'approved', updatedAt = ? WHERE id = ? AND status = 'pending' AND emailVerified = 1").run(new Date().toISOString(), id).changes > 0;
+  }
+
   markEmailVerified(id: string): void {
     this.db.prepare('UPDATE user SET emailVerified = 1 WHERE id = ?').run(id);
   }

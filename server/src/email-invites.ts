@@ -102,7 +102,7 @@ export function joinInviteMail(to: string, fromName: string, link: string): Mail
   return {
     to,
     subject: 'An invite to Sabih’s Birdbrain',
-    text: `${fromName} invited you to Sabih’s Birdbrain, an app that recognises birds by their song, on your phone.\n\nCreate your account with this link:\n${link}\n\nSabih approves each new account by hand. Once yours is approved, you and ${fromName} become friends: you see which birds they have spotted and the day they last spotted each one, and nothing else. When you create the account you choose whether they see yours too.\n\nThe invite expires in ${INVITE_TTL_DAYS} days. If you do not know this person, ignore this message.`,
+    text: `${fromName} invited you to Sabih’s Birdbrain, an app that recognises birds by their song, on your phone.\n\nCreate your account with this link:\n${link}\n\nOnce you confirm your email, you and ${fromName} become friends: you see which birds they have spotted and the day they last spotted each one, and nothing else. When you create the account you choose whether they see yours too.\n\nThe invite expires in ${INVITE_TTL_DAYS} days. If you do not know this person, ignore this message.`,
   };
 }
 
@@ -111,6 +111,6 @@ export function friendJoinedMail(to: string, name: string, appUrl: string): Mail
   return {
     to,
     subject: 'Your friend joined Birdbrain',
-    text: `${name} accepted your invite and Sabih approved their account, so you are now friends on Sabih’s Birdbrain.\n\nManage what you share with each friend on My account: ${appUrl}/#/account`,
+    text: `${name} accepted your invite, so you are now friends on Sabih’s Birdbrain.\n\nManage what you share with each friend on My account: ${appUrl}/#/account`,
   };
 }

@@ -40,7 +40,7 @@ struct HelpView: View {
             Group {
                 Section("How it works") {
                     para("Your iPhone cuts sound into overlapping 3 s windows and BirdNET (Cornell Lab of Ornithology, Chemnitz University of Technology) identifies each one on the phone with BirdNET+ V3.0. The model is in the app, so identifying works without a connection. A second small model uses your location and the week to hold back unlikely species (“Not usual here”).")
-                    para("Nothing is uploaded: sound and sightings stay on this phone. Recordings are saved as 16-bit WAV at 48 kHz.")
+                    para("Sound, recordings and the places of your sightings are never uploaded; they stay on this phone. Recordings are saved as 16-bit WAV at 48 kHz.")
                     para("Map › Places groups sightings into areas about 1 km across (a sighting joins an area within 1 km of its centre, or starts one). Their names, and the town on Listen, come from Apple Maps, which is sent only the rounded point (about 100 m for a place, about 1 km for the town). Names are kept for 180 days.")
                     para("In Sightings › Species, ✓ marks birds you’ve spotted and “Spotted by me” lists them. Members see each bird’s clip on its page. Signed-in members see the same ticks on all their devices: only each bird’s name and last day go to the server for that.")
                 }
@@ -58,9 +58,9 @@ struct HelpView: View {
                     point("Keeping your data.", "Deleting the app deletes its recordings and sightings. Export what you want to keep (Settings › Storage and export).")
                 }
                 Section("Friends (members)") {
-                    para("In Settings › Account › My account you set a display name, change your password, and in Friends and sharing invite friends by email, answer invites and choose who sees your list. Members accept there; others get a sign-up link, become friends once Sabih approves them, and choose then whether to share back. 10 invites a day, valid 30 days.")
-                    para("Sharing is off until you turn it on. Then only each species’ name and the day you last spotted it are uploaded: no times, places, recordings or counts. Friends see “Spotted by …” on Species and on each species page.")
-                    para("Turning sharing off, or deleting your account, removes it from the server at once. Recordings stay on this phone until you delete them (Settings › Storage and export).")
+                    para("In Settings › Account › My account you set a display name, change your password, and in Friends and sharing invite friends by email, answer invites and choose who sees your list. Members accept there; others get a sign-up link, become friends once they confirm their email, and choose then whether to share back. 10 invites a day, valid 30 days.")
+                    para("With an account, your bird list (each bird’s name and the day you last spotted it) is kept on the server, so your devices match: no times, places, recordings or counts. Friends see it only if you turn sharing on, as “Spotted by …” on Species and on each species page.")
+                    para("Turning sharing off hides it from friends at once; deleting your account removes it from the server. Recordings stay on this phone until you delete them (Settings › Storage and export).")
                     para("“Block or report”, under a friend or an invite, ends it and stops new invites both ways. They aren’t told. A report also goes to Sabih.")
                 }
                 Section("Ask about this bird (members)") {

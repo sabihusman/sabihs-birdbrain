@@ -62,7 +62,7 @@ struct WhatsNewCards: View {
                 VStack(spacing: 8) {
                     Button("Create free account") { close(.signUp) }.buttonStyle(PrimaryButtonStyle())
                     Button("Sign in") { close(.signIn) }.font(.headline)
-                    Text("Free, no ads. Sabih approves new accounts, so it can take a little while. Listening never needs an account.")
+                    Text("No ads. An account is ready as soon as you confirm your email. Listening never needs one.")
                         .font(.footnote).foregroundStyle(palette.muted).multilineTextAlignment(.center)
                 }
             } else {

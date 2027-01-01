@@ -26,7 +26,7 @@ nonisolated enum Welcome {
     static let start = "Start identifying"
     static let signIn = "Sign in"
     static let signUp = "Create account"
-    static let fine = "Free, no ads. New accounts are approved by Sabih, so signup can take a little while; listening never waits for it."
+    static let fine = "No ads. An account is optional, and ready as soon as you confirm your email."
     /// The bundled photo and its credit, as the licence asks (CC BY-SA 4.0).
     static let photoAlt = "A song thrush standing on a mossy stump"
     static let credit = "Song thrush: Dion Art, CC BY-SA 4.0"

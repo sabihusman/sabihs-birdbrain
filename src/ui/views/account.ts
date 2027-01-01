@@ -328,7 +328,7 @@ export function accountSection(ctx: ViewContext, mode: AccountMode = 'card'): { 
     el(
       'div',
       { class: 'stack' },
-      el('p', { class: 'small' }, 'Optional. Adds Ask about this bird and sharing with friends. Sabih approves each account.'),
+      el('p', { class: 'small' }, 'Optional. Adds Ask about this bird and sharing with friends. It’s ready as soon as you confirm your email.'),
       el('div', { class: 'row' }, el('a', { class: 'btn primary', href: '#/signin', 'data-testid': 'account-signin' }, 'Sign in'), el('a', { class: 'btn', href: '#/signup', 'data-testid': 'account-signup' }, 'Create account')),
       // One line here; the full "What we store" is once, at the end of Settings (UI/UX audit finding 10).
       el('p', { class: 'small muted', 'data-testid': 'signup-privacy' }, SIGN_UP_PRIVACY_LINE),

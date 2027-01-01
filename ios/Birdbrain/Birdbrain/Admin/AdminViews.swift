@@ -17,7 +17,7 @@ struct UserManagementView: View {
         List {
             Group {
                 Section {
-                    Text("New accounts wait here for approval. Reject or disable signs them out.")
+                    Text("New accounts are let in once their email is confirmed. Disable signs someone out and keeps them out; after Delete they could sign up again.")
                         .font(.footnote).foregroundStyle(palette.muted)
                     Text(status).font(.footnote).foregroundStyle(palette.muted)
                     if let notice { Text(notice).font(.subheadline) }

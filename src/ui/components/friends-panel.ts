@@ -16,7 +16,7 @@ import { switchRow } from './rows';
 export function shareStatusText(enabled: boolean, lastError: string | null): string {
   // The list itself is kept for the account either way (DECISIONS.md #139); the switch is who sees it.
   if (lastError) return `${enabled ? 'Sharing is on' : 'Sharing is off'}, but the last update of your bird list failed (${lastError}). Retrying soon.`;
-  if (!enabled) return 'Sharing is off. Friends don’t see your list.';
+  if (!enabled) return 'Sharing is off. Friends don’t see your list. Birdbrain keeps a copy for your account.';
   return 'Sharing is on. Updated after each sighting, from all your devices.';
 }
 
@@ -189,7 +189,7 @@ export function friendsPanel(ctx: ViewContext): { el: HTMLElement; consent: HTML
   const shareNote = el('p', { class: 'small muted', 'data-testid': 'invite-share-note' }, inviteShareNote(ctx.sharing.enabled));
   const email = el('input', { type: 'email', autocomplete: 'off', placeholder: 'Friend’s email', required: true, 'aria-label': 'Friend’s email', 'data-testid': 'invite-email' });
   const send = el('button', { class: 'btn small', type: 'submit', 'data-testid': 'invite-send' }, 'Send invite');
-  const inviteForm = el('form', { class: 'stack' }, el('h3', null, 'Add a friend'), el('div', { class: 'row' }, el('div', { class: 'field', style: 'flex:1;margin:0' }, email), send), shareNote, el('p', { class: 'small muted' }, 'Members accept on My account. Others get a sign-up link; you’re friends once Sabih approves them. Friends see your name, never your email. 10 invites a day, valid 30 days.'));
+  const inviteForm = el('form', { class: 'stack' }, el('h3', null, 'Add a friend'), el('div', { class: 'row' }, el('div', { class: 'field', style: 'flex:1;margin:0' }, email), send), shareNote, el('p', { class: 'small muted' }, 'Members accept on My account. Others get a sign-up link; you’re friends once they confirm their email. Friends see your name, never your email. 10 invites a day, valid 30 days.'));
   inviteForm.addEventListener('submit', (e) => {
     e.preventDefault();
     if (!inviteForm.reportValidity()) return;
