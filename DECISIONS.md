@@ -6071,3 +6071,15 @@ does not start it again); `TrialSheet.swift` is the page: free trial, days left 
 - Until both products exist in App Store Connect the page says the App Store can't be reached and nobody can start listening, so a build with
   this must not go out before them.
 Tests: `TrialTests` (made-up store, and Apple's test store through `Birdbrain.storekit`). Pictures: `-birdbrain.debugShot trial-new|trial-days|trial-ended`.
+
+## 251. Listen says less (web app and iPhone)
+
+Jan 2, 2027. A tester: Listen has too much text that people won't understand. Two changes, the same in both apps.
+- The card with the live views ("How BirdNET decides" on the iPhone, "See the sound" on the web) keeps only the pictures, the birds' colours and
+  its ⓘ captions. Gone from it: the "Microphone › 48 kHz › …" line, the windows count, the model's time, the microphone's rate, the location
+  filter's week, "Your minimum", "Results are guesses…" and "The steps in words ›". On the web those were the lit step chips (#57) and the
+  "How BirdNET decides ›" link, which Focus showed too. The iPhone's "Start listening to see…" stays, only while the card has nothing to draw.
+- The status line says "Only birds it’s fairly sure of" in place of "Only matches 60% or more" (#108). It carries no number, so it reads the same whatever
+  the minimum is; the number stays in Settings (Detection on the web, Identification on the iPhone).
+The steps in words stay on Help (Settings › How it works); the web app's are now `src/ui/pipeline-steps.ts`. The credit line under the card stays.
+Tests: `status-line.test.ts`, `StatusLineTests`, and the e2e layout tests.

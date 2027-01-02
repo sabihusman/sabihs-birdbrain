@@ -6,7 +6,7 @@ import Testing
 /// from scripts/export-ios-fixtures.mts; src/app/status-line.ts, #108, #184).
 struct StatusLineTests {
     struct Web: Decodable {
-        struct Line: Decodable { let hasLocation: Bool, place: String?, threshold: Float, month: Int, text: String, link: String? }
+        struct Line: Decodable { let hasLocation: Bool, place: String?, month: Int, text: String, link: String? }
         struct Cell: Decodable { let inLat: Double, inLon: Double, key: String, lat: Double, lon: Double }
         let link: String
         let lines: [Line]
@@ -25,7 +25,7 @@ struct StatusLineTests {
         #expect(StatusLine.noLocationLink == web.link)
         for l in web.lines {
             let now = calendar.date(from: DateComponents(year: 2026, month: l.month, day: 15, hour: 12))!
-            let ours = StatusLine.text(hasLocation: l.hasLocation, place: l.place, threshold: l.threshold, now: now, calendar: calendar)
+            let ours = StatusLine.text(hasLocation: l.hasLocation, place: l.place, now: now, calendar: calendar)
             #expect(ours.text == l.text)
             #expect(ours.link == l.link)
         }

@@ -49,10 +49,6 @@ final class ListenModel {
 
     /// 0–1, for the meter: the level on a -60…0 dBFS scale, smoothed.
     private(set) var meter: Double = 0
-    private(set) var windowCount = 0
-    /// Windows that arrived while the model was still busy with the one before (the web app skips them too, #6).
-    private(set) var skipped = 0
-    private(set) var inputRate: Double?
     /// When this stretch of listening began (a pause ends a stretch; Start after a pause begins a new one).
     private(set) var startedAt: Date?
     /// Seconds listened in earlier stretches of this session, before a pause.
@@ -145,7 +141,6 @@ final class ListenModel {
     private var modelQueue: DispatchQueue { host.queue }
     private var classifier: (any BirdClassifier)? { host.classifier }
     /// The model's name once loaded ("BirdNET+ V3.0", as the web app for accounts; DECISIONS.md #151).
-    var modelName: String? { host.name }
     /// The loaded model's species (empty until it has loaded): BirdAmp's NEAR YOU list.
     var allSpecies: [Species] { classifier?.species ?? [] }
     private var busy = false
@@ -231,8 +226,6 @@ final class ListenModel {
             try await loadModel()
             // Scores worked out with the other model belong to another list of birds (#216).
             if let scores = locationConfidences, scores.count != allSpecies.count { locationConfidences = nil }
-            windowCount = 0
-            skipped = 0
             current = []
             bestGuess = nil
             lastRanked = []
@@ -435,10 +428,8 @@ final class ListenModel {
     /// `time`: when the window began.
     private func analyse(_ window: Windower.Window, raw: [Float], time: Date) {
         guard let classifier else { return }
-        if busy {
-            skipped += 1
-            return
-        }
+        // The model is still busy with the window before: this one is skipped (the web app skips them too, #6).
+        if busy { return }
         busy = true
         modelQueue.async { [weak self] in
             let start = Date()
@@ -695,12 +686,9 @@ final class ListenModel {
                 if recordingSamples.count >= Self.maxRecordingSeconds * BirdNETAudio.sampleRate { finishRecording(limitReached: true) }
             }
         case .window(let window, let raw):
-            windowCount += 1
             let time = clock.began(end: Double(window.offsetSamples + BirdNETAudio.windowSamples) / Double(BirdNETAudio.sampleRate),
                                    seconds: Double(BirdNETAudio.windowSeconds), now: .now)
             analyse(window, raw: raw, time: time)
-        case .inputRate(let rate):
-            inputRate = rate
         case .interrupted:
             guard state == .listening || state == .interrupted else { return } // stopped meanwhile
             holdAwake(true)

@@ -16,7 +16,7 @@ struct PlacePickingTests {
         #expect(!PlacePicking.isSearchable(" a "))
         #expect(PlacePicking.isSearchable("Ys"))
         // "Near Ithaca" in the status line, as the web app's `pickedName`.
-        #expect(StatusLine.text(hasLocation: true, place: "Ithaca", threshold: 0.6).text.hasPrefix("Near Ithaca · "))
+        #expect(StatusLine.text(hasLocation: true, place: "Ithaca").text.hasPrefix("Near Ithaca · "))
     }
 
     @Test @MainActor func aPickedPlaceIsTheFiltersLocation() {

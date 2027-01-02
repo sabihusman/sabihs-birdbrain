@@ -279,11 +279,10 @@ struct ListenView: View {
 
     // MARK: Status line (#184)
 
-    /// "Near Johnston · December birds · Only matches 60% or more", or no location with a way to turn it on.
+    /// "Near Johnston · December birds · Only birds it’s fairly sure of", or no location with a way to turn it on.
     private var statusLine: some View {
         let line = StatusLine.text(hasLocation: LocationService.shared.filterLocation != nil,
-                                   place: LocationService.shared.picked?.shortName ?? NearTown.shared.name,
-                                   threshold: model.threshold)
+                                   place: LocationService.shared.picked?.shortName ?? NearTown.shared.name)
         return VStack(alignment: .leading, spacing: 4) {
             Text(line.text).font(.footnote).foregroundStyle(palette.muted)
             if let link = line.link {
@@ -577,7 +576,7 @@ struct ListenView: View {
 
     // MARK: Details
 
-    /// The technical details, collapsed, as the web app keeps them behind "How BirdNET decides".
+    /// The live views, collapsed, with no technical lines: the steps in words are in Settings › How it works (#251).
     private func howItWorks(_ geo: GeometryProxy) -> some View {
         DisclosureGroup("How BirdNET decides", isExpanded: $howOpen) {
             if model.isActive || !model.visuals.points.isEmpty {
@@ -586,22 +585,6 @@ struct ListenView: View {
                 Text("Start listening to see the live spectrogram and the 3D view here.")
                     .font(.footnote).foregroundStyle(palette.muted).padding(.top, Metrics.s2)
             }
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Microphone › 48 kHz › 3 s windows › \(model.modelName ?? "BirdNET") › location filter › result")
-                Text("3 s windows: \(model.windowCount), a new one every 1.5 s" + (model.skipped > 0 ? " · \(model.skipped) skipped while busy" : ""))
-                if let seconds = model.lastInferenceSeconds {
-                    Text("\(model.modelName ?? "BirdNET") took \(Int((seconds * 1000).rounded())) ms for the last window")
-                }
-                if let rate = model.inputRate { Text("Microphone: \(Int(rate / 1000)) kHz, converted to 48 kHz") }
-                if let week = model.filterWeek { Text("Location filter: where you are, BirdNET week \(week) of 48") }
-                Text("Results are guesses: always check the confidence.")
-                // The seven steps in words, on the Help page (the web app's "How BirdNET decides ›", #189).
-                NavigationLink { HelpView() } label: { Text("The steps in words ›").font(.footnote.weight(.semibold)) }
-                    .foregroundStyle(palette.accent)
-            }
-            .font(.footnote).foregroundStyle(palette.muted).monospacedDigit()
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.top, Metrics.s2)
         }
         .tint(palette.text)
         .card()

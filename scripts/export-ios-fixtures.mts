@@ -22,7 +22,7 @@
  * labels, with the local list from web-v3-local.json (run export-ios-model-fixtures.mts first; #186). And clips.json:
  * the species clip rules (src/species/clips.ts, clip-layout.ts; #187). And recording-spectrogram.json: the recording
  * page's confidence line, matched-window lines and tap-to-seek (confidence-text.ts, clip-layout.ts; #188). And
- * help.json: the Help page's seven BirdNET steps (pipeline-state.ts; #189).
+ * help.json: the Help page's seven BirdNET steps (pipeline-steps.ts; #189).
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -43,7 +43,7 @@ import { clipFocus, clipRange, clipWindows, shouldReplaceClip, whyWindowFor, win
 import { describeWindows, outlineSpans, WINDOW_MEANING } from '../src/species/clip-layout';
 import { confidenceLine, windowLines } from '../src/ui/confidence-text';
 import { seekSecAt } from '../src/species/clip-layout';
-import { PIPELINE_STAGES } from '../src/ui/viz/pipeline-state';
+import { PIPELINE_STEPS } from '../src/ui/pipeline-steps';
 import { groupIntoAreas, haversine } from '../src/geo/areas';
 import { formatNear } from '../src/geo/geocode';
 import { eclipseEase, eclipseLook } from '../src/ui/components/eclipse-toggle';
@@ -245,11 +245,11 @@ console.log(`species-colors.tsv: ${colorRows.length} names; birdnet-weeks.tsv: $
 // Listen's status line (src/app/status-line.ts, #108; iPhone #184).
 {
   const lines = [];
-  for (const [hasLocation, place, threshold, month] of [
-    [true, 'Johnston', 0.6, 11], [true, null, 0.7, 0], [false, null, 0.6, 5], [true, 'Ithaca', 0.05, 6], [true, 'Berlin', 0.95, 9],
-  ] as Array<[boolean, string | null, number, number]>) {
+  for (const [hasLocation, place, month] of [
+    [true, 'Johnston', 11], [true, null, 0], [false, null, 5], [true, 'Ithaca', 6], [true, 'Berlin', 9],
+  ] as Array<[boolean, string | null, number]>) {
     const now = new Date(2026, month, 15, 12);
-    lines.push({ hasLocation, place, threshold, month: month + 1, ...statusLine({ hasLocation, place, useWeek: true, threshold, now }) });
+    lines.push({ hasLocation, place, month: month + 1, ...statusLine({ hasLocation, place, useWeek: true, now }) });
   }
   const cells = [[41.6005, -93.7241], [41.675, -93.695], [-33.86882, 151.20929], [0.004999, -0.005], [52.52437, 13.41053], [-0.001, 179.996]].map(([lat, lon]) => ({ inLat: lat, inLon: lon, ...nearCell(lat, lon) }));
   writeFileSync(join(out, 'status-line.json'), JSON.stringify({ link: NO_LOCATION_LINK, lines, cells }) + '\n');
@@ -359,6 +359,6 @@ console.log(`species-colors.tsv: ${colorRows.length} names; birdnet-weeks.tsv: $
 // The Help page (src/ui/views/help.ts; iPhone #189): the seven steps.
 {
   // (describeAiServices lives in src/api/ai-services.ts, which needs Vite's import.meta.env: its four cases are tested by hand.)
-  writeFileSync(join(out, 'help.json'), JSON.stringify({ steps: PIPELINE_STAGES.map(({ title, text }) => ({ title, text })) }) + '\n');
-  console.log(`help.json: ${PIPELINE_STAGES.length} steps`);
+  writeFileSync(join(out, 'help.json'), JSON.stringify({ steps: PIPELINE_STEPS.map(({ title, text }) => ({ title, text })) }) + '\n');
+  console.log(`help.json: ${PIPELINE_STEPS.length} steps`);
 }

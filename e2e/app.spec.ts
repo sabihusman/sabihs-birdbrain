@@ -315,7 +315,7 @@ test('tabs, settings and map render', async ({ page }) => {
   await expect(page.getByTestId('threshold-help')).toContainText('Lower catches faint or distant birds but adds false IDs.');
   await page.goto('./#/listen');
   await expect(page.getByTestId('pipeline')).not.toHaveAttribute('open', /.*/);
-  await expect(page.getByTestId('listen-status-line')).toContainText('Only matches 60% or more');
+  await expect(page.getByTestId('listen-status-line')).toContainText('Only birds it’s fairly sure of');
   await page.goto('./#/map');
   await expect(page.getByTestId('map')).toBeVisible();
   await expect(page.locator('.leaflet-control-attribution')).toContainText('OpenStreetMap');
@@ -1289,7 +1289,7 @@ for (const layout of ['consolidated', 'focus'] as const) {
     const start = page.getByTestId('start-stop');
     await expect(start).toBeVisible();
     expect((await start.boundingBox())!.width).toBeGreaterThanOrEqual(120);
-    // "How BirdNET decides" is the one row on Listen and starts closed, with its chip strip.
+    // "See the sound" is the one row on Listen and starts closed.
     // Focus shows no such row (DECISIONS.md #59).
     if (layout === 'focus') await expect(page.getByTestId('pipeline')).toHaveCount(0);
     else await expect(page.getByTestId('pipeline')).not.toHaveAttribute('open', /.*/);
@@ -1316,7 +1316,6 @@ for (const layout of ['consolidated', 'focus'] as const) {
     }
     await page.waitForTimeout(1500);
     if (layout === 'consolidated') {
-      // Live pipeline chips (DECISIONS.md #57): the stages light in order while the mic is on.
       await page.getByTestId('pipeline').getByText('See the sound').click();
       // The header says Listening; the title row has only the title, ⓘ and Hide, and they never overlap (#109).
       await expect(page.getByTestId('model-status')).toContainText('Listening');
@@ -1330,29 +1329,13 @@ for (const layout of ['consolidated', 'focus'] as const) {
         return title.right > info.left && title.left < info.right && title.bottom > info.top && title.top < info.bottom;
       });
       expect(clash, 'ⓘ clear of the title').toBe(false);
-      const chips = page.getByTestId('pipeline-chips');
-      await expect(chips.locator('.pchip.active, .pchip.done')).not.toHaveCount(0, { timeout: 15_000 });
-      // Mic runs before Result, so it is lit (active or done) before Result ever is.
-      await expect(chips.locator('.pchip[data-stage="mic"]')).toHaveClass(/active|done/, { timeout: 15_000 });
+      // Only the live views: no step chips, minimum or explanation lines (DECISIONS.md #251).
+      await expect(page.getByTestId('pipeline').locator('summary')).toHaveText('See the sound');
+      for (const gone of ['›', 'Your minimum', 'How BirdNET decides', 'kHz']) await expect(page.locator('.listen')).not.toContainText(gone, { useInnerText: true });
     }
     await page.getByTestId('stop').click();
     await expect(page.getByTestId('model-status')).toContainText('Model ready');
     await expect(page.getByTestId('listen-status')).toContainText('Stopped.');
-    if (layout === 'consolidated') {
-      // Stopped: every chip plain again.
-      const chips = page.getByTestId('pipeline-chips');
-      await expect(chips.locator('.pchip.active, .pchip.done')).toHaveCount(0);
-      // Reduce motion: no stepping, only a finished window lights Result.
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-      await start.click();
-      await expect(page.getByTestId('model-status')).toContainText('Listening', { timeout: 30_000 });
-      await page.waitForTimeout(4000);
-      for (const stage of ['mic', 'resample', 'window', 'spectrogram', 'network', 'filter']) {
-        await expect(chips.locator(`.pchip[data-stage="${stage}"]`), `${stage} stays plain with reduce motion`).not.toHaveClass(/active|done/);
-      }
-      await page.getByTestId('stop').click();
-      await page.emulateMedia({ reducedMotion: 'no-preference' });
-    }
   });
 }
 
@@ -1405,7 +1388,7 @@ test('Settings rows: the admin delete row is disabled, and the folds fit 320 px 
   await expect(page.getByTestId('pipeline')).toHaveAttribute('open', '');
   await expect(page.getByTestId('see-captions')).toContainText('Dashed box: the 3 s being analysed.');
   await noScroll('pipeline open at 320px');
-  await page.getByTestId('listen-help-link').click();
+  await page.goto('./#/help');
   await expect(page.getByTestId('help-steps')).toContainText('A neural network scores every class it knows');
   await expect(page.getByTestId('help-steps')).toContainText('It can’t separate overlapping calls or count birds.');
   await page.goto('./#/listen');
@@ -2635,6 +2618,18 @@ test('live listening updates the result cards in place, so they do not flicker (
       w.chimeNotes.push(Math.round(this.frequency.value));
       return start.call(this, when);
     };
+    // Every window the model has scored, from the worker's own messages.
+    const counted = window as unknown as { results: number };
+    counted.results = 0;
+    const PlainWorker = window.Worker;
+    window.Worker = class extends PlainWorker {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options);
+        this.addEventListener('message', (e: MessageEvent<{ type?: string }>) => {
+          if (e.data?.type === 'result') counted.results++;
+        });
+      }
+    };
   });
   const page = await context.newPage();
   await page.goto('./#/listen');
@@ -2643,11 +2638,10 @@ test('live listening updates the result cards in place, so they do not flicker (
   await page.getByTestId('pipeline').getByText('See the sound').click();
   await expect(page.locator('.see-views canvas.waveform')).toHaveCount(0);
   await expect(page.locator('.see-views canvas').first()).toHaveAttribute('aria-label', 'Live spectrogram');
-  // The 3D view in the confidence chart's place (DECISIONS.md #213), the chart's legend and "Your minimum" under it.
+  // The 3D view in the confidence chart's place (DECISIONS.md #213), the chart's legend under it.
   await expect(page.getByTestId('field3d')).toBeVisible();
   await expect(page.getByTestId('field3d').locator('canvas')).toHaveAttribute('aria-label', '3D view of the live sound and BirdNET’s top birds');
   await expect(page.locator('.see-views canvas.timeline')).toBeHidden();
-  await expect(page.getByTestId('field3d-min')).toHaveText('Your minimum: 60%');
   await page.getByTestId('start-stop').click();
   await expect(page.getByTestId('stop')).toBeVisible({ timeout: 30_000 });
   // Bring the visuals on screen before the first bird; its card arrives above them. Every frame notes where the
@@ -2682,8 +2676,8 @@ test('live listening updates the result cards in place, so they do not flicker (
   if (await page.getByTestId('field3d-slow').isVisible()) await expect(page.locator('.see-views canvas.timeline')).toBeVisible();
   // And the chime played once: E6 then A6.
   expect(await page.evaluate(() => (window as unknown as { chimeNotes: number[] }).chimeNotes)).toEqual([1319, 1760]);
-  // Mark today's card and count every card the page throws away from now on, and every window that reaches
-  // the Result step (its chip lights up once per window).
+  // Mark today's card and count every card the page throws away from now on, and every window the
+  // model scores.
   await page.evaluate(() => {
     const w = window as unknown as { removedCards: number; marked: Element[]; results: number };
     w.removedCards = 0;
@@ -2692,10 +2686,6 @@ test('live listening updates the result cards in place, so they do not flicker (
     new MutationObserver((records) => {
       for (const r of records) for (const n of r.removedNodes) if (n instanceof Element && (n.matches('.result-wrap') || n.querySelector('.result-wrap'))) w.removedCards++;
     }).observe(document.body, { childList: true, subtree: true });
-    const chip = document.querySelector('.pchip[data-stage="result"]')!;
-    new MutationObserver(() => {
-      if (chip.classList.contains('active')) w.results++;
-    }).observe(chip, { attributes: true, attributeFilter: ['class'] });
   });
   // Several more windows arrive and update the same card.
   await expect.poll(() => page.evaluate(() => (window as unknown as { results: number }).results), { timeout: 60_000 }).toBeGreaterThanOrEqual(3);
@@ -3081,7 +3071,7 @@ test('Listen: one plain status line with the town, in every layout (DECISIONS.md
     await page.goto('./#/listen');
     const line = page.getByTestId('listen-status-line');
     // No location: words, not codes, and a real link to fix it.
-    await expect(line).toContainText('No location · All year · Only matches 60% or more');
+    await expect(line).toContainText('No location · All year · Only birds it’s fairly sure of');
     await expect(page.getByTestId('listen-status-link')).toHaveText('Turn on location to filter for your area ›');
     await expect(page.getByTestId('demo')).toHaveCount(0); // no sample clip (DECISIONS.md #117)
     // It turns location on right here: Settings has no location card any more (DECISIONS.md #144).
@@ -3096,7 +3086,7 @@ test('Listen: one plain status line with the town, in every layout (DECISIONS.md
       localStorage.setItem('birdbrain.settings.v1', JSON.stringify({ ...s, locationMode: 'auto' }));
     });
     await page.reload();
-    await expect(line).toHaveText(`Near Johnston · ${month} birds · Only matches 60% or more`, { timeout: 15_000 });
+    await expect(line).toHaveText(`Near Johnston · ${month} birds · Only birds it’s fairly sure of`, { timeout: 15_000 });
     await expect(page.getByTestId('listen-status-link')).toBeHidden();
     expect(reverse.length).toBeGreaterThanOrEqual(1);
     expect(reverse[0]).toContain('lat=41.670&lon=-93.700');
@@ -3355,7 +3345,7 @@ test('Listen: every link and button before listening is at least 44 px tall, at 
     await context.addInitScript(returningVisitor);
     const page = await context.newPage();
     await page.goto('./#/listen');
-    await expect(page.getByTestId('listen-help-link')).toBeVisible();
+    await expect(page.getByTestId('start-stop')).toBeVisible();
     const short = await page.evaluate(() =>
       [...document.querySelectorAll('main a, main button')]
         .filter((e) => e.getBoundingClientRect().width > 0)
@@ -3367,9 +3357,8 @@ test('Listen: every link and button before listening is at least 44 px tall, at 
   }
 });
 
-test('Help lights no tab: opened from Listen or from Settings › About (DECISIONS.md #114)', async ({ page }) => {
-  await page.goto('./#/listen');
-  await page.getByTestId('listen-help-link').click();
+test('Help lights no tab: opened by its address or from Settings › About (DECISIONS.md #114)', async ({ page }) => {
+  await page.goto('./#/help');
   await expect(page.getByTestId('help-steps')).toBeVisible();
   await expect(page.locator('.tabs a.active')).toHaveCount(0);
   await page.goto('./#/settings');
@@ -3664,7 +3653,7 @@ test('desktop: tabs in the header, two columns on Listen (Consolidated), Focus o
   // A long right column leaves the left blocks where they were.
   const gapBefore = await page.evaluate(() => {
     const r = document.querySelector('[data-testid="ready-block"]')!.getBoundingClientRect();
-    const n = document.querySelector('.listen > .listen-help-link')!.getBoundingClientRect();
+    const n = document.querySelector('.listen > .pipeline-fold')!.getBoundingClientRect();
     return n.top - r.bottom;
   });
   await page.evaluate(() => {
@@ -3676,7 +3665,7 @@ test('desktop: tabs in the header, two columns on Listen (Consolidated), Focus o
   });
   const gapAfter = await page.evaluate(() => {
     const r = document.querySelector('[data-testid="ready-block"]')!.getBoundingClientRect();
-    const n = document.querySelector('.listen > .listen-help-link')!.getBoundingClientRect();
+    const n = document.querySelector('.listen > .pipeline-fold')!.getBoundingClientRect();
     return n.top - r.bottom;
   });
   expect(Math.abs(gapAfter - gapBefore)).toBeLessThan(2);

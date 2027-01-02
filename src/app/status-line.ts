@@ -4,8 +4,9 @@ import type { PlaceLabel } from '../geo/geocode';
 /**
  * Listen's one status line before listening (DECISIONS.md #108), replacing the three pills (a plus code, "Week 41
  * birds", "Min. 60%"): plain words, nothing that looks tappable, the same in every layout.
- *   "Near Johnston · October birds · Only matches 60% or more"
- *   "No location · All year · Only matches 60% or more" + "Turn on location to filter for your area ›"
+ *   "Near Johnston · October birds · Only birds it’s fairly sure of"
+ *   "No location · All year · Only birds it’s fairly sure of" + "Turn on location to filter for your area ›"
+ * No number: testers did not know what "60% or more" meant. It is in Settings › Detection (DECISIONS.md #251).
  */
 export interface StatusLine {
   text: string;
@@ -15,13 +16,13 @@ export interface StatusLine {
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const NO_LOCATION_LINK = 'Turn on location to filter for your area ›';
+const SURE_ENOUGH = 'Only birds it’s fairly sure of';
 
-export function statusLine(opts: { hasLocation: boolean; place: string | null; useWeek: boolean; threshold: number; now: Date }): StatusLine {
-  const min = `Only matches ${Math.round(opts.threshold * 100)}% or more`;
-  if (!opts.hasLocation) return { text: `No location · All year · ${min}`, link: NO_LOCATION_LINK };
+export function statusLine(opts: { hasLocation: boolean; place: string | null; useWeek: boolean; now: Date }): StatusLine {
+  if (!opts.hasLocation) return { text: `No location · All year · ${SURE_ENOUGH}`, link: NO_LOCATION_LINK };
   // The filter uses BirdNET's 48 weeks; the month is only the word for it.
   const season = opts.useWeek ? `${MONTHS[opts.now.getMonth()]} birds` : 'All-year birds';
-  return { text: `${opts.place ? `Near ${opts.place}` : 'Your area'} · ${season} · ${min}`, link: null };
+  return { text: `${opts.place ? `Near ${opts.place}` : 'Your area'} · ${season} · ${SURE_ENOUGH}`, link: null };
 }
 
 /**

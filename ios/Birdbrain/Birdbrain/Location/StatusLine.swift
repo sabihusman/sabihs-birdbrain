@@ -4,18 +4,19 @@ import MapKit
 import Observation
 
 /// Listen's one status line before listening (DECISIONS.md #108, #184), as the web app's `src/app/status-line.ts`:
-///   "Near Johnston · December birds · Only matches 60% or more"
-///   "No location · All year · Only matches 60% or more" + "Turn on location to filter for your area ›"
+///   "Near Johnston · December birds · Only birds it’s fairly sure of"
+///   "No location · All year · Only birds it’s fairly sure of" + "Turn on location to filter for your area ›"
 /// The iPhone always filters by BirdNET's week, so the month is always named; the month is only the word for it.
+/// No number: testers did not know what "60% or more" meant. It is in Settings › Identification (#251).
 nonisolated enum StatusLine {
     static let noLocationLink = "Turn on location to filter for your area ›"
+    static let sureEnough = "Only birds it’s fairly sure of"
 
-    static func text(hasLocation: Bool, place: String?, threshold: Float, now: Date = .now, calendar: Calendar = .current)
+    static func text(hasLocation: Bool, place: String?, now: Date = .now, calendar: Calendar = .current)
         -> (text: String, link: String?) {
-        let min = "Only matches \(Int((Double(threshold) * 100 + 0.5).rounded(.down)))% or more"
-        guard hasLocation else { return ("No location · All year · \(min)", noLocationLink) }
+        guard hasLocation else { return ("No location · All year · \(sureEnough)", noLocationLink) }
         let month = calendar.monthSymbols[calendar.component(.month, from: now) - 1]
-        return ("\(place.map { "Near \($0)" } ?? "Your area") · \(month) birds · \(min)", nil)
+        return ("\(place.map { "Near \($0)" } ?? "Your area") · \(month) birds · \(sureEnough)", nil)
     }
 
     /// The point the town is looked up for: the position rounded to 2 decimals (about 1 km), so the answer is kept per
