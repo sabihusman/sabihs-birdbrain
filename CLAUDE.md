@@ -50,6 +50,8 @@ Key modules:
   `track.getSettings()` into the "Voice processing" status; `highpass.ts`,
   `conditions.ts`, `ring-buffer.ts` hold the filter, the indicator thresholds
   and the raw sample ring (see DECISIONS.md #24–26).
+- Listen says little on purpose (DECISIONS.md #251): "See the sound" ("How BirdNET decides" on the iPhone) holds only the live views, and the status
+  line has no number; the steps in words are `src/ui/pipeline-steps.ts`, shown on Help only.
 - Listen layouts: Consolidated, Focus (first-run default) and, for members, BirdAmp. Bottom dock was switched off on
   Nov 21 (DECISIONS.md #130): `migrate()` in `src/app/settings.ts` turns a saved `dock` into Consolidated; the
   `listen-dock` bar that remains is Focus's Start bar.
@@ -315,7 +317,7 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               Admin: Admin/ (User management from Settings › Account › Manage users, Ask costs, Usage;
                               server tests live under ServerTests, serialized, FakeServer registered for the whole run; #163).
                               Live visuals: Viz/ (VizMath ports colormap.ts / autoscale.ts with vDSP; LiveVisuals keeps the
-                              waveform, spectrogram, timeline; shown under "How BirdNET decides"; #164).
+                              waveform, spectrogram, timeline; shown alone under "How BirdNET decides"; #164, #251).
                               3D view: Viz3D/ (Scene3D builds a web of glowing strips and lights from the spectrum and the
                               top birds' boxes, Renderer3D draws with Metal, shaders compiled from source; #165, #169, #170).
                               While the visuals are open Listen scrolls by the height a new bird card adds, so they hold still.

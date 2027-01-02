@@ -19,7 +19,6 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
         /// A window for the model (low-cut) and the same 3 s of raw sound, for saving (the web app saves raw audio).
         case window(Windower.Window, raw: [Float])
         /// The hardware's own rate (before conversion to 48 kHz), each time capture (re)starts.
-        case inputRate(Double)
         /// A call, Siri or an alarm took the microphone.
         case interrupted
         case resumed
@@ -91,7 +90,6 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
                 guard !clip.isEmpty else { throw CaptureError.noMicrophone }
                 windower.reset(); rawWindower.reset(); lowCut.reset()
                 running = true
-                onEvent?(.inputRate(Double(BirdNETAudio.sampleRate)))
                 var at = 0
                 let timer = DispatchSource.makeTimerSource(queue: queue)
                 timer.schedule(deadline: .now(), repeating: .milliseconds(85)) // 4,080 samples every 85 ms = 48 kHz
@@ -163,7 +161,6 @@ nonisolated final class MicrophoneCapture: @unchecked Sendable {
         }
         engine.prepare()
         try engine.start()
-        onEvent?(.inputRate(format.sampleRate))
     }
 
     private func process(_ buffer: AVAudioPCMBuffer) {

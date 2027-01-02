@@ -5,9 +5,9 @@ const oct = new Date(2026, 9, 31);
 
 describe('Listen status line (DECISIONS.md #108)', () => {
   it('says where, which season and the minimum in words, no codes', () => {
-    expect(statusLine({ hasLocation: true, place: 'Johnston', useWeek: true, threshold: 0.7, now: oct })).toEqual({ text: 'Near Johnston · October birds · Only matches 70% or more', link: null });
-    expect(statusLine({ hasLocation: true, place: null, useWeek: false, threshold: 0.55, now: oct }).text).toBe('Your area · All-year birds · Only matches 55% or more');
-    expect(statusLine({ hasLocation: false, place: 'Johnston', useWeek: true, threshold: 0.7, now: oct })).toEqual({ text: 'No location · All year · Only matches 70% or more', link: NO_LOCATION_LINK });
+    expect(statusLine({ hasLocation: true, place: 'Johnston', useWeek: true, now: oct })).toEqual({ text: 'Near Johnston · October birds · Only birds it’s fairly sure of', link: null });
+    expect(statusLine({ hasLocation: true, place: null, useWeek: false, now: oct }).text).toBe('Your area · All-year birds · Only birds it’s fairly sure of');
+    expect(statusLine({ hasLocation: false, place: 'Johnston', useWeek: true, now: oct })).toEqual({ text: 'No location · All year · Only birds it’s fairly sure of', link: NO_LOCATION_LINK });
   });
 
   it('names the town from a reverse-geocoded label or a picked place', () => {

@@ -12,6 +12,7 @@ import type { View, ViewContext } from '../app';
 import { resultCard, type ResultCardHandle } from '../components/result-card';
 import { keyedPool, syncChildren } from '../keyed';
 import { layoutBubble } from '../components/layout-bubble';
+import { disclosure } from '../components/disclosure';
 import { birdnetCredit, setBirdnetCredit } from '../components/source-credit';
 import { speciesChip } from '../components/species-chip';
 import { MODEL_SIZE_MB, welcomeCard } from '../components/welcome';
@@ -21,7 +22,6 @@ import { hrefFor } from '../router';
 import { describeModelProgress } from '../model-progress';
 import { listenStatus, pillRepeatsTitle, type ListenStatus } from '../status';
 import { micHelp } from '../mic-help';
-import { PipelineView } from '../viz/pipeline';
 import { SpectrogramView } from '../viz/spectrogram';
 import { TimelineView, type TimelinePoint } from '../viz/timeline';
 import { WaveformView } from '../viz/waveform';
@@ -34,7 +34,7 @@ import { flipButton, showFlipHint } from '../flip';
 import { audienceOf } from '../../app/whats-new';
 import { openWhatsNewCards, whatsNewStrip } from '../components/whats-new';
 
-/** "How BirdNET decides" stays open for the session once opened (DESIGN_GUIDE.md §5, §6). */
+/** "See the sound" stays open for the session once opened (DESIGN_GUIDE.md §5, §6). */
 let howItWorksOpen = false;
 /** Candidates at or above this but below the threshold count as "more sounds below your minimum". */
 const LOW_FLOOR = 0.1;
@@ -131,7 +131,7 @@ export function listenView(ctx: ViewContext): View {
   const renderStatusLine = () => {
     const l = controller.location.get();
     const s = settings.get();
-    const line = statusLine({ hasLocation: !!l.location, place: nearPlace, useWeek: s.useWeek, threshold: s.threshold, now: new Date() });
+    const line = statusLine({ hasLocation: !!l.location, place: nearPlace, useWeek: s.useWeek, now: new Date() });
     statusText.textContent = line.text;
     statusLink.textContent = line.link ?? '';
     statusLink.hidden = !line.link;
@@ -211,11 +211,10 @@ export function listenView(ctx: ViewContext): View {
   // The live views stack without their captions, so all of them fit on a phone; the captions open from
   // the ⓘ on the title row (DECISIONS.md #109).
   // The 3D view takes the confidence chart's place, as on the iPhone (DECISIONS.md #213); the chart's legend stays
-  // under it with "Your minimum". Built the first time the visuals open; a phone with no WebGL, or one that draws it
+  // under it. Built the first time the visuals open; a phone with no WebGL, or one that draws it
   // too slowly, keeps the chart.
   const captionChart = el('p', null, el('strong', null, 'Confidence'), ': per bird over time. Dashed line: your minimum.');
   const caption3d = el('p', { hidden: true, 'data-testid': 'field3d-caption' }, el('strong', null, '3D view'), ': each point is a band of the live sound, low notes at the bottom. Each box is a bird BirdNET is weighing, larger and higher the surer it is. Drag to turn it.');
-  const minLine = el('p', { class: 'small muted field3d-min', hidden: true, 'data-testid': 'field3d-min' }, '');
   const slowNote = el('p', { class: 'small muted', hidden: true, 'data-testid': 'field3d-slow' }, 'Showing the chart: this phone drew the 3D view too slowly.');
   const sessionStore = (() => {
     try {
@@ -232,8 +231,6 @@ export function listenView(ctx: ViewContext): View {
     timelineCanvas.hidden = on && layout !== 'birdamp';
     caption3d.hidden = !on;
     captionChart.hidden = on;
-    minLine.hidden = !on;
-    minLine.textContent = `Your minimum: ${Math.round(settings.get().threshold * 100)}%`;
   };
   const ensureField = () => {
     if (field || fieldOff) return;
@@ -261,11 +258,9 @@ export function listenView(ctx: ViewContext): View {
   const captions = el(
     'div',
     { class: 'see-captions small muted', id: 'see-captions', hidden: true, 'data-testid': 'see-captions' },
-    el('p', null, el('strong', null, 'Steps'), ': where the sound is now, from the mic to the result.'),
     el('p', null, el('strong', null, 'Spectrogram'), ': auto-scaled, close to what BirdNET sees. Dashed box: the 3 s being analysed.'),
     captionChart,
     caption3d,
-    el('a', { href: '#/help', 'data-testid': 'see-help-link' }, 'How BirdNET decides ›'),
   );
   const infoBtn = el('button', { class: 'see-info', type: 'button', 'aria-label': 'What am I seeing?', 'aria-expanded': 'false', 'aria-controls': 'see-captions', 'data-testid': 'see-info' }, 'ⓘ');
   infoBtn.addEventListener('click', () => {
@@ -273,13 +268,15 @@ export function listenView(ctx: ViewContext): View {
     infoBtn.setAttribute('aria-expanded', String(!captions.hidden));
   });
   // No waveform on Listen, as on the iPhone (DECISIONS.md #212): the spectrogram comes first. BirdAmp keeps it as its oscilloscope.
-  const liveViews: HTMLElement = el('div', { class: 'stack see-views' }, specBox, timelineCanvas, legend, minLine, slowNote, captions);
-  // One row on the Listen screen, as in the layout spec: the chips in its summary, the live
-  // views and the steps inside. The old separate "How it works" row is gone.
-  const pipeline = new PipelineView({ open: howItWorksOpen, onToggle: (open) => (howItWorksOpen = open), lead: liveViews, info: infoBtn });
-  const how = pipeline.el;
-  // The 1–7 steps moved to the help page (DECISIONS.md #109); Listen keeps one quiet link to them.
-  const helpLink = el('p', { class: 'small listen-help-link' }, el('a', { href: '#/help', 'data-testid': 'listen-help-link' }, 'How BirdNET decides ›'));
+  const liveViews: HTMLElement = el('div', { class: 'stack see-views' }, specBox, timelineCanvas, legend, slowNote, captions);
+  // One row on the Listen screen: the live views alone, no step chips and no link to the steps, which are on the help
+  // page (Settings › How it works, DECISIONS.md #251). The ⓘ sits on the title row (placed there by CSS) but lives in
+  // the body, so tapping it never opens or closes the section.
+  const how = disclosure(
+    { title: 'See the sound', className: 'pipeline-fold', testId: 'pipeline', open: howItWorksOpen, onToggle: (open) => (howItWorksOpen = open) },
+    infoBtn,
+    liveViews,
+  );
   how.addEventListener('toggle', () => {
     if (how.open) howItWorksOpen = true;
     dirty = true;
@@ -389,14 +386,14 @@ export function listenView(ctx: ViewContext): View {
       focusBlock.prepend(banner);
       moreList.appendChild(resultsList);
       focusBlock.appendChild(notUsualBox);
-      root.replaceChildren(readyBlock, focusBlock, helpLink, credit, panel, dock, bubble.el);
+      root.replaceChildren(readyBlock, focusBlock, credit, panel, dock, bubble.el);
     } else {
       resultsBlock.prepend(resultsList);
       panel.insertBefore(banner, panel.lastElementChild);
       lowLine.after(notUsualBox);
       // The result cards under the panel are the list (DECISIONS.md #109).
       side.replaceChildren(resultsBlock);
-      root.replaceChildren(readyBlock, panel, side, how, helpLink, credit, bubble.el);
+      root.replaceChildren(readyBlock, panel, side, how, credit, bubble.el);
     }
     if (wnStrip) root.prepend(wnStrip);
   };
@@ -466,8 +463,6 @@ export function listenView(ctx: ViewContext): View {
     setHidden(bubble.el, bubbleOff);
     root.classList.toggle('has-layout-bubble', !bubbleOff);
     if (bubbleOff) bubble.close();
-    // The pipeline chips only animate while the mic is on (DESIGN_GUIDE.md §7).
-    pipeline.setListening(st.status === 'listening');
     setHidden(modelBar, st.status !== 'loading');
     setHidden(modelText, st.status !== 'loading');
     setHidden(micSteps, st.status !== 'mic-blocked');
@@ -569,7 +564,6 @@ export function listenView(ctx: ViewContext): View {
     setHidden(lowLine, low === 0);
     setHidden(resultsEmpty, controller.getSessionHits().length > 0 || showLow);
     timeline.setThreshold(s.threshold);
-    minLine.textContent = `Your minimum: ${Math.round(s.threshold * 100)}%`;
     dirty = true;
   };
 
@@ -704,7 +698,6 @@ export function listenView(ctx: ViewContext): View {
       await controller.startListening();
       renderConditions(null);
       status.textContent = `Listening at ${controller.engine.contextSampleRate ?? '?'} Hz${controller.engine.contextSampleRate !== 48000 ? ' (resampling to 48 kHz)' : ''}`;
-      pipeline.setResampling(controller.engine.contextSampleRate !== 48000);
       // Once per listen, not on BirdAmp's carry-on after Pause; after the panel has been laid out.
       if (fresh && !disposed) requestAnimationFrame(() => requestAnimationFrame(() => !disposed && controller.listening && offerFlipHint()));
     } catch {
@@ -808,7 +801,6 @@ export function listenView(ctx: ViewContext): View {
       conditionsText = a ? a.title : null;
       renderConditions(a);
     }),
-    controller.on('stage', (s) => pipeline.pulse(s)),
     controller.on('model', (s) => {
       renderModelProgress(s);
       renderState();
@@ -905,7 +897,6 @@ export function listenView(ctx: ViewContext): View {
       cancelAnimationFrame(raf);
       for (const u of subs) u();
       resultCards.clear();
-      pipeline.dispose();
       bubble.dispose();
       amp?.dispose();
       field?.dispose();

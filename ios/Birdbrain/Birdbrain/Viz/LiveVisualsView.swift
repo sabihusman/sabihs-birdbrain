@@ -25,7 +25,6 @@ struct LiveVisualsView: View {
                 .frame(height: 320)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
             legend
-            Text("Your minimum: \(Int((threshold * 100).rounded()))%").font(.caption).foregroundStyle(palette.muted)
             if showCaptions {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("**Spectrogram**: auto-scaled, close to what BirdNET sees. Dashed box: the 3 s being analysed.")

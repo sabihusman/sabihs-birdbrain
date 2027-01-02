@@ -111,7 +111,7 @@ There are two themes. **Dark is the default**, whatever the phone's own light/da
 
 **Species ID card (members).** Most recent sighting: Plus Code and coordinates, each with a copy button; "Open in Google Maps"; a mini map; the saved clip. Tapping it opens the sighting history (list + map, pins/heat toggle).
 
-**"How BirdNET decides" section.** The one collapsed row on Listen, with the chip strip in its summary (Mic › Resample › Window › Spectrogram › Network › Location › Result). Opening it shows the live waveform, spectrogram and confidence timeline, then the numbered steps, ending with the limits note. It stays open for the session once opened. There is no separate "How it works" row.
+**"See the sound" section ("How BirdNET decides" on the iPhone).** The one collapsed row on Listen. Opening it shows the live spectrogram and the 3D view (or the confidence chart) with the birds' colours, and nothing else: no steps, counts, filter or minimum lines (DECISIONS.md #251). Captions open from its ⓘ. It stays open for the session once opened. The steps in words are on the Help page.
 
 **Buttons.**
 - **Primary:** accent fill, at most one per card.
@@ -144,11 +144,11 @@ running (DECISIONS.md #59).
 
 1. **Consolidated (default).** Everything in one scrolling column. No dock.
    - **Ready:** title, short hint, the round mic button in the middle, context chips, then the
-     collapsed "How BirdNET decides" row.
+     collapsed "See the sound" row.
    - **Listening:** the listening panel at the top of the content (timer, "screen stays on",
      level meter, conditions, full-width Stop), the grouped bird cards below it, newest first,
-     then "How BirdNET decides" with its chips lighting up.
-2. **Focus mode.** One thing on screen at a time: no lists, no chips, no "How BirdNET decides"
+     then "See the sound".
+2. **Focus mode.** One thing on screen at a time: no lists, no chips, no "See the sound"
    row (DECISIONS.md #83).
    - **Introduction:** an extra-large mic button, the hint, and "Last bird: <name> · <time>" when
      there is one. Shown once per browsing session and day, until the first start.

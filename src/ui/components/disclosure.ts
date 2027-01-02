@@ -13,8 +13,6 @@ export interface DisclosureOptions {
   title: string;
   /** One muted line next to the title, closed and open (optional). */
   summary?: string;
-  /** Extra nodes inside the summary row, such as the pipeline chip strip. */
-  summaryExtra?: HTMLElement | null;
   open?: boolean;
   testId?: string;
   /** Extra class on the `<details>` element. */
@@ -27,7 +25,7 @@ export function disclosure(opts: DisclosureOptions, ...children: Array<Node | st
   const details = el(
     'details',
     { class: `fold ${opts.className ?? ''}`.trim(), 'data-testid': opts.testId, open: opts.open ?? false },
-    el('summary', null, head, opts.summaryExtra ?? null),
+    el('summary', null, head),
     el('div', { class: 'stack fold-body' }, ...children),
   );
   if (opts.onToggle) details.addEventListener('toggle', () => opts.onToggle?.(details.open));
