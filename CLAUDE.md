@@ -319,9 +319,11 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               3D view: Viz3D/ (Scene3D builds a web of glowing strips and lights from the spectrum and the
                               top birds' boxes, Renderer3D draws with Metal, shaders compiled from source; #165, #169, #170).
                               While the visuals are open Listen scrolls by the height a new bird card adds, so they hold still.
-                              Layouts: Listen/ListenLayout.swift (Tree, the default; Focus; members' BirdAmp; Consolidated is off on the iPhone, #223; "Layout: …" button
+                              Layouts: Listen/ListenLayout.swift (Tree, the default; Focus; BirdAmp for the admin only, #249; Consolidated is off on the iPhone, #223; "Layout: …" button
                               and sheet, Settings), Listen/BirdAmpView.swift + BirdAmpParts.swift (Winamp windows, pause;
                               `-birdbrain.debugBirdAmp YES` in debug builds offers it without an account; DECISIONS.md #172).
+                              Free trial and purchase: Purchase/ (7 days of listening, then one StoreKit purchase; `ListenModel.mayListen` asks it
+                              before every listen; the two products must exist in App Store Connect; #250).
                               Tree layout: Listen/TreeOfVoices.swift (which birds are expected and where they sit),
                               TreeOfVoicesView.swift (the scene), BirdArt.swift (outlines and `Plumage.painted`, under
                               V3.0's scientific names); ListenModel.expected / prepareExpected (#216).

@@ -11,11 +11,11 @@ struct LayoutPage: View {
     @Environment(\.palette) private var palette
 
     var body: some View {
-        let approved = ListenLayout.memberAccess(account)
-        let chosen = ListenLayout.effective(settings.listenLayout, approved: approved)
+        let admin = ListenLayout.birdAmpAccess(account)
+        let chosen = ListenLayout.effective(settings.listenLayout, admin: admin)
         SettingsPage("Listen screen") {
             Section {
-                ForEach(ListenLayout.offered(approved: approved)) { option in
+                ForEach(ListenLayout.offered(admin: admin)) { option in
                     Button { settings.listenLayout = option } label: {
                         HStack(spacing: 16) {
                             LayoutArt(layout: option, width: 44)
@@ -31,8 +31,6 @@ struct LayoutPage: View {
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(option == chosen ? .isSelected : [])
                 }
-            } footer: {
-                if !approved { Text("With an account you can also pick BirdAmp, a Winamp-style player.") }
             }
         }
     }

@@ -9,7 +9,7 @@ import SwiftUI
 ///   listening panel).
 /// - Tree (first run; the iPhone's own, #216): the tree of voices, today's birds in colour among the pale ones to expect, the
 ///   controls above the tab bar as in Focus, everything else under the tree.
-/// - BirdAmp (approved members): the Winamp-style player, confidence window and playlist (`BirdAmpView`).
+/// - BirdAmp (the admin, #249): the Winamp-style player, confidence window and playlist (`BirdAmpView`).
 struct ListenView: View {
     let model: ListenModel
     @State private var showNotUsual = false
@@ -48,7 +48,7 @@ struct ListenView: View {
     /// The town search, from the status line (#190).
     @State private var pickingPlace = false
 
-    private var layout: ListenLayout { .effective(settings.listenLayout, approved: ListenLayout.memberAccess(account)) }
+    private var layout: ListenLayout { .effective(settings.listenLayout, admin: ListenLayout.birdAmpAccess(account)) }
     private var chosenLayout: Binding<ListenLayout> {
         Binding(get: { layout }, set: { settings.listenLayout = $0 })
     }
@@ -149,7 +149,7 @@ struct ListenView: View {
     private func newDay() { today = Calendar.current.startOfDay(for: .now) }
 
     private var layoutButton: some View {
-        LayoutButton(layout: layout, approved: ListenLayout.memberAccess(account), chosen: chosenLayout)
+        LayoutButton(layout: layout, admin: ListenLayout.birdAmpAccess(account), chosen: chosenLayout)
     }
 
     /// The tree and Focus: one scrolling page.

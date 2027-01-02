@@ -6,6 +6,7 @@ import SwiftUI
 struct SettingsView: View {
     @Bindable var settings: AppSettings = .shared
     var account: Account = .shared
+    var pass: TrialPass = .shared
     /// Opens on one of its pages (the pictures in debug builds).
     var opensOn: Page?
     @AppStorage(ThemeChoice.key) private var storedTheme = ""
@@ -26,9 +27,19 @@ struct SettingsView: View {
                 .listSectionSpacing(4)
                 Group {
                     accountSection
+                    Section {
+                        Button { pass.openFromSettings() } label: {
+                            HStack {
+                                SettingsLabel("Trial and purchase", "bird", 0x2F5A48)
+                                Spacer(minLength: 8)
+                                Text(TrialRules.settingsText(pass.access)).foregroundStyle(palette.muted)
+                            }
+                            .contentShape(.rect)
+                        }
+                    }
                     Section("Listening") {
                         row(.layout, "Listen screen", "square.grid.2x2", 0x3F7A5E,
-                            value: ListenLayout.effective(settings.listenLayout, approved: ListenLayout.memberAccess(account)).name)
+                            value: ListenLayout.effective(settings.listenLayout, admin: ListenLayout.birdAmpAccess(account)).name)
                         row(.alerts, "When a bird is found", "bell", 0xC2762E, value: SettingsText.alerts(vibrate: settings.vibrateOnBird, sound: settings.soundOnBird))
                         row(.identification, "Identification", "waveform", 0x3A6F8F, value: "From \(SettingsText.percent(settings.threshold))")
                         row(.recording, "Microphone and clips", "mic", 0xA9503C, value: settings.autoSaveClips ? "Saves clips" : "Clips off")
@@ -95,6 +106,10 @@ struct SettingsView: View {
             .task {
                 if let opensOn, path.isEmpty { path = [opensOn] }
                 await account.refresh()
+                #if DEBUG
+                if ShotDemo.wanted { return }
+                #endif
+                await pass.refresh()
             }
         }
     }

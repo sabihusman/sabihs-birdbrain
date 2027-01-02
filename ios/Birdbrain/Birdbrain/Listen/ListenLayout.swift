@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The Listen layouts (the web app's `ListenLayout`, DECISIONS.md #40, #59, #83, #110; on the iPhone #172): the iPhone's
 /// own Tree (the birds to expect today, coloured in as they are heard; #216), Focus (one big card for the latest bird,
-/// the controls above the tab bar) and, for approved members, BirdAmp (a Winamp-style player and playlist). The web app's
+/// the controls above the tab bar) and, for the admin only since #249, BirdAmp (a Winamp-style player and playlist). The web app's
 /// Consolidated is switched off here (#223): a phone that had it saved shows the tree.
 nonisolated enum ListenLayout: String, CaseIterable, Identifiable, Sendable {
     case tree
@@ -31,24 +31,24 @@ nonisolated enum ListenLayout: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    var membersOnly: Bool { self == .birdamp }
+    var adminOnly: Bool { self == .birdamp }
 
-    /// The layouts this person may pick: BirdAmp only for approved members.
-    static func offered(approved: Bool) -> [ListenLayout] { allCases.filter { approved || !$0.membersOnly } }
+    /// The layouts this person may pick: BirdAmp only for the admin (#249).
+    static func offered(admin: Bool) -> [ListenLayout] { allCases.filter { admin || !$0.adminOnly } }
 
-    /// What Listen shows for a stored choice: BirdAmp falls back to the tree for anyone not approved, and the choice is
+    /// What Listen shows for a stored choice: BirdAmp falls back to the tree for anyone but the admin, and the choice is
     /// kept, so signing in brings it back (the web app's `effectiveLayout`, which falls back to Focus).
-    static func effective(_ chosen: ListenLayout, approved: Bool) -> ListenLayout {
-        chosen.membersOnly && !approved ? standard : chosen
+    static func effective(_ chosen: ListenLayout, admin: Bool) -> ListenLayout {
+        chosen.adminOnly && !admin ? standard : chosen
     }
 
-    /// Whether this person may pick BirdAmp: an approved member, or in debug builds `-birdbrain.debugBirdAmp YES`, so
+    /// Whether this person may pick BirdAmp: the admin, or in debug builds `-birdbrain.debugBirdAmp YES`, so
     /// the simulator can show it without an account (never in the App Store build).
-    @MainActor static func memberAccess(_ account: Account) -> Bool {
+    @MainActor static func birdAmpAccess(_ account: Account) -> Bool {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "birdbrain.debugBirdAmp") { return true }
         #endif
-        return account.isApproved
+        return account.isApproved && account.user?.role == "admin"
     }
 
     /// The words on the button: "Layout: Focus".
@@ -112,7 +112,7 @@ struct LayoutArt: View {
 /// "Layout: Focus" beside the layout's picture. A tap opens the sheet; shown only when not listening.
 struct LayoutButton: View {
     let layout: ListenLayout
-    let approved: Bool
+    let admin: Bool
     @Binding var chosen: ListenLayout
     @State private var open = false
     @Environment(\.palette) private var palette
@@ -132,7 +132,7 @@ struct LayoutButton: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Listen layout: \(layout.name). Change")
         .sheet(isPresented: $open) {
-            LayoutSheet(current: layout, approved: approved, chosen: $chosen)
+            LayoutSheet(current: layout, admin: admin, chosen: $chosen)
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
@@ -143,7 +143,7 @@ struct LayoutButton: View {
 /// sheet stays open so the tick is seen; Done or ✕ closes it.
 struct LayoutSheet: View {
     let current: ListenLayout
-    let approved: Bool
+    let admin: Bool
     @Binding var chosen: ListenLayout
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var palette
@@ -162,7 +162,7 @@ struct LayoutSheet: View {
             }
             Text(ListenLayout.sheetIntro).font(.subheadline).foregroundStyle(palette.muted)
             VStack(spacing: Metrics.s2) {
-                ForEach(ListenLayout.offered(approved: approved)) { option in
+                ForEach(ListenLayout.offered(admin: admin)) { option in
                     let on = option == current
                     Button { chosen = option } label: {
                         HStack(spacing: Metrics.s3) {
