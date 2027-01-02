@@ -49,6 +49,9 @@ nonisolated enum WhatsNew {
         symbol: "cube.transparent")
 
     static let entries: [Entry] = [
+        Entry(id: "ios-2027-01-settings", from: "2027-01-01", kind: .new,
+              title: "Simpler Settings and sign-in",
+              text: "Settings shows what everything is set to, a tap from changing it. Questions you ask about a bird are kept with their answers."),
         Entry(id: "ios-2026-12-iphone", from: "2026-12-20", until: "2027-02-01", kind: .new,
               title: "Birdbrain for iPhone",
               text: "The app now runs natively on iPhone: it keeps listening with the screen off, shows the sound in 3D and works without a connection.",
@@ -73,9 +76,9 @@ nonisolated enum WhatsNew {
         Entry(id: "ios-2026-12-history", from: "2026-12-20", kind: .new,
               title: "Sighting history and Plus Codes",
               text: "Members see every sighting of a bird on a map. Each place has its coordinates and a Plus Code to copy."),
-        Entry(id: "ios-2026-12-coming", from: "2026-12-20", kind: .coming,
+        Entry(id: "ios-2026-12-coming", from: "2026-12-20", kind: .new,
               title: "The nearest town and listening conditions",
-              text: "Listen will name the nearest town and say when wind or noise makes listening hard, as the web app does."),
+              text: "Listen names the nearest town and says when wind or noise makes listening hard."),
     ]
 
     // MARK: The rules (ported)
