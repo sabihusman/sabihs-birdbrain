@@ -12,7 +12,7 @@ nonisolated struct Detection: Sendable, Identifiable {
 /// Turning BirdNET's per-class confidences into detections: `rankScores` and `selectDetections` in the web app's
 /// `src/model/postprocess.ts` (DECISIONS.md #5).
 nonisolated enum Detections {
-    /// The web app's default confidence threshold (Settings › Detection).
+    /// The web app's default confidence threshold (Settings › Identification).
     static let defaultThreshold: Float = 0.6
     /// BirdNET-Analyzer's `sf_thresh`, the web app's `GEO_FILTER_THRESHOLD`.
     static let locationThreshold: Float = 0.03

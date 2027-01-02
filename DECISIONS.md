@@ -6027,3 +6027,24 @@ Jan 1, 2027. Sabih: "deactivate the birdbrain webapp. I want to focus entirely o
 - **Kept:** the web app's code and tests, and its Vercel settings in `docs/vercel.webapp.json`. To bring it back, copy those over `vercel.json`.
 - **Tests:** `tests/site.test.ts`, `server/test/email-invites.test.ts`, `ebird-switch.test.ts`. Checked by hand in Chrome: the old app
   being replaced, both themes, a good, used and incomplete password link, with the site's own headers.
+
+## 248. Settings and sign-in redesigned; Ask keeps its answers and counts right
+
+Jan 1, 2027. Sabih: "reimagine the settings page and userflow plus same for the signin page and user flow. it doesn't look worthy of an app
+on the ios app store", and of Ask: it said 3 left after one was used, and past questions were gone.
+
+- **Sign-in** (`Account/SignIn.swift`), one thing per page: why an account, with Apple and Google first and email below; then email and
+  password (Show / Hide); then the emailed code in six boxes that checks itself on the sixth digit; a new account ends on "You’re in".
+  The birds are the tree's own drawings (`BirdsOnABranch`).
+- **Settings** (`Settings/SettingsView.swift`, `SettingsPages.swift`): a card for the account, then one row per subject with what it is set
+  to now; each opens a page. Light and dark is a three-way choice right there. "Storage and export" is now "Birds and recordings",
+  "Detection" is "Identification", and the import also takes this app's own files.
+- **Account** (`Account/AccountPage.swift`) is one page; "My account" is gone. Name and password have pages of their own; sign out asks first.
+- **Questions left:** the sheet showed the daily rule until the first answer came back. It now asks `GET /v1/ask/left` when it opens. With an
+  older server or no connection: what today's last answer said, else the rule.
+- **Past questions** (`Account/AskHistory.swift`): on this phone only, a file per account, the newest 300. Shown again in the bird's Ask sheet
+  and under Settings › Account › Past questions, where they can be cleared. They stay through a sign-out, unseen by another account, and
+  go when the account is deleted. Questions from before this change were never kept. The privacy page says so.
+- **One way to ask:** a recording's page opens the same sheet; its own question box (`AskBox`) is gone.
+- **Tests:** `AskRulesTests`, `server/test/ask-own-birds.test.ts`. Pictures without an account: `-birdbrain.debugShot` with `signin`,
+  `signup`, `code`, `done`, `settings`, `settings-out`, `account`, `layout`, `identification`, `data`, `questions` or `ask`.

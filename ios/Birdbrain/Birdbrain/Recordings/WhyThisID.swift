@@ -80,7 +80,7 @@ final class WhyRunner {
                 return (r, c.name)
             }
             guard let found else {
-                message = "\(common) is not in \(BirdModelHost.shared.name ?? "this model")'s list. Switch the bird model in Settings › Detection to explain it."
+                message = "\(common) is not in \(BirdModelHost.shared.name ?? "this model")'s list. It can’t be explained."
                 return
             }
             guard let result = found.0 else { return } // Cancelled.

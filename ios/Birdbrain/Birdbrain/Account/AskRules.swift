@@ -13,10 +13,18 @@ nonisolated enum AskRules {
         "You can ask about birds you’ve found. Once Birdbrain hears a \(common) for you, you can ask about it here."
     }
 
-    /// Under an answer. Nothing from an older server, or while plenty are left (the admin).
+    /// Above the question box. Nothing from an older server, or while plenty are left (the admin).
     static func leftText(_ left: Int?) -> String? {
         guard let left, left <= perDay else { return nil }
-        return left == 0 ? "That was your last question for today." : "\(left) question\(left == 1 ? "" : "s") left today."
+        return left == 0 ? "No questions left today. Come back tomorrow." : "\(left) question\(left == 1 ? "" : "s") left today."
+    }
+
+    /// Exactly what goes to the server with this question.
+    static func sentNote(question: String, position: (Double, Double)?, nearby ebird: Bool = true) -> String {
+        let region = position.map { AskRegion.region(latitude: $0.0, longitude: $0.1) } ?? "none"
+        let nearby = position != nil && AskRegion.isNearbyQuestion(question)
+        return "Sends: species, question, region \(AskRegion.describe(region))\(position == nil ? " (location off)" : "")"
+            + (!ebird ? ". Nothing else." : nearby ? " and your position to ~10 km. Nothing else." : ". “Near me” questions add your position (~10 km) when location is on.")
     }
 
     // MARK: Permission, per account on this phone, with the companies it was given for

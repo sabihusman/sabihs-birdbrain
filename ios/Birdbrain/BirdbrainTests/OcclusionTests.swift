@@ -109,7 +109,7 @@ struct OcclusionTests {
         let r = Occlusion.Result(grid: .coarse, baseline: web.baseline, map: web.map, edges: Occlusion.bandEdges(4))
         let words = Occlusion.explanation(common: web.common, result: r, offsetSec: 75.5)
         // The web app sends people to Settings › Analysis; on the iPhone the switch is under Detection.
-        #expect(words == web.explanation.map { $0.replacingOccurrences(of: "Settings › Analysis", with: "Settings › Detection") })
+        #expect(words == web.explanation.map { $0.replacingOccurrences(of: "Settings › Analysis", with: "Settings › Identification") })
         for e in web.estimates { #expect(Occlusion.estimate(passes: e.passes, perPassMs: e.perPassMs) == e.text) }
         #expect(Occlusion.planNote(.medium, perPassMs: nil) == "Medium detail, 49 model passes.")
         #expect(Occlusion.planNote(.fine, perPassMs: 200) == "Fine detail, 97 model passes, about 20 s.")

@@ -28,6 +28,9 @@ final class Account {
     init(loadFromKeychain: Bool = true) {
         keepsInKeychain = loadFromKeychain
         session = loadFromKeychain ? SessionKeychain.load() : nil
+        #if DEBUG
+        if !loadFromKeychain, let user = ShotDemo.user { session = API.Session(token: "", expiresAt: nil, user: user) }
+        #endif
     }
 
     private func set(_ s: API.Session?) {
@@ -156,6 +159,12 @@ final class Account {
             set(nil)
             throw f
         }
+    }
+
+    /// How many questions are left today; nil when the server can't say (#248).
+    func questionsLeft() async -> Int? {
+        struct Left: Decodable { let left: Int }
+        return (try? await API.call("/v1/ask/left", token: session?.token) as Left)?.left
     }
 
     /// Has anyone reported this bird to eBird near here lately (#220)? Sends its name and the position rounded to 0.1°.

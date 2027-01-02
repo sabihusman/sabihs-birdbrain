@@ -30,10 +30,10 @@ nonisolated enum API {
         var email: String? = nil
     }
 
-    struct Answer: Decodable, Sendable {
-        struct Source: Decodable, Sendable { let name: String; let url: String }
-        struct Citation: Decodable, Sendable { let section: String; let url: String }
-        struct Page: Decodable, Sendable { let title: String; let url: String }
+    struct Answer: Codable, Sendable {
+        struct Source: Codable, Sendable { let name: String; let url: String }
+        struct Citation: Codable, Sendable { let section: String; let url: String }
+        struct Page: Codable, Sendable { let title: String; let url: String }
         let answer: String
         let source: Page
         let citations: [Citation]?
@@ -85,6 +85,9 @@ nonisolated enum API {
     /// One JSON call. `token`: the bearer token, when signed in.
     static func call<T: Decodable>(_ path: String, body: (any Encodable)? = nil, token: String?,
                                    session: URLSession = .shared) async throws -> T {
+        #if DEBUG
+        if ShotDemo.wanted { throw Failure(status: 0, code: "network") } // pictures never reach the server
+        #endif
         // From the plain string, so a query ("?range=7d") stays a query.
         guard let url = URL(string: baseURL.absoluteString + path) else { throw Failure(status: 0, code: "invalid_request") }
         var request = URLRequest(url: url)

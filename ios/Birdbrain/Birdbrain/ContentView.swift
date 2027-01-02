@@ -44,7 +44,7 @@ struct ContentView: View {
                     Tab("Recordings", systemImage: "record.circle", value: AppTab.recordings) { RecordingsView(listen: listen) }
                     Tab("Sightings", systemImage: "binoculars", value: AppTab.sightings) { SightingsView() }
                     Tab("Map", systemImage: "map", value: AppTab.map) { MapTabView() }
-                    Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView(listen: listen) }
+                    Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView() }
                 }
                 .overlay(EclipseVeil(eclipse: eclipse).ignoresSafeArea())
             }
@@ -66,6 +66,8 @@ struct ContentView: View {
         // `-birdbrain.debugTab sightings`: opens there, for a picture of it.
         .onAppear { if UserDefaults.standard.string(forKey: "birdbrain.debugTab") == "sightings" { tab = .sightings } }
         #endif
+        // Chosen in Settings: the same glide as the eclipse switch (#248).
+        .onChange(of: storedTheme) { eclipse.follow(dark: ThemeChoice.resolve(stored: storedTheme, system: Self.systemScheme) == .dark) }
         // Until a choice is stored, the app follows the phone's setting (#145); checked whenever the app comes back.
         .onChange(of: scenePhase) {
             if scenePhase == .active && storedTheme.isEmpty { eclipse.follow(dark: Self.systemScheme == .dark) }

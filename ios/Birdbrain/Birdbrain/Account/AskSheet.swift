@@ -2,12 +2,18 @@ import SwiftData
 import SwiftUI
 
 /// "Ask" on a bird's picture (DECISIONS.md #175): a translucent button on the result card's photo opens this sheet,
-/// a chat about that bird through the same members-only "Ask about this bird" as the species page (`/v1/ask`, answers
+/// a chat about that bird for members (`/v1/ask`, answers
 /// from Wikipedia, NatureServe and, when it is on, eBird). Each question is answered on its own: the server does not remember the
-/// earlier ones, and the sheet says so.
+/// earlier ones, and the sheet says so. Earlier questions about the bird are shown again from this phone (#248).
 struct AskSheet: View {
     let species: Species
     var account: Account = .shared
+    /// Opened from a recording the bird was heard in, so it counts as found.
+    var found = false
+    var history: AskHistory = .shared
+    /// Questions left today, asked of the server when the sheet opens; nil until it is known.
+    @State private var left: Int?
+    @State private var signingIn = false
     @State private var question = ""
     @State private var turns: [Turn] = []
     @State private var busy = false
@@ -25,6 +31,8 @@ struct AskSheet: View {
         let question: String
         var answer: API.Answer?
         var error: String?
+        /// When it was asked, for one from before.
+        var askedAt: Date?
     }
 
     private static let maxQuestion = 500
@@ -72,20 +80,36 @@ struct AskSheet: View {
                     }
                     .padding(Metrics.s3)
                 }
-                .onChange(of: turns.count) { withAnimation { proxy.scrollTo(turns.last?.id, anchor: .top) } }
+                .onChange(of: turns.count) { old, _ in
+                    if old == 0 { proxy.scrollTo(turns.last?.id, anchor: .top) } else { withAnimation { proxy.scrollTo(turns.last?.id, anchor: .top) } }
+                }
             }
             if canAsk && gate == .open { composer }
         }
         .background(palette.page)
-        .task { await check() }
+        .task(id: account.user?.id) { await check() }
+        .onChange(of: gate) { if gate == .open { opened() } }
+        .sheet(isPresented: $signingIn) { SignInSheet(account: account) }
     }
 
     private func check() async {
         guard !demo else { gate = .open; return }
+        #if DEBUG
+        if ShotDemo.wanted { gate = .open; return } // a picture: no yes is stored
+        #endif
         guard canAsk, let user = account.user, gate == .checking else { return }
-        guard user.role == "admin" || AskRules.hasFound(species, friends: .shared, context: context) else { gate = .notFound; return }
+        guard user.role == "admin" || found || AskRules.hasFound(species, friends: .shared, context: context) else { gate = .notFound; return }
         let services = await AskRules.services()
         gate = AskRules.needsConsent(user.id, services: services) ? .consent(services) : .open
+    }
+
+    /// The questions from before come back, and the count is the server's, not the daily rule (#248).
+    private func opened() {
+        guard !demo, let user = account.user else { return }
+        history.open(user.id)
+        if turns.isEmpty { turns = history.about(species).map { Turn(question: $0.question, answer: $0.answer, askedAt: $0.askedAt) } }
+        left = history.leftToday()
+        Task { if let now = await account.questionsLeft() { left = now } }
     }
 
     private var header: some View {
@@ -117,7 +141,6 @@ struct AskSheet: View {
             }
             Text("Ask anything about this bird. Answers come from \(EbirdSwitch.sources(ebird)), and name their sources.")
                 .font(.subheadline).foregroundStyle(palette.muted)
-            if account.user?.role != "admin" { Text(AskRules.limitText).font(.subheadline).foregroundStyle(palette.muted) }
             ForEach(suggestions, id: \.self) { s in
                 Button { ask(s) } label: {
                     Text(s).font(.subheadline).foregroundStyle(palette.text)
@@ -142,18 +165,22 @@ struct AskSheet: View {
 
     private var locked: some View {
         VStack(alignment: .leading, spacing: Metrics.s2) {
-            Image(systemName: "lock").font(.title2).foregroundStyle(palette.muted)
             Text(account.user == nil
-                 ? "Asking is for members. Sign in or create an account in Settings › Account."
+                 ? "With a free account you can ask about the birds you’ve found."
                  : account.user?.status == "pending" ? "Questions unlock once Sabih approves your account."
                                                      : "Your account cannot use member features.")
                 .foregroundStyle(palette.text)
+            if account.user == nil { Button("Sign in or create an account") { signingIn = true }.buttonStyle(PrimaryButtonStyle()) }
         }
         .card()
     }
 
     private func bubble(_ turn: Turn) -> some View {
         VStack(alignment: .leading, spacing: Metrics.s2) {
+            if let when = turn.askedAt {
+                Text(when.formatted(date: .abbreviated, time: .shortened)).font(.caption).foregroundStyle(palette.muted)
+                    .frame(maxWidth: .infinity)
+            }
             HStack {
                 Spacer(minLength: 48)
                 Text(turn.question)
@@ -164,14 +191,7 @@ struct AskSheet: View {
             if let a = turn.answer {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(a.answer).foregroundStyle(palette.text)
-                    let sources = a.sources?.isEmpty == false ? a.sources!
-                        : [.init(name: a.source.title.isEmpty ? "Wikipedia" : a.source.title, url: a.source.url)]
-                    HStack(spacing: 6) {
-                        Text("Sources:")
-                        ForEach(sources, id: \.url) { s in if let u = URL(string: s.url) { Link(s.name, destination: u) } }
-                    }
-                    .font(.caption).foregroundStyle(palette.muted)
-                    if let left = AskRules.leftText(a.left) { Text(left).font(.footnote).foregroundStyle(palette.text) }
+                    AnswerSources(answer: a)
                 }
                 .padding(.horizontal, 14).padding(.vertical, 10)
                 .background(RoundedRectangle(cornerRadius: 18).fill(palette.card))
@@ -185,6 +205,9 @@ struct AskSheet: View {
 
     private var composer: some View {
         VStack(alignment: .leading, spacing: 6) {
+            if account.user?.role != "admin" {
+                Text(AskRules.leftText(left) ?? AskRules.limitText).font(.footnote.weight(.semibold)).foregroundStyle(palette.text)
+            }
             HStack(alignment: .bottom, spacing: Metrics.s2) {
                 TextField("Ask about the \(species.common)", text: $question, axis: .vertical)
                     .lineLimit(1...4)
@@ -199,12 +222,12 @@ struct AskSheet: View {
                     Image(systemName: "arrow.up").font(.body.weight(.bold)).foregroundStyle(palette.onAccent)
                         .frame(width: 44, height: 44).background(Circle().fill(palette.accent))
                 }
-                .disabled(busy || question.trimmingCharacters(in: .whitespaces).count < 3)
-                .opacity(busy || question.trimmingCharacters(in: .whitespaces).count < 3 ? 0.4 : 1)
+                .disabled(!canSend)
+                .opacity(canSend ? 1 : 0.4)
                 .accessibilityLabel("Ask")
             }
             Text("AI answers can be wrong; check the sources. Each question is answered on its own. "
-                 + AskBox.sentNote(question: question, position: position, nearby: ebird))
+                 + AskRules.sentNote(question: question, position: position, nearby: ebird))
                 .font(.caption2).foregroundStyle(palette.muted)
         }
         .padding(Metrics.s3)
@@ -215,9 +238,11 @@ struct AskSheet: View {
         LocationService.shared.location.map { ($0.coordinate.latitude, $0.coordinate.longitude) }
     }
 
+    private var canSend: Bool { !busy && left != 0 && question.trimmingCharacters(in: .whitespaces).count >= 3 }
+
     private func ask(_ text: String) {
         let q = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard q.count >= 3, !busy else { return }
+        guard q.count >= 3, !busy, left != 0 else { return }
         question = ""
         turns.append(Turn(question: q))
         let i = turns.count - 1
@@ -230,11 +255,15 @@ struct AskSheet: View {
                 return
             }
             do {
-                turns[i].answer = try await AskRules.send(AskRegion.shape(species: species.scientific, question: q,
-                                                                          latitude: position?.0, longitude: position?.1, nearby: ebird),
-                                                          account: account, friends: .shared, context: context)
+                let answer = try await AskRules.send(AskRegion.shape(species: species.scientific, question: q,
+                                                                     latitude: position?.0, longitude: position?.1, nearby: ebird),
+                                                     account: account, friends: .shared, context: context)
+                turns[i].answer = answer
+                if let now = answer.left { left = now }
+                history.add(species, question: q, answer: answer)
             } catch {
                 turns[i].error = error.localizedDescription
+                if (error as? API.Failure)?.code == "user_cap" { left = 0 }
             }
         }
     }

@@ -55,6 +55,17 @@ describe('Ask is three questions a day, about birds on your own list (DECISIONS.
     expect(t.modelCalls).toHaveLength(3);
   });
 
+  it('says how many are left before a question is asked, also after signing in again (#248)', async () => {
+    const { t, admin, sam } = await setup();
+    const left = async (token?: string) => t.app.request('/v1/ask/left', { headers: token ? bearer(token) : {} });
+    await sync(t, sam.token, 'Parus major');
+    expect(await (await left(sam.token)).json()).toEqual({ left: 3 });
+    await ask(t, sam.token, 'Parus major');
+    expect(await (await left(sam.token)).json()).toEqual({ left: 2 });
+    expect(await (await left(admin)).json()).toEqual({ left: 20 });
+    expect((await left()).status).toBe(401);
+  });
+
   it('a bird taken off the list can no longer be asked about', async () => {
     const { t, sam } = await setup();
     await sync(t, sam.token, 'Parus major');

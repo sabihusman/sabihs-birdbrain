@@ -774,7 +774,7 @@ export function createApp(deps: AppDeps) {
         await mailer.send({
           to: target.email,
           subject: 'A friend invite on Birdbrain',
-          text: `${m.user.name} invited you to be friends on Sabih’s Birdbrain.\n\nTo accept or decline, open Birdbrain on your iPhone and go to Settings › Account › My account.\n\nFriends can share which birds they have spotted and the date they last spotted each one, and nothing else, and only if they turn sharing on. The invite expires in ${INVITE_TTL_DAYS} days. If you do not know this person, ignore this message.`,
+          text: `${m.user.name} invited you to be friends on Sabih’s Birdbrain.\n\nTo accept or decline, open Birdbrain on your iPhone and go to Settings › Account › Friends and sharing.\n\nFriends can share which birds they have spotted and the date they last spotted each one, and nothing else, and only if they turn sharing on. The invite expires in ${INVITE_TTL_DAYS} days. If you do not know this person, ignore this message.`,
         });
       } catch (err) {
         // The invite is stored and shows up in the app; the mail is only a nudge.
@@ -1084,7 +1084,7 @@ export function createApp(deps: AppDeps) {
       // Claimed invites become friendships first, so the approval mail can name them (DECISIONS.md #80).
       const joined = await befriendInviters(target.id, target.name || target.email.split('@')[0]);
       const names = joined.map((j) => j.inviterName);
-      const friendsLine = names.length ? `\n\nYou and ${names.join(', ')} are now friends on Birdbrain. Manage what you share in the app, under Settings › Account › My account.` : '';
+      const friendsLine = names.length ? `\n\nYou and ${names.join(', ')} are now friends on Birdbrain. Manage what you share in the app, under Settings › Account › Friends and sharing.` : '';
       // The approval itself is already saved; a mail failure must not undo or hide it.
       try {
         await mailer.send({ to: target.email, subject: 'Your Birdbrain account is approved', text: `Sabih approved your account. Sign in again to use member features.${friendsLine}` });
@@ -1118,6 +1118,13 @@ export function createApp(deps: AppDeps) {
   });
 
   // ---- ask ------------------------------------------------------------------
+
+  // How many questions are left today, for the line above the box before the first one (#248).
+  app.get('/v1/ask/left', async (c) => {
+    const s = await sessionUser(c);
+    if (!s) return json(c, 401, { error: 'unauthorized' });
+    return json(c, 200, { left: Math.max(0, (s.user.role === 'admin' ? adminCaps : caps).perUserDaily - usage.get(`user:${s.user.id}`)) });
+  });
 
   app.post('/v1/ask', async (c) => {
     if (!askByIp.allow(`ip:${clientIp(c)}`)) return json(c, 429, { error: 'rate_limited' });

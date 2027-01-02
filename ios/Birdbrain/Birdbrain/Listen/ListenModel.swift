@@ -135,7 +135,7 @@ final class ListenModel {
     private var lastAutoClip: [String: (time: Date, confidence: Double)] = [:]
 
     @ObservationIgnored private let settings = AppSettings.shared
-    /// Settings › Detection (#177).
+    /// Settings › Identification (#177).
     var threshold: Float { settings.threshold }
     /// The live waveform, spectrogram and confidence timeline (#164).
     let visuals = LiveVisuals()

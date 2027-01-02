@@ -6,14 +6,15 @@ import SwiftUI
 /// bird, calendar, evidence, night, flyway) opens one screen over made-up birds in Chicago, kept in memory. The phone's
 /// own birds, place and sign-in are neither read nor changed, the microphone stays off, and the clock is hidden.
 enum ShotDemo {
-    static let scene = UserDefaults.standard.string(forKey: "birdbrain.debugShot")
-    static var wanted: Bool { scene != nil }
+    nonisolated static let scene = UserDefaults.standard.string(forKey: "birdbrain.debugShot")
+    nonisolated static var wanted: Bool { scene != nil }
     static let place = LocationService.PickedPlace(name: "Chicago, IL", latitude: 41.963, longitude: -87.634)
 
     static var tab: AppTab? {
         switch scene {
         case "sightings": .sightings
         case "map": .map
+        case "settings", "settings-out": .settings
         default: nil
         }
     }
@@ -58,6 +59,27 @@ enum ShotDemo {
         }
     }
 
+    private static let cardinal = Species(index: -1, scientific: "Cardinalis cardinalis", common: "Northern Cardinal", isBird: true)
+
+    /// A made-up member for the signed-in pages (#248); everywhere else the pictures are signed out.
+    static var user: API.User? {
+        ["settings", "account", "ask", "done", "questions"].contains(scene)
+            ? .init(id: "shot", email: "robin@example.com", name: "Robin Field", status: "approved", role: "member") : nil
+    }
+
+    /// Two questions from this morning, in a folder of their own.
+    static let questions: AskHistory = {
+        let h = AskHistory(folder: .temporaryDirectory.appending(path: "shot-\(UUID())"))
+        h.open("shot")
+        let wiki = "https://en.wikipedia.org/wiki/Northern_cardinal"
+        func answer(_ text: String, left: Int) -> API.Answer {
+            .init(answer: text, source: .init(title: "Wikipedia", url: wiki), citations: nil, context: "sections", sources: [.init(name: "Wikipedia", url: wiki)], left: left)
+        }
+        h.add(cardinal, question: "What does it eat?", answer: answer("Mostly seeds, with grain and fruit. It also eats insects, and feeds its young almost only insects.", left: 2), now: .now.addingTimeInterval(-900))
+        h.add(cardinal, question: "Do females sing too?", answer: answer("Yes. Both sing, which is unusual among North American songbirds. The song is a run of clear whistles.", left: 1), now: .now.addingTimeInterval(-600))
+        return h
+    }()
+
     /// The screens that are not a tab.
     @ViewBuilder static var page: some View {
         switch scene {
@@ -68,10 +90,21 @@ enum ShotDemo {
         case "evidence": EvidenceDemo()
         case "night": NightDemo()
         case "flyway": FlywayDemo()
+        case "signin": SignInSheet(account: .shared)
+        case "signup": SignInSheet(account: .shared, mode: .create, step: .email)
+        case "code": SignInSheet(account: .shared, step: .code(.init(challenge: "", expiresInSeconds: 600, email: "robin@example.com")))
+        case "done": SignInSheet(account: .shared, mode: .create, step: .done)
+        case "ask": AskSheet(species: cardinal, history: questions).modelContainer(container)
+        case "account": SettingsView(opensOn: .account).modelContainer(container)
+        case "identification": SettingsView(opensOn: .identification).modelContainer(container)
+        case "layout": SettingsView(opensOn: .layout).modelContainer(container)
+        case "data": SettingsView(opensOn: .data).modelContainer(container)
+        case "questions": NavigationStack { PastQuestionsPage(history: questions) }
         default: EmptyView()
         }
     }
 
-    static var isPage: Bool { ["bird", "calendar", "evidence", "night", "flyway"].contains(scene) }
+    static var isPage: Bool { ["bird", "calendar", "evidence", "night", "flyway", "signin", "signup", "code", "done", "ask", "account", "identification", "layout",
+                                 "data", "questions"].contains(scene) }
 }
 #endif
