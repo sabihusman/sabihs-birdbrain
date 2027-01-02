@@ -308,7 +308,9 @@ ios/Birdbrain/                native iPhone app (Xcode 27, SwiftUI, com.sabihusm
                               birdbrain://google; no Google SDK; button only when the server offers it; #227).
                               Friends: Friends/ (bird list sync per device, "Share my species list", invites, per-friend
                               switches, devices, "Spotted by" on species pages; ports sharing.ts / friends.ts; #160).
-                              My account: Account/MyAccountView.swift (name, password, sign out, delete with DELETE;
+                              Sign-in: Account/SignIn.swift (a page per step); Settings: Settings/SettingsView.swift (rows) and SettingsPages.swift;
+                              Ask's past questions: Account/AskHistory.swift (this phone only), questions left from /v1/ask/left (#248).
+                              Account: Account/AccountPage.swift (name, password, past questions, sign out, delete with DELETE;
                               tests use FakeServer, never the real server; #161).
                               Admin: Admin/ (User management from Settings › Account › Manage users, Ask costs, Usage;
                               server tests live under ServerTests, serialized, FakeServer registered for the whole run; #163).

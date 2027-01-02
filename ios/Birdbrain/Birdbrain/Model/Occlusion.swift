@@ -13,7 +13,7 @@ nonisolated enum Occlusion {
     /// The grid's bands run from 0 to 15 kHz, as the spectrogram does.
     static let maxHz = 15_000.0
 
-    /// How finely the window is cut (Settings › Detection; the web app's "Why this ID" resolution).
+    /// How finely the window is cut (Settings › Identification; the web app's "Why this ID" resolution).
     enum Grid: String, CaseIterable, Identifiable, Sendable {
         case coarse, medium, fine
         var id: String { rawValue }
@@ -239,7 +239,7 @@ nonisolated enum Occlusion {
             + "\(percent(r.maxDrop)). \(r.grid.timeSteps)×\(r.grid.freqBands) grid."
     }
 
-    static func explanation(common: String, result r: Result, offsetSec: Double, settingsPlace: String = "Settings › Detection") -> [String] {
+    static func explanation(common: String, result r: Result, offsetSec: Double, settingsPlace: String = "Settings › Identification") -> [String] {
         let span = "\(clock(offsetSec))–\(clock(offsetSec + 3))"
         return [
             "\(common): \(percent(r.baseline)) on \(span). Muting the key part drops it by \(percent(r.maxDrop)).",

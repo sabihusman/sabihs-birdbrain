@@ -39,7 +39,7 @@ struct BirdbrainUITests {
         }
         // Settings is open: the way in to an account.
         app.buttons["Sign in or create an account"].firstMatch.tap()
-        #expect(app.buttons["Forgot your password?"].waitForExistence(timeout: 5))
+        #expect(app.buttons["Continue with email"].waitForExistence(timeout: 5))
         shoot("signin-\(theme)")
         app.buttons["Close"].tap()
         app.tabBars.buttons["Listen"].tap()

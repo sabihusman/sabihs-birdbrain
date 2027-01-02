@@ -35,6 +35,49 @@ struct AskRulesTests {
         #expect(AskRules.consentLines(two)[0] == "Your question is answered by an AI company: Anthropic Claude, or Google Gemini as backup.")
     }
 
+    /// The count before the first question is the server's (#248); nil when it can't say, as an older server.
+    @Test func questionsLeftComesFromTheServer() async throws {
+        try await withMember { a in
+            FakeServer.replies["/v1/ask/left"] = (200, #"{"left":2}"#)
+            #expect(await a.questionsLeft() == 2)
+            FakeServer.replies["/v1/ask/left"] = (404, #"{"error":"not_found"}"#)
+            #expect(await a.questionsLeft() == nil)
+        }
+        #expect(AskRules.leftText(2) == "2 questions left today." && AskRules.leftText(0)?.hasPrefix("No questions left today") == true)
+    }
+
+    /// Questions and answers stay on the phone, per account and per bird, in the order asked (#248).
+    @Test func pastQuestionsAreKeptPerAccount() throws {
+        let folder = URL.temporaryDirectory.appending(path: "ask-\(UUID())")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let a = try JSONDecoder().decode(API.Answer.self, from: Data(answer.utf8))
+        let robin = Species(index: 1, scientific: "Turdus migratorius", common: "American Robin"), jay = Species(index: 2, scientific: "Cyanocitta cristata", common: "Blue Jay")
+        let now = Date(timeIntervalSince1970: 1_798_800_000)
+        let h = AskHistory(folder: folder)
+        h.add(robin, question: "Nobody is signed in", answer: a, now: now)
+        #expect(h.entries.isEmpty)
+        h.open("u1")
+        for (bird, q) in [(robin, "First?"), (jay, "Jay?"), (robin, "Second?")] { h.add(bird, question: q, answer: a, now: now) }
+
+        let again = AskHistory(folder: folder) // the app opened anew
+        again.open("u1")
+        #expect(again.about(robin).map(\.question) == ["First?", "Second?"] && again.about(jay).first?.answer.answer == "Seeds.")
+        #expect(again.leftToday(now: now.addingTimeInterval(60)) == 2 && again.leftToday(now: now.addingTimeInterval(86_400)) == nil)
+        again.open("u2")
+        #expect(again.entries.isEmpty)
+        again.open("u1")
+        again.clear()
+        #expect(again.entries.isEmpty)
+        let after = AskHistory(folder: folder)
+        after.open("u1")
+        #expect(after.entries.isEmpty)
+    }
+
+    @Test func settingsRowsSayWhatIsSet() {
+        #expect(SettingsText.alerts(vibrate: true, sound: true) == "Vibrate, sound" && SettingsText.alerts(vibrate: false, sound: false) == "Off")
+        #expect(SettingsText.percent(0.6) == "60%" && SettingsText.percent(0.05) == "5%")
+    }
+
     /// eBird is off until the server says it is on, and without it no position is sent (#237).
     @Test func ebirdFollowsTheServer() async throws {
         let d = try #require(UserDefaults(suiteName: "ebird-test-\(UUID())"))
@@ -46,12 +89,12 @@ struct AskRulesTests {
         let q = "Is it common near me?"
         #expect(AskRegion.shape(species: "Turdus merula", question: q, latitude: 41.67, longitude: -93.7, nearby: false).near == nil)
         #expect(AskRegion.shape(species: "Turdus merula", question: q, latitude: 41.67, longitude: -93.7).near != nil)
-        #expect(AskBox.sentNote(question: q, position: (41.67, -93.7), nearby: false) == "Sends: species, question, region Iowa (US-IA). Nothing else.")
+        #expect(AskRules.sentNote(question: q, position: (41.67, -93.7), nearby: false) == "Sends: species, question, region Iowa (US-IA). Nothing else.")
         #expect(!EbirdSwitch.sources(false).contains("eBird"))
     }
 
     @Test func words() {
-        #expect([nil, 19, 2, 1, 0].map(AskRules.leftText) == [nil, nil, "2 questions left today.", "1 question left today.", "That was your last question for today."])
+        #expect([nil, 19, 2, 1, 0].map(AskRules.leftText) == [nil, nil, "2 questions left today.", "1 question left today.", "No questions left today. Come back tomorrow."])
         #expect(API.Failure(status: 403, code: "not_your_bird").errorDescription == "You can ask only about birds you’ve found.")
     }
 

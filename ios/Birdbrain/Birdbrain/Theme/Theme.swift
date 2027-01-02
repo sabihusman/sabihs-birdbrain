@@ -100,6 +100,7 @@ struct PrimaryButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.title3.weight(.bold))
+            .lineLimit(1).minimumScaleFactor(0.7) // whole at larger text sizes
             .foregroundStyle(palette.onAccent)
             .padding(.horizontal, 18)
             .frame(maxWidth: .infinity, minHeight: 52)

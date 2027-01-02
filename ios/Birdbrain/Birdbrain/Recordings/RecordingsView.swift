@@ -191,7 +191,7 @@ struct RecordingDetailView: View {
     @State private var confirmDelete = false
     /// The same birds elsewhere in the listen it came from, counted when Delete is tapped (#195).
     @State private var listen: (plan: SightingStore.RemovalPlan, birds: [String]) = (.init(), [])
-    @State private var signingIn = false
+    @State private var asking: Species?
     @State private var proving: SightingRecord?
 
     var body: some View {
@@ -283,7 +283,9 @@ struct RecordingDetailView: View {
                 // "About this bird" and Ask follow the top bird, as the web app's recording page (#194).
                 if let top = birds.first?.species {
                     AboutBird(species: top) {
-                        AskBox(species: top, account: .shared, signingIn: $signingIn)
+                        Section {
+                            Button { asking = top } label: { Label("Ask about the \(top.common)", systemImage: "bubble.left.and.text.bubble.right") }
+                        }
                     }
                 } else {
                     Section("About this bird") {
@@ -325,7 +327,7 @@ struct RecordingDetailView: View {
             }
         }
         .navigationDestination(item: $proving) { EvidencePage(sighting: $0) }
-        .sheet(isPresented: $signingIn) { SignInSheet(account: .shared) }
+        .sheet(item: $asking) { AskSheet(species: $0, found: true) }
         .onDisappear { player.stop() }
         // As the web app: opened, a recording that was never analysed is analysed when the model is already loaded.
         .task { if recording.notAnalysed && BirdModelHost.shared.classifier != nil { analyse() } }
