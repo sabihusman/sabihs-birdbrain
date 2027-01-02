@@ -49,6 +49,9 @@ nonisolated enum WhatsNew {
         symbol: "cube.transparent")
 
     static let entries: [Entry] = [
+        Entry(id: "ios-2027-01-trial", from: "2027-01-02", kind: .new,
+              title: "Free for 7 days",
+              text: "Listening is free for 7 days, then a single purchase keeps it. Your saved birds and recordings stay open either way."),
         Entry(id: "ios-2027-01-settings", from: "2027-01-01", kind: .new,
               title: "Simpler Settings and sign-in",
               text: "Settings shows what everything is set to, a tap from changing it. Questions you ask about a bird are kept with their answers."),
@@ -63,7 +66,7 @@ nonisolated enum WhatsNew {
                                     symbol: "bubble.left.and.text.bubble.right.fill")],
                   .pending: [screenOff, threeD,
                              Card(title: "More once you’re approved",
-                                  text: "Ask about a bird, BirdAmp and your sighting history unlock once Sabih approves your account.",
+                                  text: "Ask about a bird and your sighting history unlock once Sabih approves your account.",
                                   symbol: "person.crop.circle.badge.checkmark")],
                   .member: [screenOff, threeD,
                             Card(title: "Why this ID",

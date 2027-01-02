@@ -99,12 +99,15 @@ enum ShotDemo {
         case "identification": SettingsView(opensOn: .identification).modelContainer(container)
         case "layout": SettingsView(opensOn: .layout).modelContainer(container)
         case "data": SettingsView(opensOn: .data).modelContainer(container)
+        case "trial-new": TrialSheet(pass: .demo(.new), account: .shared)
+        case "trial-days": TrialSheet(pass: .demo(.trial(daysLeft: 5)), account: .shared)
+        case "trial-ended": TrialSheet(pass: .demo(.ended), account: .shared)
         case "questions": NavigationStack { PastQuestionsPage(history: questions) }
         default: EmptyView()
         }
     }
 
     static var isPage: Bool { ["bird", "calendar", "evidence", "night", "flyway", "signin", "signup", "code", "done", "ask", "account", "identification", "layout",
-                                 "data", "questions"].contains(scene) }
+                                 "data", "questions", "trial-new", "trial-days", "trial-ended"].contains(scene) }
 }
 #endif

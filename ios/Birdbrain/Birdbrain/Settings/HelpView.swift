@@ -57,6 +57,10 @@ struct HelpView: View {
                     point("Battery.", "With the screen off it keeps listening, and the microphone and the model keep running. Stop when you’re done.")
                     point("Keeping your data.", "Deleting the app deletes its recordings and sightings. Export what you want to keep (Settings › Birds and recordings).")
                 }
+                Section("The free trial") {
+                    para("Listening is free for 7 days. After that, one purchase keeps it; there is no subscription, and nothing is charged by itself. Saved birds, recordings, the map and the calendar stay open without it. Apple takes the payment: Birdbrain learns only whether it was bought. An account does not replace the purchase.")
+                    para("On another iPhone with the same Apple Account, tap Restore purchase (Settings › Trial and purchase). A code from Sabih is entered there too.")
+                }
                 Section("Friends (members)") {
                     para("In Settings › Account you set your name and password. Under Friends and sharing you invite friends by email, answer invites and choose who sees your list. Members accept there; others get an email, and the invite waits there once they join with that address. 10 invites a day, valid 30 days.")
                     para("With an account, your bird list (each bird’s name and the day you last spotted it) is kept on the server, so your devices match: no times, places, recordings or counts. Friends see it only if you turn sharing on, as “Spotted by …” on Species and on each species page.")

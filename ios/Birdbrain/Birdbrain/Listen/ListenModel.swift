@@ -149,6 +149,8 @@ final class ListenModel {
     /// The loaded model's species (empty until it has loaded): BirdAmp's NEAR YOU list.
     var allSpecies: [Species] { classifier?.species ?? [] }
     private var busy = false
+    /// Asked before every new listen: the free trial or the purchase (#250). `ContentView` sets it.
+    @ObservationIgnored var mayListen: () async -> Bool = { true }
 
     init(store: SightingStore? = nil, log: ListenLog = .shared) {
         self.log = log
@@ -214,6 +216,7 @@ final class ListenModel {
         // Pictures and interface tests over made-up birds never switch the microphone on, whatever gets tapped.
         if ShotDemo.wanted || UserDefaults.standard.bool(forKey: "birdbrain.debugHeld") { return }
         #endif
+        guard await mayListen(), state != .starting, !isActive else { return }
         state = .starting
         var allowed = false
         #if DEBUG

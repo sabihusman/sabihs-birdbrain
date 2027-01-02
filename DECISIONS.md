@@ -6048,3 +6048,26 @@ on the ios app store", and of Ask: it said 3 left after one was used, and past q
 - **One way to ask:** a recording's page opens the same sheet; its own question box (`AskBox`) is gone.
 - **Tests:** `AskRulesTests`, `server/test/ask-own-birds.test.ts`. Pictures without an account: `-birdbrain.debugShot` with `signin`,
   `signup`, `code`, `done`, `settings`, `settings-out`, `account`, `layout`, `identification`, `data`, `questions` or `ask`.
+
+## 249. BirdAmp is for the admin only (iPhone)
+
+Jan 1, 2027. Sabih: "deactivate the birdamp layout for everyone except the admin". `ListenLayout.birdAmpAccess`. Anyone who had it chosen sees
+the tree; no text in the app offers it to others. Tests: `ListenLayoutTests`.
+
+## 250. Free download, 7 days of listening, then one purchase (iPhone)
+
+Jan 1, 2027. Sabih asked for "sign in or continue with demo" with the days left, and chose this over paying up front. Apple's rule 2.2 keeps
+demos out of the App Store, and 3.1.1 says how a trial is done: a free non-consumable named "7-day Trial" that says beforehand how long it
+lasts, what stops and what it costs. So there are two products, `com.sabihusman.Birdbrain.trial7` (free) and `com.sabihusman.Birdbrain.full`
+($1.99, $2.99 in Canada). `Purchase/TrialPass.swift` holds the rules and StoreKit 2 (Apple keeps the trial's date, so deleting the app
+does not start it again); `TrialSheet.swift` is the page: free trial, days left (the first listen of each day), ended, bought.
+- Only starting to listen waits for it (`ListenModel.mayListen`, so every button, the night and the widget). Saved birds, recordings, the map
+  and the calendar stay open; a listen that is running when the trial ends carries on. Importing a sound file is not held back.
+- An account does not replace the purchase: accounts are free.
+- Free codes for people Sabih knows are Apple's offer codes, entered on Apple's own page ("Enter a code"). Home-made unlock codes are not
+  allowed (3.1.1). Codes can be made only once the app is on sale and the purchase is approved.
+- What someone owns is read with `Transaction.latest(for:)`, refunds left out: `currentEntitlements` stayed empty after a confirmed purchase
+  in Apple's test store on iOS 27.
+- Until both products exist in App Store Connect the page says the App Store can't be reached and nobody can start listening, so a build with
+  this must not go out before them.
+Tests: `TrialTests` (made-up store, and Apple's test store through `Birdbrain.storekit`). Pictures: `-birdbrain.debugShot trial-new|trial-days|trial-ended`.

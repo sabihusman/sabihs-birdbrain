@@ -7,9 +7,14 @@ import UIKit
 struct ContentView: View {
     @AppStorage(ThemeChoice.key) private var storedTheme = ""
     @Environment(\.scenePhase) private var scenePhase
-    @State private var listen = ListenModel()
+    @State private var listen: ListenModel = {
+        let m = ListenModel()
+        m.mayListen = { await TrialPass.shared.mayListen() } // set from the start: a widget can ask at once (#250)
+        return m
+    }()
     /// The tab on show, so a widget's link can bring Listen to the front (#192).
     @State private var tab = AppTab.listen
+    @Bindable private var pass = TrialPass.shared
     @State private var eclipse = Eclipse(dark: ThemeChoice.resolve(stored: UserDefaults.standard.string(forKey: ThemeChoice.key) ?? "",
                                                                    system: ContentView.systemScheme) == .dark)
 
@@ -61,6 +66,10 @@ struct ContentView: View {
         .tint(palette.accent)
         .preferredColorScheme(eclipse.showsDark ? .dark : .light)
         .modelContainer(SightingStore.container)
+        // The free trial and the purchase, whichever button or widget asked to listen (#250).
+        .sheet(item: $pass.asked, onDismiss: { pass.closed() }) { _ in
+            TrialSheet(pass: pass).environment(\.palette, palette).tint(palette.accent)
+        }
         .onAppear { eclipse.onChoose = { storedTheme = $0 ? "dark" : "light" } }
         #if DEBUG
         // `-birdbrain.debugTab sightings`: opens there, for a picture of it.
@@ -90,6 +99,10 @@ struct ContentView: View {
             #endif
             SightingStore(context: SightingStore.container.mainContext).renameToV3Once() // Birds saved under V2.4 names (#193).
             await syncBirdList()
+        }
+        .task {
+            pass.watch()
+            await pass.refresh()
         }
         // The widgets and the Control Center button open birdbrain://listen: Listen comes to the front and starts.
         .onOpenURL { url in

@@ -8,11 +8,11 @@ import Testing
 /// `effectiveLayout`, `src/ui/birdamp/library.ts`, `lcd.ts`, `windows.ts`; DECISIONS.md #110, #111, #172).
 struct ListenLayoutTests {
     @Test func birdAmpIsForApprovedMembersOnly() {
-        #expect(ListenLayout.offered(approved: false) == [.tree, .focus])
-        #expect(ListenLayout.offered(approved: true) == [.tree, .focus, .birdamp])
-        #expect(ListenLayout.effective(.birdamp, approved: false) == .tree)
-        #expect(ListenLayout.effective(.birdamp, approved: true) == .birdamp)
-        #expect(ListenLayout.effective(.focus, approved: false) == .focus)
+        #expect(ListenLayout.offered(admin: false) == [.tree, .focus])
+        #expect(ListenLayout.offered(admin: true) == [.tree, .focus, .birdamp])
+        #expect(ListenLayout.effective(.birdamp, admin: false) == .tree)
+        #expect(ListenLayout.effective(.birdamp, admin: true) == .birdamp)
+        #expect(ListenLayout.effective(.focus, admin: false) == .focus)
         #expect(ListenLayout.focus.buttonText == "Layout: Focus")
     }
 
@@ -172,4 +172,20 @@ struct ListenLayoutTests {
         #expect(model.state == .idle)
         #expect(!model.focusIntroDone())
     }
+}
+
+extension ServerTests {
+/// BirdAmp is the admin's alone (#249): a member is offered the other two.
+@MainActor
+struct BirdAmpAccessTests {
+    @Test(arguments: [("member", false), ("admin", true)])
+    func onlyTheAdmin(role: String, allowed: Bool) async throws {
+        _ = FakeServer.installed
+        #expect(!ListenLayout.birdAmpAccess(Account(loadFromKeychain: false)))
+        FakeServer.replies = ["/v1/auth/login": (200, #"{"token":"t","expiresAt":null,"user":{"id":"u","email":"a@b.c","name":"Sam","status":"approved","role":"\#(role)"}}"#)]
+        let a = Account(loadFromKeychain: false)
+        _ = try await a.signIn(email: "a@b.c", password: "pw-123456")
+        #expect(ListenLayout.birdAmpAccess(a) == allowed)
+    }
+}
 }

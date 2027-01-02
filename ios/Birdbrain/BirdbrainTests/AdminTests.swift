@@ -87,16 +87,18 @@ struct AdminCallTests {
                               "/v1/admin/users/u9/delete": (200, #"{"ok":true,"emailed":false}"#),
                               "/v1/admin/usage": (200, #"{"configured":false}"#)]
         struct Empty: Encodable {}
+        // The app itself runs beside the tests and may send its bird list meanwhile: only the admin calls count.
+        var sent: [(path: String, body: [String: Any], auth: String?)] { FakeServer.sent.filter { $0.path.hasPrefix("/v1/admin/") } }
         struct Confirm: Encodable { let confirm: String }
         let r1: Admin.ActionReply = try await API.call("/v1/admin/users/u9/\(Admin.Action.reset.path)", body: Empty(), token: "tok")
         let r2: Admin.ActionReply = try await API.call("/v1/admin/users/u9/delete", body: Confirm(confirm: "sam@example.com"), token: "tok")
         #expect(r1.emailed == true && r2.emailed == false)
-        #expect(FakeServer.sent.map(\.path) == ["/v1/admin/users/u9/reset-password", "/v1/admin/users/u9/delete"])
-        #expect(FakeServer.sent.allSatisfy { $0.auth == "Bearer tok" } && FakeServer.sent[1].body["confirm"] as? String == "sam@example.com")
+        #expect(sent.map(\.path) == ["/v1/admin/users/u9/reset-password", "/v1/admin/users/u9/delete"])
+        #expect(sent.allSatisfy { $0.auth == "Bearer tok" } && sent[1].body["confirm"] as? String == "sam@example.com")
         // A query stays a query.
         struct NotConfigured: Decodable { let configured: Bool }
         let u: NotConfigured = try await API.call("/v1/admin/usage?range=7d", token: "tok")
-        #expect(!u.configured && FakeServer.sent.last?.path == "/v1/admin/usage")
+        #expect(!u.configured && sent.last?.path == "/v1/admin/usage")
     }
 }
 }
